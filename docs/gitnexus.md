@@ -2,15 +2,22 @@
 
 ## Status
 
-GitNexus is installed globally and configured for Codex, OpenCode, and Claude. This repo is not indexed yet because only foundation files exist.
+GitNexus is installed globally and configured for Codex, OpenCode, and Claude.
 
-Current intended first index command:
+Current index:
+
+```text
+name: elcathon
+path: /home/uwaisix/elcathon
+indexed commit: f689c1e
+indexed at: 2026-07-08 21:09 Indian/Mauritius
+```
+
+Refresh after the component scaffold exists or after large merges:
 
 ```bash
 gitnexus analyze --name elcathon --index-only /home/uwaisix/elcathon
 ```
-
-Run this after the component scaffold exists and `.gitnexusignore` is in place.
 
 ## Ignore Policy
 

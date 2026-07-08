@@ -4,7 +4,14 @@ GitNexus is installed globally and configured for Codex, Claude, and opencode.
 
 Detailed GitNexus policy: https://github.com/uwais-ix/elcathon/blob/main/docs/gitnexus.md
 
-After scaffold exists, index the repo:
+Current index:
+
+```text
+name: elcathon
+indexed commit: f689c1e
+```
+
+Refresh after component scaffold or large merges:
 
 ```bash
 gitnexus analyze --name elcathon --index-only /home/uwaisix/elcathon
