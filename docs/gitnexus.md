@@ -9,9 +9,9 @@ Current index:
 ```text
 name: elcathon
 path: /home/uwaisix/elcathon
-indexed commit: f689c1e
-indexed at: 2026-07-08 21:09 Indian/Mauritius
 ```
+
+Use `gitnexus status` to verify the indexed commit matches the current commit.
 
 Refresh after the component scaffold exists or after large merges:
 

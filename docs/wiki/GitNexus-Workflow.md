@@ -8,8 +8,9 @@ Current index:
 
 ```text
 name: elcathon
-indexed commit: f689c1e
 ```
+
+Use `gitnexus status` to verify it is current.
 
 Refresh after component scaffold or large merges:
 
