@@ -1,0 +1,43 @@
+name: Sync Wiki
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - docs/wiki/**
+      - scripts/sync_wiki.py
+      - .github/workflows/wiki-sync.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check wiki availability
+        id: wiki
+        run: echo "enabled=$(gh api repos/${GITHUB_REPOSITORY} --jq .has_wiki)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Sync wiki pages
+        if: steps.wiki.outputs.enabled == 'true'
+        run: python scripts/sync_wiki.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.WIKI_PUSH_TOKEN || github.token }}
+
+      - name: Skip wiki sync
+        if: steps.wiki.outputs.enabled != 'true'
+        run: |
+          echo "GitHub Wiki is disabled or unavailable for this repository."
+          echo "docs/wiki remains the canonical repo-owned wiki source."

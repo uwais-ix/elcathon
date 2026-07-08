@@ -1,0 +1,28 @@
+# Local source corpus and binary templates are curated before indexing.
+light/
+strategic|normal/
+
+# Secrets and local runtime state.
+.env
+.env.*
+.data/
+data/
+storage/
+tmp/
+
+# Dependencies and generated outputs.
+node_modules/
+.venv/
+venv/
+target/
+dist/
+build/
+.angular/
+.pytest_cache/
+__pycache__/
+
+# Local worktrees and editor state.
+.worktrees/
+worktrees/
+.idea/
+.vscode/
