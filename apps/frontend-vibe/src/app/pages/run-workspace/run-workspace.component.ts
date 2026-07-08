@@ -1,0 +1,396 @@
+import { Component, OnInit } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { CommonModule } from '@angular/common';
+import { TabViewModule } from 'primeng/tabview';
+import { TableModule } from 'primeng/table';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { TagModule } from 'primeng/tag';
+import { FileUploadModule } from 'primeng/fileupload';
+import { MessagesModule } from 'primeng/messages';
+import { ApiService, StreamRun, Artifact, Gate, ResourceInfo } from '../../services/api.service';
+
+@Component({
+  selector: 'app-run-workspace',
+  standalone: true,
+  imports: [
+    CommonModule,
+    TabViewModule,
+    TableModule,
+    ButtonModule,
+    CardModule,
+    TagModule,
+    FileUploadModule,
+    MessagesModule,
+  ],
+  template: `
+    <div class="run-workspace">
+      <button
+        pButton
+        icon="pi pi-arrow-left"
+        label="Back"
+        class="p-button-text mb-3"
+        (click)="goBack()"
+      ></button>
+
+      <h2 *ngIf="run">Run: {{ run.streamKey }} / {{ run.id }}</h2>
+
+      <p-card [style]="{ 'margin-bottom': '1.5rem' }" *ngIf="run">
+        <div class="run-meta">
+          <span class="info-label">Status:</span>
+          <p-tag
+            [value]="run.status"
+            [severity]="getStatusSeverity(run.status)"
+          />
+          <span class="info-label ml-3">Created:</span>
+          <span>{{ run.createdAt | date: 'medium' }}</span>
+        </div>
+      </p-card>
+
+      <p-tabView>
+        <p-tabPanel header="Resources" leftIcon="pi pi-upload">
+          <div class="tab-content">
+            <p-fileUpload
+              mode="basic"
+              chooseLabel="Upload Resource"
+              [auto]="true"
+              (onUpload)="onUpload($event)"
+              [customUpload]="true"
+              accept=".pdf,.docx,.xlsx,.txt,.json"
+            ></p-fileUpload>
+
+            <p-table
+              [value]="resources"
+              [loading]="resourcesLoading"
+              class="mt-3"
+            >
+              <ng-template pTemplate="header">
+                <tr>
+                  <th>File Name</th>
+                  <th>Type</th>
+                  <th>Size</th>
+                  <th>Uploaded</th>
+                </tr>
+              </ng-template>
+              <ng-template pTemplate="body" let-resource>
+                <tr>
+                  <td>{{ resource.fileName }}</td>
+                  <td>{{ resource.fileType }}</td>
+                  <td>{{ resource.fileSize | number }} bytes</td>
+                  <td>{{ resource.uploadedAt | date: 'short' }}</td>
+                </tr>
+              </ng-template>
+              <ng-template pTemplate="emptymessage">
+                <tr>
+                  <td colspan="4" class="text-center p-4">
+                    No resources uploaded yet.
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </div>
+        </p-tabPanel>
+
+        <p-tabPanel header="Artifacts" leftIcon="pi pi-file">
+          <div class="tab-content">
+            <p-table
+              [value]="artifacts"
+              [loading]="artifactsLoading"
+            >
+              <ng-template pTemplate="header">
+                <tr>
+                  <th>Type</th>
+                  <th>Content</th>
+                  <th>Source</th>
+                  <th>Confidence</th>
+                </tr>
+              </ng-template>
+              <ng-template pTemplate="body" let-artifact>
+                <tr>
+                  <td>
+                    <p-tag [value]="artifact.type" severity="info" />
+                  </td>
+                  <td>{{ artifact.content }}</td>
+                  <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis;" [title]="artifact.sourceTrace">
+                    {{ artifact.sourceTrace }}
+                  </td>
+                  <td>
+                    <p-tag
+                      [value]="(artifact.confidence | percent)"
+                      [severity]="getConfidenceSeverity(artifact.confidence)"
+                    />
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template pTemplate="emptymessage">
+                <tr>
+                  <td colspan="4" class="text-center p-4">
+                    No artifacts generated yet.
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </div>
+        </p-tabPanel>
+
+        <p-tabPanel header="Gates" leftIcon="pi pi-check-circle">
+          <div class="tab-content gates-grid">
+            <div
+              *ngFor="let gate of gates"
+              class="gate-card"
+              [class.gate-pass]="gate.status === 'pass'"
+              [class.gate-fail]="gate.status === 'fail'"
+            >
+              <p-tag
+                [value]="gate.status.toUpperCase()"
+                [severity]="getGateSeverity(gate.status)"
+                [style]="{ 'font-size': '0.85rem' }"
+              />
+              <span class="gate-name">{{ gate.name }}</span>
+              <span class="gate-message" *ngIf="gate.message">{{
+                gate.message
+              }}</span>
+            </div>
+            <div *ngIf="gates.length === 0" class="text-center p-4">
+              No gates evaluated yet.
+            </div>
+          </div>
+        </p-tabPanel>
+
+        <p-tabPanel header="Export" leftIcon="pi pi-download">
+          <div class="tab-content">
+            <p-card>
+              <ng-template pTemplate="title">Export Pack</ng-template>
+              <p>
+                Generate the final export pack for this run. This will produce
+                the resolved documents and workbooks.
+              </p>
+              <button
+                pButton
+                icon="pi pi-file-export"
+                label="Trigger Export"
+                [loading]="exporting"
+                (click)="triggerExport()"
+              ></button>
+              <div *ngIf="exportUrl" class="export-ready">
+                <p-message
+                  severity="success"
+                  text="Export ready!"
+                ></p-message>
+                <a
+                  pButton
+                  icon="pi pi-download"
+                  label="Download Export"
+                  [href]="exportUrl"
+                  target="_blank"
+                  class="p-button-success mt-2"
+                ></a>
+              </div>
+            </p-card>
+          </div>
+        </p-tabPanel>
+      </p-tabView>
+    </div>
+  `,
+  styles: [
+    `
+      .run-workspace {
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+      .run-workspace h2 {
+        margin: 0 0 1rem 0;
+        font-weight: 600;
+        font-size: 1.25rem;
+      }
+      .run-meta {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .info-label {
+        font-weight: 600;
+        color: #a6adc8;
+      }
+      .tab-content {
+        padding: 1rem 0;
+      }
+      .gates-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+        gap: 1rem;
+      }
+      .gate-card {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 1rem;
+        background: #1e1e2e;
+        border: 1px solid #313244;
+        border-radius: 6px;
+        border-left: 4px solid #6c7086;
+      }
+      .gate-pass {
+        border-left-color: #a6e3a1;
+      }
+      .gate-fail {
+        border-left-color: #f38ba8;
+      }
+      .gate-name {
+        font-weight: 600;
+        color: #cdd6f4;
+      }
+      .gate-message {
+        color: #a6adc8;
+        font-size: 0.875rem;
+      }
+      .export-ready {
+        margin-top: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .mb-3 {
+        margin-bottom: 1rem;
+      }
+      .ml-3 {
+        margin-left: 1rem;
+      }
+      .mt-2 {
+        margin-top: 0.5rem;
+      }
+      .mt-3 {
+        margin-top: 1rem;
+      }
+    `,
+  ],
+})
+export class RunWorkspaceComponent implements OnInit {
+  run: StreamRun | null = null;
+  resources: ResourceInfo[] = [];
+  artifacts: Artifact[] = [];
+  gates: Gate[] = [];
+  resourcesLoading = false;
+  artifactsLoading = false;
+  exporting = false;
+  exportUrl: string | null = null;
+  private runId: string | null = null;
+
+  constructor(
+    private route: ActivatedRoute,
+    private api: ApiService,
+    private router: Router,
+  ) {}
+
+  ngOnInit(): void {
+    this.runId = this.route.snapshot.paramMap.get('id');
+    if (this.runId) {
+      this.loadRun();
+      this.loadResources();
+      this.loadArtifacts();
+      this.loadGates();
+    }
+  }
+
+  private loadRun(): void {
+    if (!this.runId) return;
+    this.api.getRun(this.runId).subscribe({
+      next: (data) => (this.run = data),
+    });
+  }
+
+  private loadResources(): void {
+    if (!this.runId) return;
+    this.resourcesLoading = true;
+    this.api.getResources(this.runId).subscribe({
+      next: (data) => {
+        this.resources = data;
+        this.resourcesLoading = false;
+      },
+      error: () => (this.resourcesLoading = false),
+    });
+  }
+
+  private loadArtifacts(): void {
+    if (!this.runId) return;
+    this.artifactsLoading = true;
+    this.api.getArtifacts(this.runId).subscribe({
+      next: (data) => {
+        this.artifacts = data;
+        this.artifactsLoading = false;
+      },
+      error: () => (this.artifactsLoading = false),
+    });
+  }
+
+  private loadGates(): void {
+    if (!this.runId) return;
+    this.api.getGates(this.runId).subscribe({
+      next: (data) => (this.gates = data),
+    });
+  }
+
+  onUpload(event: { files: File[] }): void {
+    if (!this.runId || !event.files?.length) return;
+    const file = event.files[0];
+    this.api.uploadResource(this.runId, file).subscribe({
+      next: () => this.loadResources(),
+    });
+  }
+
+  triggerExport(): void {
+    if (!this.runId) return;
+    this.exporting = true;
+    this.api.triggerExport(this.runId).subscribe({
+      next: (result) => {
+        this.exportUrl = result.downloadUrl;
+        this.exporting = false;
+      },
+      error: () => (this.exporting = false),
+    });
+  }
+
+  goBack(): void {
+    this.router.navigate(['/']);
+  }
+
+  getStatusSeverity(
+    status: string,
+  ): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
+    switch (status?.toLowerCase()) {
+      case 'completed':
+      case 'complete':
+        return 'success';
+      case 'running':
+      case 'processing':
+        return 'info';
+      case 'failed':
+        return 'danger';
+      case 'pending':
+        return 'warn';
+      default:
+        return 'info';
+    }
+  }
+
+  getConfidenceSeverity(
+    confidence: number,
+  ): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
+    if (confidence >= 0.8) return 'success';
+    if (confidence >= 0.5) return 'warn';
+    return 'danger';
+  }
+
+  getGateSeverity(
+    status: string,
+  ): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
+    switch (status) {
+      case 'pass':
+        return 'success';
+      case 'fail':
+        return 'danger';
+      default:
+        return 'warn';
+    }
+  }
+}
