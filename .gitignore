@@ -33,3 +33,21 @@ venv/
 .idea/
 .vscode/
 .DS_Store
+*.swp
+*.swo
+*~
+
+# Runtime logs and generated state
+scripts/logs/
+scripts/state/tasks.json
+
+# SpecKit generated specs (not the memory/config)
+specs/*/contracts/
+specs/*/research.md
+
+# Guard against accidental secret exposure
+*.key
+*.pem
+*.crt
+*.cert
+secrets/

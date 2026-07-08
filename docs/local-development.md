@@ -35,7 +35,7 @@ task dev:docgen
 task dev:vibe
 task dev:crafted
 task db:migrate
-task minio:init
+task object-storage:init
 task test
 task ci
 task clean
@@ -87,12 +87,18 @@ FastAPI docgen          http://localhost:8090
 Angular vibe            http://localhost:4200
 Angular crafted         http://localhost:4201
 PostgreSQL              localhost:55432
-MinIO API               http://localhost:9000
-MinIO console           http://localhost:9001
+Object storage API      http://localhost:9000
+Object storage console  http://localhost:9001
 Ollama optional         http://localhost:11434
 Neo4j optional HTTP     http://localhost:7475
 Neo4j optional Bolt     bolt://localhost:7688
 ```
+
+Storage workflow note:
+
+- FastAPI renders documents and returns bytes/manifest/checksum to Spring Boot.
+- Spring is responsible for storage reference persistence, checksum validation, and presigned URL generation.
+- Browser access to object storage is restricted to short-lived presigned URLs.
 
 ## Reset Policy
 

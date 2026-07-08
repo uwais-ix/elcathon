@@ -10,7 +10,7 @@ flowchart LR
   API[Spring Boot API :8080]
   Docgen[FastAPI Docgen :8090]
   Pg[(Postgres/pgvector :55432)]
-  Minio[(MinIO :9000/:9001)]
+  ObjStore[(Object Storage<br/>S3-compatible :9000/:9001)]
   Ollama[(Ollama :11434)]
   Neo[(Neo4j :7475/:7688)]
 
@@ -19,11 +19,11 @@ flowchart LR
   Vibe --> API
   Crafted --> API
   API --> Pg
-  API --> Minio
+  API --> ObjStore
   API --> Docgen
+  Docgen -. only manifest/checksum return .-> API
   API -. demo profile .-> Ollama
   API -. projection profile .-> Neo
-  Docgen --> Minio
 ```
 
 ## Host Ports
@@ -35,8 +35,8 @@ flowchart LR
 | Angular vibe | 4200 | PrimeNG MVP |
 | Angular crafted | 4201 | Polished demo |
 | PostgreSQL | 55432 | Avoids collision with local 5432 |
-| MinIO API | 9000 | S3-compatible API |
-| MinIO console | 9001 | Browser console |
+| Object Storage API | 9000 | S3-compatible API |
+| Local Object Storage console | 9001 | MinIO console for local development |
 | Ollama | 11434 | Optional demo AI |
 | Neo4j HTTP | 7475 | Optional, avoid common 7474 |
 | Neo4j Bolt | 7688 | Optional, avoid shared memory Neo4j on 7687 |
@@ -74,4 +74,10 @@ local-all:
 
 ## Integration Rule
 
-Browser apps call Spring Boot only. FastAPI, MinIO, PostgreSQL, Ollama, and Neo4j are internal dependencies from the browser perspective.
+Browser apps call Spring Boot only. FastAPI, Object Storage (MinIO locally), PostgreSQL, Ollama, and Neo4j are internal dependencies from the browser perspective.
+
+Storage rule:
+
+- Browser receives only short-lived presigned URLs.
+- Object keys, ETag/checksum, and storage provider metadata are stored in PostgreSQL.
+- Private buckets only; no public write access from the browser.

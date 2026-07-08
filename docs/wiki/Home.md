@@ -31,6 +31,7 @@ Foundation setup:
 - SpecKit initialized with Codex, Claude, and opencode integrations
 - direct Angular to Spring Boot
 - PostgreSQL/pgvector authoritative
+- provider-neutral object storage architecture (S3-compatible contract)
 - Python renderer only
 - hybrid local runtime
 - GitNexus index after scaffold

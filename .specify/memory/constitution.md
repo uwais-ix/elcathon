@@ -8,7 +8,8 @@ Every feature starts with the shared contract: request/response shape, fixture p
 
 ### II. Component Boundaries Stay Explicit
 
-Spring Boot is the public backend and orchestration layer. FastAPI is an internal document producer only. Angular apps call Spring Boot directly. PostgreSQL is the authoritative store, MinIO owns binary artifacts, and Neo4j remains an optional projection. A new gateway, BFF, queue, graph write model, or AI runtime cannot be added without an ADR.
+Spring Boot is the public backend and orchestration layer. FastAPI is an internal document producer only. Angular apps call Spring Boot directly. PostgreSQL is the authoritative store, object storage owns binary artifacts, and Neo4j remains an optional projection. A new gateway, BFF, queue, graph write model, or AI runtime cannot be added without an ADR.
+Spring Boot and FastAPI interact with object storage through a provider-neutral, S3-compatible contract. Storage ownership remains with PostgreSQL metadata; FastAPI returns bytes/manifest/checksum and Spring issues presigned URLs.
 
 ### III. Runnable Skeleton Before Deep Implementation
 
@@ -29,7 +30,7 @@ The local runtime must work on Linux, WSL, and Windows. Stateful dependencies ru
 - PrimeNG and Catppuccin tokens for `apps/frontend-vibe`.
 - FastAPI for `apps/docgen-fastapi`.
 - PostgreSQL with pgvector as the authoritative database.
-- MinIO for local object storage.
+- Object storage (S3-compatible, provider-neutral), with MinIO as the local/CI implementation and corporate cloud target set selected by deployment policy (AWS S3 / Azure Blob / GCS).
 - Optional Ollama and optional Neo4j profiles only.
 - GitHub Actions is the Phase 1 CI/CD runner.
 - SpecKit is the mechanism for changing scope and resolving ambiguity.

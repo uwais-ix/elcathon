@@ -3,7 +3,7 @@
 ```text
 frontend-vibe      \
 frontend-crafted    -> Spring Boot Offer Engine -> PostgreSQL + pgvector
-                                      |          -> MinIO
+                                      |          -> Object Storage (S3-compatible)
                                       |          -> Spring AI or fixtures
                                       |          -> Python document producer
                                       |
@@ -16,8 +16,9 @@ frontend-crafted    -> Spring Boot Offer Engine -> PostgreSQL + pgvector
 - Angular apps call Spring Boot directly.
 - Spring Boot owns API, orchestration, state, AI/RAG, gates, and audit.
 - PostgreSQL with pgvector is authoritative.
-- MinIO stores uploaded and generated binaries.
+- Object Storage owns uploaded and generated binaries.
 - FastAPI renders resolved documents only.
+- FastAPI returns bytes/manifest/checksum to Spring and does not own storage writes by default.
 - Neo4j is optional projection, not source of truth.
 
 Detailed architecture: https://github.com/uwais-ix/elcathon/blob/main/docs/architecture.md

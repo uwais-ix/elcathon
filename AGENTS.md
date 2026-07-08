@@ -1,6 +1,8 @@
 <!-- SPECKIT START -->
-For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
+Current plan: specs/001-component-bootstrap/plan.md
+Current tasks: specs/001-component-bootstrap/tasks.md
+Engine status: scripts/engine.sh (background build tracker)
+Assumptions: scripts/ASSUMPTIONS.md
 <!-- SPECKIT END -->
 
 # Elcathon Agent Rules

@@ -1,0 +1,25 @@
+# Normalize line endings
+* text=auto
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.docx binary
+*.xlsx binary
+*.xlsm binary
+*.pptx binary
+
+# Lock files are generated
+pnpm-lock.yaml linguist-generated
+package-lock.json linguist-generated
+yarn.lock linguist-generated
+Cargo.lock linguist-generated
+
+# Build outputs
+target/ linguist-vendored
+dist/ linguist-vendored
+build/ linguist-vendored

@@ -23,7 +23,7 @@ docs:
 
 infra:
   docker compose config
-  env example validation
+  env example validation (OBJECT_STORAGE_* + optional local MinIO bootstrap vars)
 
 backend:
   setup Java 21
@@ -43,6 +43,7 @@ frontend:
 integration-smoke:
   starts minimal compose stack
   runs Spring and FastAPI smoke checks
+  validates artifact manifest/checksum contract before any storage write
   optional after basic skeleton exists
 ```
 

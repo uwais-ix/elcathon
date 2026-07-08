@@ -9,7 +9,7 @@ The goal is to prove that configurable offer streams can govern AI-assisted offe
 ```text
 frontend-vibe      \
 frontend-crafted    -> Spring Boot Offer Engine -> PostgreSQL + pgvector
-                                      |          -> MinIO
+                                      |          -> Object Storage (S3-compatible; MinIO local/CI)
                                       |          -> Spring AI or fixtures
                                       |          -> Python document producer
                                       |
@@ -42,7 +42,7 @@ The app folders are created during the scaffold phase. This foundation commit de
 
 Default runtime model:
 
-- Docker Compose: PostgreSQL/pgvector, MinIO, optional Ollama, optional Neo4j.
+- Docker Compose: PostgreSQL/pgvector, Object Storage (S3-compatible; MinIO local/CI), optional Ollama, optional Neo4j.
 - Native processes: Spring Boot, FastAPI, Angular apps.
 
 Target commands after scaffold:

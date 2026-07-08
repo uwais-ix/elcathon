@@ -20,7 +20,7 @@ flowchart TD
   Crafted[Angular Crafted App<br/>Polished Demo UX]
   Spring[Spring Boot Offer Engine]
   Pg[(PostgreSQL + pgvector)]
-  Minio[(MinIO)]
+  ObjStore[(Object Storage<br/>S3-compatible)]
   Docgen[FastAPI Document Producer]
   AI[Spring AI Provider<br/>Ollama/OpenRouter/Fixture]
   Neo[(Optional Neo4j Projection)]
@@ -28,11 +28,11 @@ flowchart TD
   Vibe --> Spring
   Crafted --> Spring
   Spring --> Pg
-  Spring --> Minio
+  Spring --> ObjStore
   Spring --> Docgen
   Spring --> AI
   Spring -. projection .-> Neo
-  Docgen --> Minio
+  Docgen -. artifact bytes/manifest/checksum .-> Spring
 ```
 
 ## Component List
@@ -65,7 +65,7 @@ Initial implementation:
 3. Add domain/stream seed model.
 4. Add stream run creation.
 5. Add fixture-backed artifact generation.
-6. Add MinIO and PostgreSQL wiring.
+6. Add provider-neutral object storage wiring (S3-compatible) and PostgreSQL wiring.
 7. Add FastAPI client after docgen exists.
 
 ### `apps/docgen-fastapi`
@@ -76,8 +76,9 @@ Responsibilities:
 
 - receive resolved render payloads
 - generate DOCX/XLSX/PDF draft files
-- return manifest, checksum, and object key
-- optionally upload generated file to MinIO
+- return bytes, manifest, checksum, and optional suggested object key to Spring
+- default behavior: Spring Boot controls storage writes via provider-neutral contract
+- optional future path: return pre-signed PUT URLs for Spring-generated upload
 
 Non-responsibilities:
 
@@ -184,7 +185,7 @@ Local dependency stack.
 Services:
 
 - PostgreSQL with pgvector on host port `55432`
-- MinIO API `9000`, console `9001`
+- S3-compatible object storage API `9000`, console `9001` (MinIO for local/CI)
 - optional Ollama `11434`
 - optional Neo4j HTTP `7475`, Bolt `7688`
 
@@ -196,13 +197,30 @@ PostgreSQL:
   skills, template definitions, runs, artifacts, calculations,
   gates, approvals, audit, feedback, exports
 
-MinIO:
+Object Storage:
   uploaded files, parsed manifests, generated docs/workbooks,
-  export packs
+  export packs, checksums, and access metadata
+
+Production policy options:
+  AWS S3, Azure Blob, or GCS per corporate standard, with provider-specific TLS/encryption and audit logging
+
+Private object-storage rules:
+  private buckets, short-lived presigned PUT/GET only, no browser root credentials
 
 Neo4j:
   optional read projection for explainability only
 ```
+
+## Object Transfer Contract
+
+FastAPI is an internal renderer and must not write directly to the production object store by default.
+
+Default flow:
+
+- Browser uploads resource metadata only to Spring Boot.
+- Spring issues or stores presigned upload URLs for client-side storage uploads.
+- FastAPI returns render bytes + manifest + checksum back to Spring.
+- Spring validates checksums and stores object references in PostgreSQL with metadata owned by PostgreSQL.
 
 ## First Vertical Slice
 

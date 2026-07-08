@@ -7,7 +7,7 @@ Use Docker Compose for stateful services and native hot reload for apps.
 ```text
 Docker:
   postgres + pgvector
-  minio
+  object-storage (MinIO local impl)
   optional ollama
   optional neo4j
 
@@ -27,8 +27,8 @@ Native:
 | Angular vibe | `http://localhost:4200` |
 | Angular crafted | `http://localhost:4201` |
 | PostgreSQL | `localhost:55432` |
-| MinIO API | `http://localhost:9000` |
-| MinIO console | `http://localhost:9001` |
+| Object Storage API | `http://localhost:9000` |
+| Object Storage console | `http://localhost:9001` |
 | Ollama | `http://localhost:11434` |
 | Neo4j HTTP | `http://localhost:7475` |
 | Neo4j Bolt | `bolt://localhost:7688` |

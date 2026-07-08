@@ -6,7 +6,7 @@
 
 **Architecture:** The first implementation is top-down. Shared fixtures and API contracts come first, then each component exposes health and a fixture-backed workflow surface, then integration replaces mocks through generated contracts.
 
-**Tech Stack:** Java 21, Spring Boot, Python 3.12/FastAPI, Angular 21, PrimeNG, PostgreSQL/pgvector, MinIO, Docker Compose, GitHub Actions, SpecKit, GitNexus.
+**Tech Stack:** Java 21, Spring Boot, Python 3.12/FastAPI, Angular 21, PrimeNG, PostgreSQL/pgvector, S3-compatible object storage (MinIO local/CI), Docker Compose, GitHub Actions, SpecKit, GitNexus.
 
 ---
 
@@ -98,7 +98,7 @@ Expected: all commands exit 0.
 
 - [ ] **Step 1: Add Compose services**
 
-Create `infra/compose/docker-compose.yml` with `postgres`, `minio`, optional `ollama`, and optional `neo4j` profiles using the ports in `docs/runtime-topology.md`.
+Create `infra/compose/docker-compose.yml` with `postgres`, `minio` (object-storage implementation), optional `ollama`, and optional `neo4j` profiles using the ports in `docs/runtime-topology.md`.
 
 - [ ] **Step 2: Add Taskfile command surface**
 
@@ -206,7 +206,7 @@ GET /health
 POST /produce
 ```
 
-`/produce` returns a deterministic manifest before MinIO upload is added.
+`/produce` returns a deterministic manifest before storage upload is orchestrated by Spring.
 
 - [ ] **Step 3: Verify FastAPI**
 

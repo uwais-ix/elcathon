@@ -18,6 +18,13 @@ Owns:
 - audit and feedback
 - export orchestration
 
+Storage responsibilities:
+
+- emit checksummed manifests
+- persist binary metadata references in PostgreSQL
+- create short-lived presigned URLs for uploads/downloads
+- enforce private bucket policy
+
 ## `apps/docgen-fastapi`
 
 FastAPI document producer.
@@ -27,7 +34,12 @@ Owns:
 - `/health`
 - `/produce`
 - DOCX/XLSX/PDF rendering
-- manifest and checksum response
+- bytes/manifest/checksum response for Spring
+
+Non-responsibilities:
+
+- it does not upload directly to object storage by default
+- it does not manage bucket policy or storage credentials
 
 Does not own business logic or durable business state.
 
