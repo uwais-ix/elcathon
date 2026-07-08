@@ -1,0 +1,111 @@
+version: "3"
+
+vars:
+  COMPOSE_FILE: infra/compose/docker-compose.yml
+  COMPOSE_PROJECT: elcathon
+
+tasks:
+
+  doctor:
+    desc: Check all prerequisites
+    cmds:
+      - bash scripts/doctor.sh
+
+  env:init:
+    desc: Initialise .env from .env.example if not exists
+    cmds:
+      - bash scripts/env-init.sh
+
+  infra:up:
+    desc: Start core infrastructure services
+    cmds:
+      - docker compose -f {{.COMPOSE_FILE}} -p {{.COMPOSE_PROJECT}} up -d postgres minio minio-init
+
+  infra:up:all:
+    desc: Start all infrastructure services including optional ones
+    cmds:
+      - docker compose -f {{.COMPOSE_FILE}} -p {{.COMPOSE_PROJECT}} --profile optional up -d
+
+  infra:down:
+    desc: Stop all infrastructure services
+    cmds:
+      - docker compose -f {{.COMPOSE_FILE}} -p {{.COMPOSE_PROJECT}} down
+
+  infra:reset:
+    desc: Stop infrastructure, remove volumes, and start fresh
+    cmds:
+      - docker compose -f {{.COMPOSE_FILE}} -p {{.COMPOSE_PROJECT}} down -v
+      - docker compose -f {{.COMPOSE_FILE}} -p {{.COMPOSE_PROJECT}} up -d postgres minio minio-init
+
+  dev:spring:
+    desc: Run Spring Boot API with hot reload
+    cmds:
+      - cd apps/api-spring && ./mvnw spring-boot:run
+
+  dev:docgen:
+    desc: Run FastAPI document producer with hot reload
+    cmds:
+      - cd apps/docgen-fastapi && uvicorn app.main:app --reload --port 8090
+
+  dev:vibe:
+    desc: Run Angular Vibe frontend
+    cmds:
+      - cd apps/frontend-vibe && pnpm start
+
+  dev:crafted:
+    desc: Run Angular Crafted frontend
+    cmds:
+      - cd apps/frontend-crafted && pnpm start
+
+  dev:
+    desc: Run all dev commands in background
+    deps: [infra:up]
+    cmds:
+      - task: dev:spring
+        background: true
+      - task: dev:docgen
+        background: true
+      - task: dev:vibe
+        background: true
+      - task: dev:crafted
+        background: true
+      - echo "All dev services started. Check each terminal for output."
+
+  test:spring:
+    desc: Run Spring Boot tests
+    cmds:
+      - cd apps/api-spring && ./mvnw test
+
+  test:docgen:
+    desc: Run FastAPI tests
+    cmds:
+      - cd apps/docgen-fastapi && pytest
+
+  test:vibe:
+    desc: Run Angular Vibe frontend tests
+    cmds:
+      - cd apps/frontend-vibe && pnpm test
+
+  clean:
+    desc: Clean all build artifacts
+    cmds:
+      - cd apps/api-spring && ./mvnw clean 2>/dev/null || true
+      - cd apps/docgen-fastapi && find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
+      - cd apps/frontend-vibe && pnpm clean 2>/dev/null || true
+      - cd apps/frontend-crafted && pnpm clean 2>/dev/null || true
+      - echo "Clean complete."
+
+  urls:
+    desc: Print all service URLs
+    cmds:
+      - echo "=== Elcathon Service URLs ==="
+      - echo "PostgreSQL     : postgresql://${POSTGRES_USER:-elcathon}:${POSTGRES_PASSWORD:-elcathon_dev}@localhost:${POSTGRES_PORT:-55432}/${POSTGRES_DB:-elcathon}"
+      - echo "MinIO API      : http://localhost:${MINIO_API_PORT:-9000}"
+      - echo "MinIO Console  : http://localhost:${MINIO_CONSOLE_PORT:-9001}"
+      - echo "Spring Boot    : ${SPRING_API_BASE_URL:-http://localhost:8080}"
+      - echo "FastAPI        : ${FASTAPI_BASE_URL:-http://localhost:8090}"
+      - echo "Frontend Vibe  : http://localhost:4200"
+      - echo "Frontend Crafted: http://localhost:4201"
+      - echo "Ollama         : ${OLLAMA_BASE_URL:-http://localhost:11434}"
+      - echo "Neo4j Browser  : http://localhost:${NEO4J_HTTP_PORT:-7475}"
+      - echo "Neo4j Bolt     : bolt://localhost:${NEO4J_BOLT_PORT:-7688}"

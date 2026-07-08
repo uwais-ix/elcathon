@@ -1,0 +1,119 @@
+name: elcathon
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: elcathon-postgres
+    restart: unless-stopped
+    ports:
+      - "${POSTGRES_PORT:-55432}:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-elcathon}
+      POSTGRES_USER: ${POSTGRES_USER:-elcathon}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-elcathon_dev}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-elcathon} -d ${POSTGRES_DB:-elcathon}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - elcathon-net
+
+  minio:
+    image: minio/minio:latest
+    container_name: elcathon-minio
+    restart: unless-stopped
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    volumes:
+      - minio-data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - elcathon-net
+
+  minio-init:
+    image: minio/mc:latest
+    container_name: elcathon-minio-init
+    restart: no
+    depends_on:
+      minio:
+        condition: service_healthy
+    volumes:
+      - ./init-storage.sh:/init-storage.sh:ro
+    entrypoint: ["/bin/sh", "/init-storage.sh"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      OBJECT_STORAGE_BUCKET: ${OBJECT_STORAGE_BUCKET:-elcathon-local}
+    networks:
+      - elcathon-net
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: elcathon-ollama
+    restart: unless-stopped
+    profiles:
+      - optional
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - elcathon-net
+
+  neo4j:
+    image: neo4j:latest
+    container_name: elcathon-neo4j
+    restart: unless-stopped
+    profiles:
+      - optional
+    ports:
+      - "${NEO4J_HTTP_PORT:-7475}:7474"
+      - "${NEO4J_BOLT_PORT:-7688}:7687"
+    environment:
+      NEO4J_AUTH: ${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-elcathon_dev}
+    volumes:
+      - neo4j-data:/data
+    healthcheck:
+      test: ["CMD", "cypher-shell", "-u", "${NEO4J_USER:-neo4j}", "-p", "${NEO4J_PASSWORD:-elcathon_dev}", "RETURN 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks:
+      - elcathon-net
+
+volumes:
+  pgdata:
+    name: elcathon-pgdata
+  minio-data:
+    name: elcathon-minio-data
+  ollama-data:
+    name: elcathon-ollama-data
+  neo4j-data:
+    name: elcathon-neo4j-data
+
+networks:
+  elcathon-net:
+    name: elcathon-net
+    driver: bridge
