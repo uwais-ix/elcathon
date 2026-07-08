@@ -88,6 +88,6 @@ Canonical wiki markdown lives in [docs/wiki](docs/wiki/Home.md). Agents update t
 python scripts/sync_wiki.py
 ```
 
-GitHub Actions also syncs `docs/wiki/**` to the repository wiki on pushes to `main`.
+GitHub Actions also syncs `docs/wiki/**` to the repository wiki on pushes to `main` when the wiki Git repository is available.
 
-Note: GitHub Wiki is unavailable for private repositories on GitHub Free. In that case `docs/wiki/**` remains the canonical wiki source and the workflow skips publishing until the repo is public or the account/repo has Pro, Team, or Enterprise wiki access.
+Note: GitHub Wiki is unavailable for private repositories on GitHub Free. In that case, or before the `.wiki.git` repository is initialized, `docs/wiki/**` remains the canonical wiki source and the workflow skips publishing.

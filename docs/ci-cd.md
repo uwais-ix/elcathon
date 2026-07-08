@@ -81,9 +81,9 @@ Use GitHub OIDC for cloud deployment where possible. Avoid long-lived cloud depl
 
 ## Wiki Sync
 
-`docs/wiki/**` is the repo-owned source of truth for wiki pages. The `wiki-sync` workflow publishes it only when GitHub reports the repository wiki is enabled.
+`docs/wiki/**` is the repo-owned source of truth for wiki pages. The `wiki-sync` workflow publishes it only when GitHub reports the repository wiki is enabled and the `.wiki.git` repository is reachable.
 
-GitHub Wiki is unavailable for private repositories on GitHub Free. If `has_wiki` is false, the workflow skips publishing and leaves `docs/wiki/**` as canonical documentation.
+GitHub Wiki is unavailable for private repositories on GitHub Free. If `has_wiki` is false or the wiki Git repository returns `Repository not found`, the workflow skips publishing and leaves `docs/wiki/**` as canonical documentation.
 
 ## GitHub Docs Used
 

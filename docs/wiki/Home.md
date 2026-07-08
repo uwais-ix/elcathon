@@ -8,7 +8,7 @@ Agents should update these source files first, commit them, and then publish to 
 python scripts/sync_wiki.py
 ```
 
-If GitHub Wiki is unavailable because the repository is private on GitHub Free, these files remain the canonical wiki source and the sync workflow skips publishing.
+If GitHub Wiki is unavailable because the repository is private on GitHub Free, or if the wiki Git repository is not initialized, these files remain the canonical wiki source and the sync workflow skips publishing.
 
 ## Start Here
 

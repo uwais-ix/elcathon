@@ -30,14 +30,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      - name: Sync wiki pages
+      - name: Check wiki Git repository
+        id: wiki_git
         if: steps.wiki.outputs.enabled == 'true'
+        run: |
+          url="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git"
+          if git ls-remote "$url" HEAD >/dev/null 2>&1; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Sync wiki pages
+        if: steps.wiki.outputs.enabled == 'true' && steps.wiki_git.outputs.available == 'true'
         run: python scripts/sync_wiki.py
         env:
           GITHUB_TOKEN: ${{ secrets.WIKI_PUSH_TOKEN || github.token }}
 
       - name: Skip wiki sync
-        if: steps.wiki.outputs.enabled != 'true'
+        if: steps.wiki.outputs.enabled != 'true' || steps.wiki_git.outputs.available != 'true'
         run: |
-          echo "GitHub Wiki is disabled or unavailable for this repository."
+          echo "GitHub Wiki is disabled or the wiki Git repository is unavailable."
           echo "docs/wiki remains the canonical repo-owned wiki source."

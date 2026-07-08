@@ -22,9 +22,9 @@ Detailed CI plan: https://github.com/uwais-ix/elcathon/blob/main/docs/ci-cd.md
 
 ## Wiki Sync
 
-`docs/wiki/**` is the source of truth. On push to `main`, GitHub Actions publishes those files to the GitHub Wiki.
+`docs/wiki/**` is the source of truth. On push to `main`, GitHub Actions publishes those files to the GitHub Wiki when the wiki Git repository is reachable.
 
-For private repositories on GitHub Free, GitHub Wiki is unavailable. The workflow checks repository wiki availability and skips publishing when `has_wiki` is false.
+For private repositories on GitHub Free, GitHub Wiki is unavailable. The workflow checks repository wiki availability and skips publishing when `has_wiki` is false or the wiki Git repository returns `Repository not found`.
 
 Manual sync:
 
