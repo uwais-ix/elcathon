@@ -1,0 +1,125 @@
+.blueprint-node {
+  cursor: grab;
+  user-select: none;
+  transition: filter 0.15s;
+
+  &:active { cursor: grabbing; }
+
+  .node-bg {
+    fill: #1e1e2e;
+    stroke: #45475a;
+    stroke-width: 1.5;
+    rx: 8;
+    ry: 8;
+    transition: stroke 0.2s, filter 0.2s;
+  }
+
+  &.selected .node-bg {
+    stroke: #89b4fa;
+    stroke-width: 2;
+    filter: drop-shadow(0 0 8px rgba(137, 180, 250, 0.4));
+  }
+
+  &.dragging .node-bg {
+    opacity: 0.8;
+    stroke: #89b4fa;
+  }
+
+  .node-header {
+    .header-bg {
+      rx: 8;
+      ry: 8;
+    }
+    .node-label {
+      fill: #cdd6f4;
+      font-size: 11px;
+      font-weight: 600;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+    .node-icon {
+      font-size: 12px;
+      dominant-baseline: central;
+      text-anchor: middle;
+      pointer-events: none;
+    }
+  }
+
+  .port {
+    cursor: crosshair;
+    transition: r 0.15s;
+
+    .port-circle {
+      fill: #45475a;
+      stroke: #585b70;
+      stroke-width: 1.5;
+      transition: all 0.15s;
+    }
+
+    .port-label {
+      fill: #a6adc8;
+      font-size: 9px;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+
+    &:hover .port-circle {
+      fill: #89b4fa;
+      stroke: #89b4fa;
+      r: 6;
+    }
+
+    &.connected .port-circle {
+      fill: #89b4fa;
+      stroke: #89b4fa;
+    }
+
+    &.drag-over .port-circle {
+      fill: #a6e3a1;
+      stroke: #a6e3a1;
+      r: 7;
+    }
+  }
+
+  .node-config-indicator {
+    .config-bg {
+      fill: #181825;
+      stroke: #313244;
+      stroke-width: 1;
+    }
+    .config-text {
+      fill: #6c7086;
+      font-size: 8px;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+  }
+}
+
+.blueprint-node-group {
+  .context-menu {
+    fill: #1e1e2e;
+    stroke: #45475a;
+    stroke-width: 1;
+    rx: 6;
+    ry: 6;
+  }
+  .context-menu-item {
+    cursor: pointer;
+    fill: transparent;
+
+    &:hover + .context-menu-text,
+    &:hover ~ .context-menu-text { fill: #89b4fa !important; }
+    &:hover { fill: rgba(137, 180, 250, 0.1); }
+  }
+  .context-menu-text {
+    fill: #cdd6f4;
+    font-size: 11px;
+    dominant-baseline: central;
+    pointer-events: none;
+  }
+  .context-menu-divider {
+    stroke: #313244;
+    stroke-width: 1;
+  }
+}

@@ -8,6 +8,7 @@ import { CardModule } from 'primeng/card';
 import { TagModule } from 'primeng/tag';
 import { FileUploadModule } from 'primeng/fileupload';
 import { MessageModule } from 'primeng/message';
+import { TooltipModule } from 'primeng/tooltip';
 import { ApiService, StreamRun, Artifact, Gate, ResourceInfo } from '../../services/api.service';
 
 @Component({
@@ -22,6 +23,7 @@ import { ApiService, StreamRun, Artifact, Gate, ResourceInfo } from '../../servi
     TagModule,
     FileUploadModule,
     MessageModule,
+    TooltipModule,
   ],
   template: `
     <div class="run-workspace">
@@ -77,6 +79,7 @@ import { ApiService, StreamRun, Artifact, Gate, ResourceInfo } from '../../servi
                     <th>Type</th>
                     <th>Size</th>
                     <th>Uploaded</th>
+                    <th></th>
                   </tr>
                 </ng-template>
                 <ng-template pTemplate="body" let-resource>
@@ -85,11 +88,20 @@ import { ApiService, StreamRun, Artifact, Gate, ResourceInfo } from '../../servi
                     <td>{{ resource.fileType }}</td>
                     <td>{{ resource.fileSize | number }} bytes</td>
                     <td>{{ resource.uploadedAt | date: 'short' }}</td>
+                    <td>
+                      <button
+                        pButton
+                        icon="pi pi-eye"
+                        class="p-button-rounded p-button-text p-button-sm"
+                        [pTooltip]="'Open in AI Viewer'"
+                        (click)="openDocumentViewer(resource)"
+                      ></button>
+                    </td>
                   </tr>
                 </ng-template>
                 <ng-template pTemplate="emptymessage">
                   <tr>
-                    <td colspan="4" class="text-center p-4">
+                    <td colspan="5" class="text-center p-4">
                       No resources uploaded yet.
                     </td>
                   </tr>
@@ -110,6 +122,7 @@ import { ApiService, StreamRun, Artifact, Gate, ResourceInfo } from '../../servi
                     <th>Content</th>
                     <th>Source</th>
                     <th>Confidence</th>
+                    <th></th>
                   </tr>
                 </ng-template>
                 <ng-template pTemplate="body" let-artifact>
@@ -127,11 +140,20 @@ import { ApiService, StreamRun, Artifact, Gate, ResourceInfo } from '../../servi
                         [severity]="getConfidenceSeverity(artifact.confidence)"
                       />
                     </td>
+                    <td>
+                      <button
+                        pButton
+                        icon="pi pi-eye"
+                        class="p-button-rounded p-button-text p-button-sm"
+                        [pTooltip]="'Open in AI Viewer'"
+                        (click)="openDocumentViewer(artifact)"
+                      ></button>
+                    </td>
                   </tr>
                 </ng-template>
                 <ng-template pTemplate="emptymessage">
                   <tr>
-                    <td colspan="4" class="text-center p-4">
+                    <td colspan="5" class="text-center p-4">
                       No artifacts generated yet.
                     </td>
                   </tr>
@@ -288,7 +310,7 @@ export class RunWorkspaceComponent implements OnInit {
   constructor(
     private route: ActivatedRoute,
     private api: ApiService,
-    private router: Router,
+    public router: Router,
   ) {}
 
   ngOnInit(): void {
@@ -356,6 +378,20 @@ export class RunWorkspaceComponent implements OnInit {
         this.exporting = false;
       },
       error: () => (this.exporting = false),
+    });
+  }
+
+  openDocumentViewer(item: ResourceInfo | Artifact): void {
+    const isResource = (x: ResourceInfo | Artifact): x is ResourceInfo => 'fileName' in x;
+    const fileName = isResource(item) ? item.fileName : `${item.type} ${item.id}`;
+    const ext = isResource(item) ? item.fileType?.toLowerCase() || 'xlsx' : 'xlsx';
+    const docType = ext.includes('xls') ? 'xlsx' : ext.includes('doc') ? 'docx' : ext.includes('ppt') ? 'pptx' : 'pdf';
+    this.router.navigate(['/document-viewer', encodeURIComponent(fileName)], {
+      queryParams: {
+        type: docType,
+        name: fileName,
+        runId: this.runId || '',
+      },
     });
   }
 

@@ -8,12 +8,24 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 
 @Entity
 @Table(name = "streams")
+@Getter
+@Setter
+@NoArgsConstructor
+@ToString(exclude = "domain")
+@EqualsAndHashCode(exclude = "domain")
 public class Stream {
 
     @Id
@@ -42,8 +54,6 @@ public class Stream {
     @Column(nullable = false)
     private Instant updatedAt;
 
-    public Stream() {}
-
     public Stream(String key, String name, Integer version, String status, Domain domain) {
         this.key = key;
         this.name = name;
@@ -52,29 +62,14 @@ public class Stream {
         this.domain = domain;
     }
 
-    @jakarta.persistence.PrePersist
+    @PrePersist
     void onCreate() {
         createdAt = Instant.now();
         updatedAt = Instant.now();
     }
 
-    @jakarta.persistence.PreUpdate
+    @PreUpdate
     void onUpdate() {
         updatedAt = Instant.now();
     }
-
-    public UUID getId() { return id; }
-    public String getKey() { return key; }
-    public String getName() { return name; }
-    public Integer getVersion() { return version; }
-    public String getStatus() { return status; }
-    public Domain getDomain() { return domain; }
-    public Instant getCreatedAt() { return createdAt; }
-    public Instant getUpdatedAt() { return updatedAt; }
-
-    public void setKey(String key) { this.key = key; }
-    public void setName(String name) { this.name = name; }
-    public void setVersion(Integer version) { this.version = version; }
-    public void setStatus(String status) { this.status = status; }
-    public void setDomain(Domain domain) { this.domain = domain; }
 }

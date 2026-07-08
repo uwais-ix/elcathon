@@ -1,0 +1,65 @@
+@use 'graph-theme' as *;
+
+.graph-edge {
+  .edge-line {
+    fill: none;
+    stroke: var(--graph-edge-base);
+    stroke-width: 1.5;
+    transition: stroke 0.15s ease, stroke-width 0.15s ease;
+  }
+
+  &.highlighted .edge-line {
+    stroke: var(--graph-selection);
+    stroke-width: 2.5;
+    filter: drop-shadow(0 0 4px var(--graph-glow));
+  }
+
+  &.dimmed .edge-line { stroke: #313244; }
+
+  &.dashed .edge-line {
+    stroke-dasharray: 5 3;
+  }
+
+  &.animated .edge-line {
+    stroke-dasharray: 4 4;
+    animation: edge-flow 0.8s linear infinite;
+  }
+
+  &.type-contains .edge-line { stroke: #89b4fa; }
+  &.type-creates .edge-line { stroke: #a6e3a1; }
+  &.type-references .edge-line { stroke: #6c7086; }
+  &.type-flows_to .edge-line { stroke: #89dceb; }
+  &.type-feedback_on .edge-line { stroke: #f5c2e7; }
+  &.type-depends_on .edge-line { stroke: #f9e2af; }
+  &.type-triggers .edge-line { stroke: #f38ba8; }
+  &.type-approved_by .edge-line { stroke: #a6e3a1; }
+  &.type-traces_to .edge-line { stroke: #b4befe; }
+  &.type-generates .edge-line { stroke: #fab387; }
+
+  .edge-label {
+    fill: var(--graph-edge-label);
+    font-size: 10px;
+    font-family: 'Inter', sans-serif;
+    text-anchor: middle;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .edge-arrow {
+    fill: var(--graph-edge-base);
+  }
+
+  &.highlighted .edge-arrow { fill: var(--graph-selection); }
+}
+
+@keyframes edge-flow {
+  0% { stroke-dashoffset: 8; }
+  100% { stroke-dashoffset: 0; }
+}
+
+.edge-hitarea {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  cursor: pointer;
+}

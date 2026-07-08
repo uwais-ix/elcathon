@@ -1,0 +1,109 @@
+.blueprint-editor {
+  display: flex;
+  height: calc(100vh - 3.25rem);
+  background: #11111b;
+  color: #cdd6f4;
+  font-family: 'Inter', sans-serif;
+  position: relative;
+  overflow: hidden;
+
+  .toolbar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    background: #181825;
+    border-bottom: 1px solid #313244;
+    height: 44px;
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0 0.5rem;
+      border-right: 1px solid #313244;
+
+      &:last-child { border-right: none; }
+    }
+
+    button {
+      background: none;
+      border: 1px solid transparent;
+      color: #a6adc8;
+      cursor: pointer;
+      padding: 0.35rem 0.6rem;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      transition: all 0.15s;
+
+      &:hover { background: rgba(137, 180, 250, 0.1); color: #cdd6f4; }
+      &:active { background: rgba(137, 180, 250, 0.2); }
+      &:disabled { opacity: 0.3; cursor: not-allowed; }
+
+      i { font-size: 0.85rem; }
+    }
+
+    .blueprint-name {
+      background: transparent;
+      border: 1px solid transparent;
+      color: #cdd6f4;
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      min-width: 120px;
+      outline: none;
+
+      &:hover { border-color: #313244; }
+      &:focus { border-color: #89b4fa; background: #1e1e2e; }
+    }
+
+    .toolbar-spacer { flex: 1; }
+
+    .validation-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 10px;
+      font-size: 0.75rem;
+      font-weight: 500;
+
+      &.valid { background: rgba(166, 227, 161, 0.15); color: #a6e3a1; }
+      &.invalid { background: rgba(243, 139, 168, 0.15); color: #f38ba8; }
+    }
+  }
+
+  .canvas-wrapper {
+    flex: 1;
+    position: relative;
+    margin-top: 44px;
+    overflow: hidden;
+    cursor: grab;
+
+    &:active { cursor: grabbing; }
+  }
+
+  .blueprint-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .canvas-drop-indicator {
+    position: absolute;
+    pointer-events: none;
+    border: 2px dashed rgba(137, 180, 250, 0.5);
+    border-radius: 8px;
+    background: rgba(137, 180, 250, 0.05);
+    z-index: 50;
+  }
+}

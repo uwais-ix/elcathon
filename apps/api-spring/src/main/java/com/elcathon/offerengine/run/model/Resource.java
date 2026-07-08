@@ -8,12 +8,23 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 
 @Entity
 @Table(name = "resources")
+@Getter
+@Setter
+@NoArgsConstructor
+@ToString(exclude = "run")
+@EqualsAndHashCode(exclude = "run")
 public class Resource {
 
     @Id
@@ -39,8 +50,6 @@ public class Resource {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
-    public Resource() {}
-
     public Resource(String fileName, String fileType, Long fileSize, String storageKey, StreamRun run) {
         this.fileName = fileName;
         this.fileType = fileType;
@@ -49,21 +58,8 @@ public class Resource {
         this.run = run;
     }
 
-    @jakarta.persistence.PrePersist
+    @PrePersist
     void onCreate() {
         createdAt = Instant.now();
     }
-
-    public UUID getId() { return id; }
-    public String getFileName() { return fileName; }
-    public String getFileType() { return fileType; }
-    public Long getFileSize() { return fileSize; }
-    public String getStorageKey() { return storageKey; }
-    public StreamRun getRun() { return run; }
-    public Instant getCreatedAt() { return createdAt; }
-
-    public void setFileName(String fileName) { this.fileName = fileName; }
-    public void setFileType(String fileType) { this.fileType = fileType; }
-    public void setFileSize(Long fileSize) { this.fileSize = fileSize; }
-    public void setStorageKey(String storageKey) { this.storageKey = storageKey; }
 }

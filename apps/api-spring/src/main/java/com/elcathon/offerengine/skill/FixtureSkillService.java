@@ -6,14 +6,12 @@ import com.elcathon.offerengine.run.model.StreamRun;
 import com.elcathon.offerengine.run.repository.ArtifactRepository;
 import com.elcathon.offerengine.run.repository.GateRepository;
 import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 @Service
+@Slf4j
 public class FixtureSkillService {
-
-    private static final Logger log = LoggerFactory.getLogger(FixtureSkillService.class);
 
     private final ArtifactRepository artifactRepository;
     private final GateRepository gateRepository;
@@ -24,6 +22,8 @@ public class FixtureSkillService {
     }
 
     public void generateArtifacts(StreamRun run) {
+        log.info("Generating fixture artifacts for run: {}", run.getId());
+
         var requirements = List.of(
             new Artifact("requirement", """
                 {

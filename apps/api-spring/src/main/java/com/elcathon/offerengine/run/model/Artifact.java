@@ -8,12 +8,23 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 
 @Entity
 @Table(name = "artifacts")
+@Getter
+@Setter
+@NoArgsConstructor
+@ToString(exclude = "run")
+@EqualsAndHashCode(exclude = "run")
 public class Artifact {
 
     @Id
@@ -39,8 +50,6 @@ public class Artifact {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
-    public Artifact() {}
-
     public Artifact(String type, String content, String sourceTrace, Double confidence, StreamRun run) {
         this.type = type;
         this.content = content;
@@ -49,21 +58,8 @@ public class Artifact {
         this.run = run;
     }
 
-    @jakarta.persistence.PrePersist
+    @PrePersist
     void onCreate() {
         createdAt = Instant.now();
     }
-
-    public UUID getId() { return id; }
-    public String getType() { return type; }
-    public String getContent() { return content; }
-    public String getSourceTrace() { return sourceTrace; }
-    public Double getConfidence() { return confidence; }
-    public StreamRun getRun() { return run; }
-    public Instant getCreatedAt() { return createdAt; }
-
-    public void setType(String type) { this.type = type; }
-    public void setContent(String content) { this.content = content; }
-    public void setSourceTrace(String sourceTrace) { this.sourceTrace = sourceTrace; }
-    public void setConfidence(Double confidence) { this.confidence = confidence; }
 }

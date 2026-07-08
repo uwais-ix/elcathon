@@ -1,0 +1,126 @@
+import { Component } from '@angular/core';
+import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import { CommonModule } from '@angular/common';
+
+interface NavItem {
+  label: string;
+  route: string;
+  icon: string;
+}
+
+@Component({
+  selector: 'app-admin-layout',
+  standalone: true,
+  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive],
+  template: `
+    <div class="admin-layout">
+      <aside class="admin-sidebar">
+        <div class="sidebar-header">
+          <h3>Admin</h3>
+        </div>
+        <nav class="sidebar-nav">
+          <a
+            *ngFor="let item of navItems"
+            [routerLink]="item.route"
+            routerLinkActive="nav-active"
+            [routerLinkActiveOptions]="{ exact: false }"
+            class="nav-item"
+          >
+            <i [class]="item.icon"></i>
+            <span>{{ item.label }}</span>
+          </a>
+        </nav>
+        <div class="sidebar-footer">
+          <a routerLink="/" class="nav-item">
+            <i class="pi pi-arrow-left"></i>
+            <span>Back to App</span>
+          </a>
+        </div>
+      </aside>
+      <main class="admin-content">
+        <router-outlet />
+      </main>
+    </div>
+  `,
+  styles: [
+    `
+      .admin-layout {
+        display: flex;
+        min-height: calc(100vh - 3.25rem);
+      }
+      .admin-sidebar {
+        width: 220px;
+        background: #181825;
+        border-right: 1px solid #313244;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+      }
+      .sidebar-header {
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid #313244;
+      }
+      .sidebar-header h3 {
+        margin: 0;
+        font-size: 0.85rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #6c7086;
+      }
+      .sidebar-nav {
+        flex: 1;
+        padding: 0.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .sidebar-footer {
+        padding: 0.5rem;
+        border-top: 1px solid #313244;
+      }
+      .nav-item {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.6rem 0.75rem;
+        border-radius: 6px;
+        color: #a6adc8;
+        text-decoration: none;
+        font-size: 0.875rem;
+        transition: all 0.15s ease;
+      }
+      .nav-item:hover {
+        background: rgba(137, 180, 250, 0.1);
+        color: #cdd6f4;
+      }
+      .nav-active {
+        background: rgba(137, 180, 250, 0.15);
+        color: #89b4fa;
+        font-weight: 600;
+      }
+      .nav-item i {
+        font-size: 1rem;
+        width: 1.25rem;
+        text-align: center;
+      }
+      .admin-content {
+        flex: 1;
+        padding: 1.5rem 2rem;
+        overflow-y: auto;
+      }
+    `,
+  ],
+})
+export class AdminLayoutComponent {
+  navItems: NavItem[] = [
+    { label: 'Users', route: 'users', icon: 'pi pi-users' },
+    { label: 'Domains', route: 'domains', icon: 'pi pi-globe' },
+    { label: 'Streams', route: 'streams', icon: 'pi pi-sitemap' },
+    { label: 'Audit Log', route: 'audit', icon: 'pi pi-history' },
+    { label: 'Feedback', route: 'feedback', icon: 'pi pi-comments' },
+    { label: 'Training', route: 'training', icon: 'pi pi-database' },
+    { label: 'Blueprints', route: 'blueprints', icon: 'pi pi-sitemap' },
+    { label: 'Graphs', route: 'graph', icon: 'pi pi-share-alt' },
+  ];
+}

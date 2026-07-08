@@ -12,8 +12,10 @@ import com.elcathon.offerengine.run.repository.GateRepository;
 import com.elcathon.offerengine.run.repository.ResourceRepository;
 import com.elcathon.offerengine.run.repository.StreamRunRepository;
 import com.elcathon.offerengine.skill.FixtureSkillService;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/runs")
+@Slf4j
 public class RunController {
 
     private final StreamRunRepository streamRunRepository;
@@ -45,17 +48,20 @@ public class RunController {
     }
 
     @PostMapping
-    public ResponseEntity<RunDto> createRun(@RequestBody CreateRunRequest request) {
+    public ResponseEntity<RunDto> createRun(@Valid @RequestBody CreateRunRequest request) {
+        log.info("Creating run for stream: {}", request.streamKey());
         var run = new StreamRun(request.streamKey(), "created");
         run = streamRunRepository.save(run);
 
         fixtureSkillService.generateArtifacts(run);
 
+        log.info("Run created: {}", run.getId());
         return ResponseEntity.ok(toDto(run));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<RunDto> getRun(@PathVariable UUID id) {
+        log.info("Fetching run: {}", id);
         return streamRunRepository.findById(id)
             .map(r -> ResponseEntity.ok(toDto(r)))
             .orElse(ResponseEntity.notFound().build());
@@ -63,12 +69,14 @@ public class RunController {
 
     @PostMapping("/{id}/resources")
     public ResponseEntity<?> registerResource(@PathVariable UUID id,
-                                              @RequestBody RegisterResourceRequest request) {
+                                              @Valid @RequestBody RegisterResourceRequest request) {
+        log.info("Registering resource for run {}: {}", id, request.fileName());
         return streamRunRepository.findById(id)
             .map(run -> {
                 var resource = new Resource(request.fileName(), request.fileType(),
                     request.fileSize(), request.storageKey(), run);
                 resourceRepository.save(resource);
+                log.info("Resource registered for run {}", id);
                 return ResponseEntity.ok().build();
             })
             .orElse(ResponseEntity.notFound().build());
@@ -76,6 +84,7 @@ public class RunController {
 
     @GetMapping("/{id}/artifacts")
     public ResponseEntity<List<ArtifactDto>> getArtifacts(@PathVariable UUID id) {
+        log.info("Fetching artifacts for run: {}", id);
         if (!streamRunRepository.existsById(id)) {
             return ResponseEntity.notFound().build();
         }
@@ -88,6 +97,7 @@ public class RunController {
 
     @GetMapping("/{id}/gates")
     public ResponseEntity<List<GateDto>> getGates(@PathVariable UUID id) {
+        log.info("Fetching gates for run: {}", id);
         if (!streamRunRepository.existsById(id)) {
             return ResponseEntity.notFound().build();
         }

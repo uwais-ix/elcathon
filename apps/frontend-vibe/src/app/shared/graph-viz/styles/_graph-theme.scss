@@ -1,0 +1,57 @@
+$node-colors: (
+  'domain': #89b4fa,
+  'stream': #a6e3a1,
+  'run': #f9e2af,
+  'artifact': #fab387,
+  'user': #cba6f7,
+  'feedback': #f5c2e7,
+  'suggestion': #b4befe,
+  'gate': #f38ba8,
+  'template': #89dceb,
+  'skill': #94e2d5,
+  'calculation': #f9e2af,
+  'export': #f38ba8,
+  'entity': #89b4fa,
+  'process': #a6e3a1,
+  'data': #fab387,
+);
+
+$edge-colors: (
+  'contains': #89b4fa,
+  'creates': #a6e3a1,
+  'references': #6c7086,
+  'flows_to': #89dceb,
+  'feedback_on': #f5c2e7,
+  'depends_on': #f9e2af,
+  'triggers': #f38ba8,
+  'approved_by': #a6e3a1,
+  'traces_to': #b4befe,
+  'generates': #fab387,
+);
+
+:root {
+  --graph-bg: #11111b;
+  --graph-grid: #1e1e2e;
+  --graph-grid-line: #313244;
+  --graph-selection: #89b4fa;
+  --graph-hover: rgba(137, 180, 250, 0.15);
+  --graph-tooltip-bg: #181825;
+  --graph-tooltip-border: #313244;
+  --graph-text: #cdd6f4;
+  --graph-text-dim: #6c7086;
+  --graph-node-stroke: rgba(0, 0, 0, 0.3);
+  --graph-edge-base: #45475a;
+  --graph-edge-label: #6c7086;
+  --graph-glow: rgba(137, 180, 250, 0.4);
+  --graph-context-bg: #181825;
+  --graph-context-border: #313244;
+  --graph-context-hover: rgba(137, 180, 250, 0.1);
+}
+
+@mixin node-color($type) {
+  fill: map-get($node-colors, $type);
+}
+
+@mixin edge-color($type) {
+  stroke: map-get($edge-colors, $type);
+}

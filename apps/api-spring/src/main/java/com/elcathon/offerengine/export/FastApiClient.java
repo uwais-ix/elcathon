@@ -3,15 +3,13 @@ package com.elcathon.offerengine.export;
 import com.elcathon.offerengine.common.dto.ExportResponse;
 import java.util.Map;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 @Service
+@Slf4j
 public class FastApiClient {
-
-    private static final Logger log = LoggerFactory.getLogger(FastApiClient.class);
 
     private final RestClient fastApiRestClient;
 
@@ -36,6 +34,7 @@ public class FastApiClient {
                 return fallbackExport(runId);
             }
 
+            log.info("FastAPI produce succeeded for run {}", runId);
             return response;
         } catch (Exception e) {
             log.warn("FastAPI call failed for run {}: {}. Using fallback export.", runId, e.getMessage());
@@ -44,6 +43,7 @@ public class FastApiClient {
     }
 
     private ExportResponse fallbackExport(UUID runId) {
+        log.info("Returning fallback export for run {}", runId);
         return new ExportResponse(
             "http://localhost:9000/elcathon-local/exports/fallback-%s.docx".formatted(runId),
             "sha256-fallback-" + runId.toString().replace("-", ""),

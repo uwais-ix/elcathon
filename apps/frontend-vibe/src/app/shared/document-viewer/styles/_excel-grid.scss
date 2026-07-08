@@ -1,0 +1,135 @@
+.sheet-viewer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.sheet-tabs {
+  display: flex;
+  gap: 0.125rem;
+  padding: 0 0.5rem;
+  background: var(--dv-surface-alt);
+  border-bottom: 1px solid var(--dv-border);
+  flex-shrink: 0;
+  overflow-x: auto;
+
+  .sheet-tab {
+    padding: 0.4rem 0.75rem;
+    font-size: 0.8rem;
+    color: var(--dv-text-muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: all 0.15s;
+    user-select: none;
+
+    &:hover {
+      color: var(--dv-text-subtle);
+      background: rgba(137, 180, 250, 0.05);
+    }
+
+    &.active {
+      color: var(--dv-primary);
+      border-bottom-color: var(--dv-primary);
+    }
+  }
+}
+
+.sheet-grid-wrapper {
+  flex: 1;
+  overflow: auto;
+  padding: 0.5rem;
+}
+
+.sheet-grid {
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  min-width: 100%;
+
+  th, td {
+    border: 1px solid var(--dv-border);
+    padding: 0.3rem 0.5rem;
+    text-align: left;
+    white-space: nowrap;
+    min-width: 80px;
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    position: relative;
+  }
+
+  th {
+    background: var(--dv-surface);
+    color: var(--dv-text-muted);
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
+  .row-header {
+    background: var(--dv-surface);
+    color: var(--dv-text-muted);
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-align: center;
+    min-width: 32px;
+    width: 32px;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+
+  td {
+    &.cell-highlighted {
+      background: rgba(137, 180, 250, 0.12);
+      outline: 2px solid var(--dv-primary);
+      outline-offset: -2px;
+    }
+
+    &.cell-selected {
+      background: rgba(137, 180, 250, 0.2);
+      outline: 2px solid var(--dv-primary);
+      outline-offset: -2px;
+    }
+
+    &:hover {
+      background: rgba(137, 180, 250, 0.06);
+    }
+  }
+
+  .cell-editing {
+    padding: 0;
+
+    input {
+      width: 100%;
+      height: 100%;
+      border: none;
+      outline: none;
+      background: var(--dv-surface-alt);
+      color: var(--dv-text);
+      font-size: inherit;
+      font-family: inherit;
+      padding: 0.3rem 0.5rem;
+    }
+  }
+}
+
+.cell-with-suggestion {
+  position: relative;
+
+  .suggestion-dot {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--dv-primary);
+    opacity: 0.7;
+    cursor: pointer;
+  }
+}

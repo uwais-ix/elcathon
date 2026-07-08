@@ -23,6 +23,18 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'document-viewer/:id',
+    loadComponent: () =>
+      import('./shared/document-viewer/document-viewer.component').then(
+        (m) => m.DocumentViewerComponent,
+      ),
+  },
+  {
+    path: 'admin',
+    loadChildren: () =>
+      import('./admin/admin.routes').then((m) => m.ADMIN_ROUTES),
+  },
+  {
     path: '**',
     redirectTo: '',
   },

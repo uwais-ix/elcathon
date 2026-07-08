@@ -5,12 +5,17 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "gates")
+@Data
+@NoArgsConstructor
 public class Gate {
 
     @Id
@@ -29,25 +34,14 @@ public class Gate {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
-    public Gate() {}
-
     public Gate(String type, String status, UUID runId) {
         this.type = type;
         this.status = status;
         this.runId = runId;
     }
 
-    @jakarta.persistence.PrePersist
+    @PrePersist
     void onCreate() {
         createdAt = Instant.now();
     }
-
-    public UUID getId() { return id; }
-    public String getType() { return type; }
-    public String getStatus() { return status; }
-    public UUID getRunId() { return runId; }
-    public Instant getCreatedAt() { return createdAt; }
-
-    public void setType(String type) { this.type = type; }
-    public void setStatus(String status) { this.status = status; }
 }
