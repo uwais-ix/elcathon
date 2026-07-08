@@ -1179,41 +1179,8 @@ const CatppuccinMocha = definePreset(Aura, {
       background: '#313244',
       color: '#cdd6f4',
     },
-    chip: {
-      background: '#313244',
-      color: '#cdd6f4',
-      hoverBackground: '#45475a',
-      hoverColor: '#cdd6f4',
-      borderRadius: '4px',
-      focusBackground: '#45475a',
-      focusColor: '#cdd6f4',
-    },
-    badge: {
-      background: '#89b4fa',
-      color: '#1e1e2e',
-    },
-    tag: {
-      background: '#313244',
-      color: '#cdd6f4',
-      borderRadius: '4px',
-      info: {
-        background: 'rgba(137, 180, 250, 0.2)',
-        color: '#89b4fa',
-      },
-      success: {
-        background: 'rgba(166, 227, 161, 0.2)',
-        color: '#a6e3a1',
-      },
-      warn: {
-        background: 'rgba(249, 226, 175, 0.2)',
-        color: '#f9e2af',
-      },
-      danger: {
-        background: 'rgba(243, 139, 168, 0.2)',
-        color: '#f38ba8',
-      },
-    },
+
   },
-});
+} as any);
 
 export default CatppuccinMocha;

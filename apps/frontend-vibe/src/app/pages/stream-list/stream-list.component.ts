@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ApiService, Stream } from '../../services/api.service';
+import { TableRowSelectEvent } from 'primeng/table';
 
 @Component({
   selector: 'app-stream-list',
@@ -97,8 +98,11 @@ export class StreamListComponent implements OnInit {
     });
   }
 
-  onRowSelect(event: { data: Stream }): void {
-    this.router.navigate(['/stream', event.data.key]);
+  onRowSelect(event: TableRowSelectEvent<Stream>): void {
+    const data = event.data;
+    if (data && !Array.isArray(data)) {
+      this.router.navigate(['/stream', data.key]);
+    }
   }
 
   getStatusSeverity(

@@ -4,7 +4,7 @@
   "private": true,
   "description": "PrimeNG Aura preset with Catppuccin Mocha tokens",
   "main": "./src/preset.ts",
-  "peerDependencies": {
+  "dependencies": {
     "@primeng/themes": "^21.0.0"
   }
 }

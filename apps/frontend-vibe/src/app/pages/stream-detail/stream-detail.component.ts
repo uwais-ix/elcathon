@@ -4,13 +4,13 @@ import { CommonModule } from '@angular/common';
 import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
-import { MessagesModule } from 'primeng/messages';
+
 import { ApiService, Stream } from '../../services/api.service';
 
 @Component({
   selector: 'app-stream-detail',
   standalone: true,
-  imports: [CommonModule, CardModule, ButtonModule, TagModule, MessagesModule],
+  imports: [CommonModule, CardModule, ButtonModule, TagModule],
   template: `
     <div class="stream-detail">
       <button

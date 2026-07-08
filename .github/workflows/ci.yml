@@ -1,0 +1,211 @@
+name: CI
+
+on:
+  push:
+    branches: [main, lane/*]
+    paths:
+      - apps/api-spring/**
+      - apps/docgen-fastapi/**
+      - apps/frontend-vibe/**
+      - packages/theme-catppuccin/**
+      - apps/frontend-crafted/**
+      - infra/**
+      - docs/**
+      - '*.md'
+      - .github/workflows/ci.yml
+      - .github/dependabot.yml
+  pull_request:
+    branches: [main, lane/*]
+    paths:
+      - apps/api-spring/**
+      - apps/docgen-fastapi/**
+      - apps/frontend-vibe/**
+      - packages/theme-catppuccin/**
+      - apps/frontend-crafted/**
+      - infra/**
+      - docs/**
+      - '*.md'
+      - .github/workflows/ci.yml
+      - .github/dependabot.yml
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  NODE_VERSION: 22
+  JAVA_VERSION: 21
+  PYTHON_VERSION: '3.12'
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      docgen: ${{ steps.filter.outputs.docgen }}
+      frontend-vibe: ${{ steps.filter.outputs.frontend-vibe }}
+      frontend-crafted: ${{ steps.filter.outputs.frontend-crafted }}
+      compose: ${{ steps.filter.outputs.compose }}
+      docs: ${{ steps.filter.outputs.docs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed paths
+        id: filter
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+            HEAD="${{ github.event.pull_request.head.sha }}"
+            CHANGED=$(git diff --name-only "$BASE" "$HEAD" 2>/dev/null || echo "")
+          else
+            BASE="${{ github.event.before }}"
+            HEAD="${{ github.sha }}"
+            if [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+              CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || git log --name-only --format="" -1)
+            elif git diff --name-only "$BASE" "$HEAD" >/dev/null 2>&1; then
+              CHANGED=$(git diff --name-only "$BASE" "$HEAD")
+            else
+              CHANGED=$(git log --name-only --format="" -1 2>/dev/null || echo "")
+            fi
+          fi
+
+          for group in backend docgen frontend-vibe frontend-crafted compose docs; do
+            printf '%s=false\n' "$group" >> "$GITHUB_OUTPUT"
+          done
+
+          if [ -z "$CHANGED" ]; then
+            echo "No changed files detected"
+            exit 0
+          fi
+
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            case "$file" in
+              apps/api-spring/*)
+                echo "backend=true" >> "$GITHUB_OUTPUT" ;;
+              apps/docgen-fastapi/*)
+                echo "docgen=true" >> "$GITHUB_OUTPUT" ;;
+              apps/frontend-vibe/*|packages/theme-catppuccin/*)
+                echo "frontend-vibe=true" >> "$GITHUB_OUTPUT" ;;
+              apps/frontend-crafted/*)
+                echo "frontend-crafted=true" >> "$GITHUB_OUTPUT" ;;
+              infra/*)
+                echo "compose=true" >> "$GITHUB_OUTPUT" ;;
+              docs/*|*.md)
+                echo "docs=true" >> "$GITHUB_OUTPUT" ;;
+              .github/workflows/*|.github/dependabot.yml)
+                echo "backend=true" >> "$GITHUB_OUTPUT"
+                echo "docgen=true" >> "$GITHUB_OUTPUT"
+                echo "frontend-vibe=true" >> "$GITHUB_OUTPUT"
+                echo "frontend-crafted=true" >> "$GITHUB_OUTPUT"
+                echo "compose=true" >> "$GITHUB_OUTPUT"
+                echo "docs=true" >> "$GITHUB_OUTPUT" ;;
+            esac
+          done <<< "$CHANGED"
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+          cache: maven
+      - name: Build and test
+        run: ./mvnw verify -B -DskipTests=false
+        working-directory: apps/api-spring
+
+  docgen:
+    needs: changes
+    if: needs.changes.outputs.docgen == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: apps/docgen-fastapi/pyproject.toml
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+        working-directory: apps/docgen-fastapi
+      - name: Lint
+        run: ruff check apps/docgen-fastapi/
+      - name: Test
+        run: python -m pytest
+        working-directory: apps/docgen-fastapi
+
+  frontend-vibe:
+    needs: changes
+    if: needs.changes.outputs.frontend-vibe == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: apps/frontend-vibe/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+        working-directory: apps/frontend-vibe
+      - name: Build
+        run: npm run build
+        working-directory: apps/frontend-vibe
+
+  frontend-crafted:
+    needs: changes
+    if: needs.changes.outputs.frontend-crafted == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: apps/frontend-crafted/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+        working-directory: apps/frontend-crafted
+      - name: Build
+        run: npm run build
+        working-directory: apps/frontend-crafted
+
+  compose:
+    needs: changes
+    if: needs.changes.outputs.compose == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose
+        run: docker compose -f infra/compose/docker-compose.yml config
+
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check markdown files
+        run: |
+          errors=0
+          while IFS= read -r f; do
+            if [ ! -s "$f" ]; then
+              echo "ERROR: Empty or missing: $f"
+              errors=$((errors + 1))
+            fi
+          done < <(find docs/ -name '*.md' 2>/dev/null; find . -maxdepth 1 -name '*.md' 2>/dev/null)
+          if [ "$errors" -gt 0 ]; then
+            echo "Found $errors issue(s)"
+            exit 1
+          fi
+          echo "All markdown files OK"

@@ -1,13 +1,13 @@
 import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
-import { TabViewModule } from 'primeng/tabview';
+import { TabsModule } from 'primeng/tabs';
 import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { TagModule } from 'primeng/tag';
 import { FileUploadModule } from 'primeng/fileupload';
-import { MessagesModule } from 'primeng/messages';
+import { MessageModule } from 'primeng/message';
 import { ApiService, StreamRun, Artifact, Gate, ResourceInfo } from '../../services/api.service';
 
 @Component({
@@ -15,13 +15,13 @@ import { ApiService, StreamRun, Artifact, Gate, ResourceInfo } from '../../servi
   standalone: true,
   imports: [
     CommonModule,
-    TabViewModule,
+    TabsModule,
     TableModule,
     ButtonModule,
     CardModule,
     TagModule,
     FileUploadModule,
-    MessagesModule,
+    MessageModule,
   ],
   template: `
     <div class="run-workspace">
@@ -47,149 +47,157 @@ import { ApiService, StreamRun, Artifact, Gate, ResourceInfo } from '../../servi
         </div>
       </p-card>
 
-      <p-tabView>
-        <p-tabPanel header="Resources" leftIcon="pi pi-upload">
-          <div class="tab-content">
-            <p-fileUpload
-              mode="basic"
-              chooseLabel="Upload Resource"
-              [auto]="true"
-              (onUpload)="onUpload($event)"
-              [customUpload]="true"
-              accept=".pdf,.docx,.xlsx,.txt,.json"
-            ></p-fileUpload>
+      <p-tabs [(value)]="activeTab">
+        <p-tablist>
+          <p-tab value="0"><i class="pi pi-upload"></i> Resources</p-tab>
+          <p-tab value="1"><i class="pi pi-file"></i> Artifacts</p-tab>
+          <p-tab value="2"><i class="pi pi-check-circle"></i> Gates</p-tab>
+          <p-tab value="3"><i class="pi pi-download"></i> Export</p-tab>
+        </p-tablist>
+        <p-tabpanels>
+          <p-tabpanel value="0">
+            <div class="tab-content">
+              <p-fileUpload
+                mode="basic"
+                chooseLabel="Upload Resource"
+                [auto]="true"
+                (onUpload)="onUpload($event)"
+                [customUpload]="true"
+                accept=".pdf,.docx,.xlsx,.txt,.json"
+              ></p-fileUpload>
 
-            <p-table
-              [value]="resources"
-              [loading]="resourcesLoading"
-              class="mt-3"
-            >
-              <ng-template pTemplate="header">
-                <tr>
-                  <th>File Name</th>
-                  <th>Type</th>
-                  <th>Size</th>
-                  <th>Uploaded</th>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="body" let-resource>
-                <tr>
-                  <td>{{ resource.fileName }}</td>
-                  <td>{{ resource.fileType }}</td>
-                  <td>{{ resource.fileSize | number }} bytes</td>
-                  <td>{{ resource.uploadedAt | date: 'short' }}</td>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="emptymessage">
-                <tr>
-                  <td colspan="4" class="text-center p-4">
-                    No resources uploaded yet.
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          </div>
-        </p-tabPanel>
-
-        <p-tabPanel header="Artifacts" leftIcon="pi pi-file">
-          <div class="tab-content">
-            <p-table
-              [value]="artifacts"
-              [loading]="artifactsLoading"
-            >
-              <ng-template pTemplate="header">
-                <tr>
-                  <th>Type</th>
-                  <th>Content</th>
-                  <th>Source</th>
-                  <th>Confidence</th>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="body" let-artifact>
-                <tr>
-                  <td>
-                    <p-tag [value]="artifact.type" severity="info" />
-                  </td>
-                  <td>{{ artifact.content }}</td>
-                  <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis;" [title]="artifact.sourceTrace">
-                    {{ artifact.sourceTrace }}
-                  </td>
-                  <td>
-                    <p-tag
-                      [value]="(artifact.confidence | percent)"
-                      [severity]="getConfidenceSeverity(artifact.confidence)"
-                    />
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="emptymessage">
-                <tr>
-                  <td colspan="4" class="text-center p-4">
-                    No artifacts generated yet.
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          </div>
-        </p-tabPanel>
-
-        <p-tabPanel header="Gates" leftIcon="pi pi-check-circle">
-          <div class="tab-content gates-grid">
-            <div
-              *ngFor="let gate of gates"
-              class="gate-card"
-              [class.gate-pass]="gate.status === 'pass'"
-              [class.gate-fail]="gate.status === 'fail'"
-            >
-              <p-tag
-                [value]="gate.status.toUpperCase()"
-                [severity]="getGateSeverity(gate.status)"
-                [style]="{ 'font-size': '0.85rem' }"
-              />
-              <span class="gate-name">{{ gate.name }}</span>
-              <span class="gate-message" *ngIf="gate.message">{{
-                gate.message
-              }}</span>
+              <p-table
+                [value]="resources"
+                [loading]="resourcesLoading"
+                class="mt-3"
+              >
+                <ng-template pTemplate="header">
+                  <tr>
+                    <th>File Name</th>
+                    <th>Type</th>
+                    <th>Size</th>
+                    <th>Uploaded</th>
+                  </tr>
+                </ng-template>
+                <ng-template pTemplate="body" let-resource>
+                  <tr>
+                    <td>{{ resource.fileName }}</td>
+                    <td>{{ resource.fileType }}</td>
+                    <td>{{ resource.fileSize | number }} bytes</td>
+                    <td>{{ resource.uploadedAt | date: 'short' }}</td>
+                  </tr>
+                </ng-template>
+                <ng-template pTemplate="emptymessage">
+                  <tr>
+                    <td colspan="4" class="text-center p-4">
+                      No resources uploaded yet.
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
             </div>
-            <div *ngIf="gates.length === 0" class="text-center p-4">
-              No gates evaluated yet.
-            </div>
-          </div>
-        </p-tabPanel>
+          </p-tabpanel>
 
-        <p-tabPanel header="Export" leftIcon="pi pi-download">
-          <div class="tab-content">
-            <p-card>
-              <ng-template pTemplate="title">Export Pack</ng-template>
-              <p>
-                Generate the final export pack for this run. This will produce
-                the resolved documents and workbooks.
-              </p>
-              <button
-                pButton
-                icon="pi pi-file-export"
-                label="Trigger Export"
-                [loading]="exporting"
-                (click)="triggerExport()"
-              ></button>
-              <div *ngIf="exportUrl" class="export-ready">
-                <p-message
-                  severity="success"
-                  text="Export ready!"
-                ></p-message>
-                <a
-                  pButton
-                  icon="pi pi-download"
-                  label="Download Export"
-                  [href]="exportUrl"
-                  target="_blank"
-                  class="p-button-success mt-2"
-                ></a>
+          <p-tabpanel value="1">
+            <div class="tab-content">
+              <p-table
+                [value]="artifacts"
+                [loading]="artifactsLoading"
+              >
+                <ng-template pTemplate="header">
+                  <tr>
+                    <th>Type</th>
+                    <th>Content</th>
+                    <th>Source</th>
+                    <th>Confidence</th>
+                  </tr>
+                </ng-template>
+                <ng-template pTemplate="body" let-artifact>
+                  <tr>
+                    <td>
+                      <p-tag [value]="artifact.type" severity="info" />
+                    </td>
+                    <td>{{ artifact.content }}</td>
+                    <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis;" [title]="artifact.sourceTrace">
+                      {{ artifact.sourceTrace }}
+                    </td>
+                    <td>
+                      <p-tag
+                        [value]="(artifact.confidence | percent) ?? ''"
+                        [severity]="getConfidenceSeverity(artifact.confidence)"
+                      />
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template pTemplate="emptymessage">
+                  <tr>
+                    <td colspan="4" class="text-center p-4">
+                      No artifacts generated yet.
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            </div>
+          </p-tabpanel>
+
+          <p-tabpanel value="2">
+            <div class="tab-content gates-grid">
+              <div
+                *ngFor="let gate of gates"
+                class="gate-card"
+                [class.gate-pass]="gate.status === 'pass'"
+                [class.gate-fail]="gate.status === 'fail'"
+              >
+                <p-tag
+                  [value]="gate.status.toUpperCase()"
+                  [severity]="getGateSeverity(gate.status)"
+                  [style]="{ 'font-size': '0.85rem' }"
+                />
+                <span class="gate-name">{{ gate.name }}</span>
+                <span class="gate-message" *ngIf="gate.message">{{
+                  gate.message
+                }}</span>
               </div>
-            </p-card>
-          </div>
-        </p-tabPanel>
-      </p-tabView>
+              <div *ngIf="gates.length === 0" class="text-center p-4">
+                No gates evaluated yet.
+              </div>
+            </div>
+          </p-tabpanel>
+
+          <p-tabpanel value="3">
+            <div class="tab-content">
+              <p-card>
+                <ng-template pTemplate="title">Export Pack</ng-template>
+                <p>
+                  Generate the final export pack for this run. This will produce
+                  the resolved documents and workbooks.
+                </p>
+                <button
+                  pButton
+                  icon="pi pi-file-export"
+                  label="Trigger Export"
+                  [loading]="exporting"
+                  (click)="triggerExport()"
+                ></button>
+                <div *ngIf="exportUrl" class="export-ready">
+                  <p-message
+                    severity="success"
+                    text="Export ready!"
+                  ></p-message>
+                  <a
+                    pButton
+                    icon="pi pi-download"
+                    label="Download Export"
+                    [href]="exportUrl"
+                    target="_blank"
+                    class="p-button-success mt-2"
+                  ></a>
+                </div>
+              </p-card>
+            </div>
+          </p-tabpanel>
+        </p-tabpanels>
+      </p-tabs>
     </div>
   `,
   styles: [
@@ -266,6 +274,7 @@ import { ApiService, StreamRun, Artifact, Gate, ResourceInfo } from '../../servi
   ],
 })
 export class RunWorkspaceComponent implements OnInit {
+  activeTab: string | number = '0';
   run: StreamRun | null = null;
   resources: ResourceInfo[] = [];
   artifacts: Artifact[] = [];

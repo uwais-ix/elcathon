@@ -33,3 +33,17 @@ venv/
 .idea/
 .vscode/
 .DS_Store
+*.swp
+*.swo
+*~
+
+# Engine state and logs
+scripts/logs/
+scripts/state/
+scripts/handlers/
+
+# Secrets and keys
+*.key
+*.pem
+*.crt
+secrets/
