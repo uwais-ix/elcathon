@@ -1,0 +1,26 @@
+# Local source corpus. Curate copies into seeds/fixtures before committing.
+/light/
+/strategic|normal/
+
+# Secrets and local runtime config.
+.env
+.env.*
+!.env.example
+
+# Build outputs.
+dist/
+build/
+target/
+.angular/
+.pytest_cache/
+__pycache__/
+
+# Node and Python dependencies.
+node_modules/
+.venv/
+venv/
+
+# IDE and OS noise.
+.idea/
+.vscode/
+.DS_Store
