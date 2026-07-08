@@ -1,0 +1,25 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:55432/elcathon
+    username: elcathon
+    password: elcathon
+  jpa:
+    show-sql: true
+
+app:
+  object-storage:
+    endpoint: http://localhost:9000
+    region: us-east-1
+    bucket: elcathon-local
+    path-style-access: true
+    access-key: minioadmin
+    secret-key: minioadmin
+  fastapi:
+    base-url: http://localhost:8000
+
+logging:
+  level:
+    com.elcathon: DEBUG
