@@ -1,0 +1,10 @@
+{
+  "name": "@elcathon/theme-catppuccin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PrimeNG Aura preset with Catppuccin Mocha tokens",
+  "main": "./src/preset.ts",
+  "peerDependencies": {
+    "@primeng/themes": "^21.0.0"
+  }
+}

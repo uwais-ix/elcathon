@@ -1,0 +1,49 @@
+@import "primeicons/primeicons.css";
+
+html {
+  font-size: 14px;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  background-color: #1e1e2e;
+  color: #cdd6f4;
+  font-family: var(--font-family, "Inter", sans-serif);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.app-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.app-header {
+  background-color: #181825;
+  border-bottom: 1px solid #313244;
+  padding: 0.75rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+
+  h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #cdd6f4;
+  }
+
+  .app-subtitle {
+    color: #6c7086;
+    font-size: 0.75rem;
+    margin-left: auto;
+  }
+}
+
+.app-content {
+  flex: 1;
+  padding: 1.5rem;
+}
