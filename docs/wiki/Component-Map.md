@@ -1,65 +1,161 @@
 # Component Map
 
-## `apps/api-spring`
+## `apps/api-spring` — Spring Boot Offer Engine
 
-Spring Boot Offer Engine.
+```
+apps/api-spring/
+├── pom.xml
+├── src/main/java/com/elcathon/offerengine/
+│   ├── OfferEngineApplication.java
+│   ├── common/dto/         # ArtifactDto, CreateRunRequest, DomainDto, ExportRequest,
+│   │                       # ExportResponse, GateDto, RegisterResourceRequest,
+│   │                       # RunDto, StreamDto
+│   ├── common/SeedDataLoader.java
+│   ├── config/             # CorsConfig, FastApiClientConfig, ObjectStorageConfig,
+│   │                       # OpenApiConfig
+│   ├── domain/
+│   │   ├── controller/     # DomainController, StreamController
+│   │   ├── model/          # Domain.java, Stream.java
+│   │   └── repository/     # DomainRepository, StreamRepository
+│   ├── run/
+│   │   ├── controller/     # RunController
+│   │   ├── model/          # Artifact.java, Gate.java, Resource.java, StreamRun.java
+│   │   └── repository/     # ArtifactRepository, GateRepository, ResourceRepository,
+│   │                       # StreamRunRepository
+│   ├── export/
+│   │   ├── controller/     # ExportController
+│   │   └── FastApiClient.java
+│   └── skill/FixtureSkillService.java
+├── src/main/resources/
+│   ├── application.yml
+│   ├── application-local.yml
+│   └── db/                 # Flyway migrations
+└── src/test/
+```
 
-Owns:
+**Key files:**
+- `DomainController.java` — CRUD for domains
+- `StreamController.java` — CRUD for streams
+- `RunController.java` — stream run lifecycle
+- `ExportController.java` — kick-off document export via FastAPI
+- `FixtureSkillService.java` — Phase 1 canned response skills
+- `FastApiClient.java` — HTTP client to docgen
+- `ObjectStorageConfig.java` — S3-compatible client config
+- `SeedDataLoader.java` — fixture-based data seeding
 
-- REST API
-- domain and stream config
-- stream runs
-- resource ingestion
-- Spring AI and fixture skill execution
-- RAG and pgvector retrieval
-- artifacts and source traces
-- calculations
-- gates and approvals
-- audit and feedback
-- export orchestration
+---
 
-## `apps/docgen-fastapi`
+## `apps/docgen-fastapi` — FastAPI Document Producer
 
-FastAPI document producer.
+```
+apps/docgen-fastapi/
+├── pyproject.toml
+├── app/
+│   ├── __init__.py
+│   ├── main.py         # FastAPI app, /health, /produce endpoints
+│   ├── models.py       # Pydantic request/response models
+│   └── renderers/
+│       ├── __init__.py
+│       ├── docx_renderer.py
+│       └── xlsx_renderer.py
+└── tests/
+```
 
-Owns:
+**Key files:**
+- `main.py` — app factory, route registration
+- `models.py` — `ExportRequest`, `ExportResponse`, manifest schema
+- `docx_renderer.py` — DOCX generation from resolved data
+- `xlsx_renderer.py` — XLSX generation from resolved data
 
-- `/health`
-- `/produce`
-- DOCX/XLSX/PDF rendering
-- manifest and checksum response
+---
 
-Does not own business logic or durable business state.
+## `apps/frontend-vibe` — Angular PrimeNG Vibe
 
-## `apps/frontend-vibe`
+```
+apps/frontend-vibe/
+├── angular.json
+├── package.json
+├── src/app/
+│   ├── app.component.ts
+│   ├── app.config.ts
+│   ├── app.routes.ts
+│   ├── pages/
+│   │   ├── stream-list/stream-list.component.ts
+│   │   ├── stream-detail/stream-detail.component.ts
+│   │   └── run-workspace/run-workspace.component.ts
+│   └── services/
+│       └── api.service.ts       # HTTP client to Spring Boot
+```
 
-Angular + PrimeNG MVP.
+**Key files:**
+- `stream-list.component.ts` — browse domains and streams
+- `stream-detail.component.ts` — stream config, skills, gates, version
+- `run-workspace.component.ts` — interactive stream run workspace
+- `api.service.ts` — Angular HTTP service for all API calls
+- UI kit: PrimeNG with Catppuccin Mocha token preset
 
-Owns:
+---
 
-- fast demo workflow
-- stream/run screens
-- artifact/gate/export panels
-- Catppuccin PrimeNG preset usage
+## `apps/frontend-crafted` — Angular SCSS Crafted
 
-## `apps/frontend-crafted`
+```
+apps/frontend-crafted/
+├── angular.json
+├── package.json
+├── src/app/
+│   ├── app.component.ts
+│   ├── app.config.ts
+│   ├── app.routes.ts
+│   ├── pages/
+│   │   ├── stream-list/stream-list.component.ts
+│   │   ├── stream-detail/stream-detail.component.ts
+│   │   └── run-workspace/run-workspace.component.ts
+│   └── services/
+│       └── api.service.ts       # HTTP client to Spring Boot
+```
 
-Polished Angular demo app.
+**Key files:**
+- Same page structure as vibe but with hand-crafted SCSS (no PrimeNG).
+- Richer visual presentation for traces, calculations, gates.
 
-Owns:
+---
 
-- high-quality demo experience
-- same API flow as vibe app
-- richer presentation of traces, calculations, and gates
+## Packages
 
-## Shared Packages
+### `packages/theme-catppuccin`
 
-- `packages/api-client`: generated TypeScript client.
-- `packages/shared-fixtures`: cross-component contract fixtures.
-- `packages/theme-catppuccin`: PrimeNG token preset.
+```
+packages/theme-catppuccin/
+├── package.json
+├── src/preset.ts            # PrimeNG token set for Catppuccin Mocha
+└── node_modules/            # @primeuix/themes, @primeuix/utils
+```
 
-## Infra
+### `packages/shared-fixtures`
 
-- `infra/compose`: local stateful services.
-- `.env.example`: local configuration contract.
-- `Taskfile.yml`: future cross-platform command surface.
+Planned. Will contain JSON/YAML contract fixtures shared between `api-spring` tests and frontend mocks.
+
+---
+
+## Infrastructure
+
+```
+infra/compose/
+├── docker-compose.yml      # PostgreSQL, MinIO, optional Ollama & Neo4j
+├── init-db.sql             # pgvector extension + schema creation
+└── init-storage.sh         # MinIO bucket creation + policy
+```
+
+---
+
+## Write Scope per Worktree Lane
+
+| Lane | Scope | Writes |
+|------|-------|--------|
+| backend-core | `apps/api-spring/` | Java sources, pom.xml, Flyway migrations, configs |
+| docgen-python | `apps/docgen-fastapi/` | Python sources, pyproject.toml, renderers |
+| frontend-vibe | `apps/frontend-vibe/`, `packages/theme-catppuccin/` | Angular sources, PrimeNG preset |
+| frontend-crafted | `apps/frontend-crafted/` | Angular sources, SCSS |
+| shared-packages | `packages/`, `infra/compose/` | Fixture files, compose config, env, Taskfile |
+
+Lane worktrees from: `docs/superpowers/plans/2026-07-08-elcathon-component-bootstrap.md`

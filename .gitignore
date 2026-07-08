@@ -47,3 +47,4 @@ scripts/handlers/
 *.pem
 *.crt
 secrets/
+*.egg-info/
