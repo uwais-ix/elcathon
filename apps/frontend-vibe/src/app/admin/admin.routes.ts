@@ -97,6 +97,11 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/flows/stream-execution-flow.component').then((m) => m.StreamExecutionFlowComponent),
       },
+      {
+        path: 'document-config',
+        loadComponent: () =>
+          import('./pages/document-config/document-config.component').then((m) => m.DocumentConfigComponent),
+      },
     ],
   },
 ];

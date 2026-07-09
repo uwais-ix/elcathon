@@ -5,7 +5,6 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ApiService, Stream } from '../../services/api.service';
 import { TableRowSelectEvent } from 'primeng/table';
-import { trackById } from '../../shared/performance/track-by';
 
 @Component({
   selector: 'app-stream-list',
@@ -63,7 +62,7 @@ import { trackById } from '../../shared/performance/track-by';
       <div class="mobile-cards">
         <ng-container *ngIf="!loading">
           <div
-            *ngFor="let stream of streams; trackBy: trackById"
+            *ngFor="let stream of streams; trackBy: trackByKey"
             class="stream-card"
             (click)="navigateTo(stream.key)"
           >
@@ -154,7 +153,7 @@ import { trackById } from '../../shared/performance/track-by';
 export class StreamListComponent implements OnInit {
   streams: Stream[] = [];
   loading = true;
-  protected trackById = trackById;
+  protected trackByKey = (_i: number, stream: Stream) => stream.key;
 
   constructor(
     private api: ApiService,

@@ -6,6 +6,7 @@ import { environment } from '../../environments/environment';
 export interface Stream {
   key: string;
   name: string;
+  description?: string;
   domainKey: string;
   version: number;
   status: string;

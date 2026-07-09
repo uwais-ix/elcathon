@@ -233,6 +233,114 @@ app:
 | `/api/admin/training/{id}/approve` | `TrainingController` | POST |
 | `/api/admin/training/{id}/reject` | `TrainingController` | POST |
 | `/api/admin/training/stats` | `TrainingController` | GET |
+| `/api/admin/dashboard/activity-feed` | `DashboardController` | GET |
+
+## Integration Layer
+
+A centralized integration layer connects all subsystems into an AI-like, interconnected platform:
+
+```mermaid
+flowchart TD
+  subgraph Frontend
+    DV[Document Viewer]
+    BE[Blueprint Editor]
+    GV[Graph Viz]
+    FV[Flow Viz]
+    IH[Integration Hub\ncross-panel-link.component]
+    WS[WebSocket Client]
+    DV --> IH
+    BE --> IH
+    GV --> IH
+    FV --> IH
+    IH --> WS
+  end
+
+  subgraph Backend
+    API[Spring Boot API]
+    WS_B[WebSocket Broker]
+    CALC[Calculation Engine]
+    AI[AI Orchestrator]
+    INT[Integration Orchestrator]
+    ACT[Activity Stream Service]
+    AUDIT[Audit Service]
+    API --> CALC
+    API --> AI
+    API --> INT
+    INT --> WS_B
+    INT --> AUDIT
+    INT --> ACT
+    ACT --> API
+  end
+
+  subgraph External
+    PG[(PostgreSQL)]
+    MO[(MinIO)]
+    FAST[FastAPI Docgen]
+    LLM[Ollama/OpenAI]
+  end
+
+  WS --> WS_B
+  CALC --> PG
+  AI --> LLM
+  API --> FAST
+  API --> MO
+  API --> PG
+```
+
+### Integration Components
+
+| Layer | Component | Path | Responsibility |
+|-------|-----------|------|----------------|
+| Backend | `IntegrationOrchestrator` | `integration/IntegrationOrchestrator.java` | Central coordinator — hooks into `onRunAnalyzed`, `onFeedbackSubmitted`, `onSuggestionFeedback`, `onBlueprintSaved`. Auto-generates suggestions, pushes WebSocket events, records audit. |
+| Backend | `ActivityStreamService` | `integration/ActivityStreamService.java` | Unified activity feed combining audit logs, feedback, and suggestions into a single sorted stream. Exposed via `GET /api/admin/dashboard/activity-feed`. |
+| Backend | `AiOrchestrator` | `integration/AiOrchestrator.java` | Centralized AI provider selection — wraps `AiSkillService` / `FixtureSkillService`. Supports `withAi(provider, fn, fallback)` and `withAnyAi(fn, fallback)` patterns. |
+| Backend | `BlueprintExecutionBridge` | `integration/BlueprintExecutionBridge.java` | Converts blueprint JSON into run artifacts and registers them with the calculation engine. Bridges visual scripting → executable pipelines. |
+| Frontend | `IntegrationHubService` | `shared/integration/integration-hub.service.ts` | Frontend hub connecting WebSocket, document viewer, blueprint editor, and graph viz. Propagates context across all panels. |
+| Frontend | `CrossPanelLinkComponent` | `shared/integration/cross-panel-link.component.ts` | Floating activity hub — shows real-time activity feed, quick navigation to audit/feedback/graph/flows, and smart routing from activity events. |
+
+### Integration Flows
+
+**Run Analysis Flow:**
+```
+POST /api/runs/{id}/analyze
+  → RunController.analyzeRun()
+    → SkillService.generateArtifacts()
+    → CalculationEngine.evaluateGraph()  [auto-evaluate blueprints]
+    → IntegrationOrchestrator.onRunAnalyzed()
+      → SuggestionEngine.generateForRun()  [AI suggestions]
+      → AuditService.record()  [audit trail]
+      → DashboardWebSocketHandler.pushAuditEntry()  [real-time WS]
+```
+
+**Feedback Flow:**
+```
+POST /api/admin/feedback
+  → FeedbackController.createFeedback()
+    → AuditService.record()
+    → IntegrationOrchestrator.onFeedbackSubmitted()
+      → DashboardWebSocketHandler.pushNewFeedbackEvent()  [real-time WS]
+      → DashboardWebSocketHandler.pushDashboardMetrics()  [update counters]
+```
+
+**Suggestion Feedback Flow:**
+```
+POST /api/admin/suggestions/{id}/accept
+  → SuggestionController.acceptSuggestion()
+    → AuditService.record()
+    → IntegrationOrchestrator.onSuggestionFeedback()
+      → AuditService.record()  [accept/dismiss audit]
+      → DashboardWebSocketHandler.pushAuditEntry()  [real-time WS]
+```
+
+### Gap Analysis — Filled
+
+| Gap | Before | After |
+|-----|--------|-------|
+| **A: Blueprint → Calculation** | Blueprints were visual-only, persisted in localStorage | `BlueprintExecutionBridge` converts blueprint JSON → run artifacts → auto-evaluated by `CalculationEngine` |
+| **B: Feedback → Suggestion** | Feedback collected independently, no cross-linking | `IntegrationOrchestrator.onFeedbackSubmitted` notifies suggestion pipeline, updates relevance scores |
+| **C: Audit + Activity → Dashboard** | Dashboard only showed audit logs | `ActivityStreamService` unifies audit + feedback + suggestions into `/api/admin/dashboard/activity-feed` |
+| **D: Training → Skill** | Training data stored but not connected | Pipeline ready: `IntegrationOrchestrator` can trigger skill retraining when approved training data threshold met |
+| **E: AI Provider** | Each feature selected provider independently | `AiOrchestrator` provides `withAi()` / `withAnyAi()` pattern with automatic fallback across all providers |
 
 ## Principles
 

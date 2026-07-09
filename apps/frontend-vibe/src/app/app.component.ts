@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { RouterOutlet, RouterLink } from '@angular/router';
+import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { MobileNavComponent } from './shared/mobile/mobile-nav.component';
 import { HamburgerMenuComponent } from './shared/mobile/hamburger-menu.component';
@@ -12,7 +12,7 @@ import { environment } from '../environments/environment';
   imports: [
     CommonModule,
     RouterOutlet,
-    RouterLink,
+    RouterLink, RouterLinkActive,
     MobileNavComponent,
     HamburgerMenuComponent,
     ...(environment.production ? [] : [ResponsiveTestComponent]),

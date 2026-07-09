@@ -169,6 +169,7 @@ export class AdminLayoutComponent {
     { label: 'Blueprints', route: 'blueprints', icon: 'pi pi-sitemap' },
     { label: 'Graphs', route: 'graph', icon: 'pi pi-share-alt' },
     { label: 'Flows', route: 'flows', icon: 'pi pi-project-diagram' },
+    { label: 'Doc Config', route: 'document-config', icon: 'pi pi-file-edit' },
   ];
 
   mobileNavItems: HamburgerItem[] = this.navItems.map(n => ({

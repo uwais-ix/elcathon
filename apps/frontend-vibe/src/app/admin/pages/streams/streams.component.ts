@@ -174,7 +174,7 @@ export class AdminStreamListComponent implements OnInit {
     });
   }
 
-  statusSeverity(status: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
+  statusSeverity(status: string | undefined): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
     switch (status?.toLowerCase()) { case 'active': return 'success'; case 'inactive': return 'warn'; case 'draft': return 'info'; case 'archived': return 'secondary'; default: return 'info'; }
   }
 }

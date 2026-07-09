@@ -5,4 +5,5 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface StreamRunRepository extends JpaRepository<StreamRun, UUID> {
+    java.util.List<StreamRun> findByStreamKey(String streamKey);
 }

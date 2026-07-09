@@ -1,7 +1,11 @@
 package com.elcathon.offerengine.run.controller;
 
+import com.elcathon.offerengine.calculation.repository.CalculationGraphRepository;
+import com.elcathon.offerengine.calculation.repository.CalculationResultRepository;
+import com.elcathon.offerengine.calculation.service.CalculationEngine;
 import com.elcathon.offerengine.common.dto.CreateRunRequest;
 import com.elcathon.offerengine.common.dto.RegisterResourceRequest;
+import com.elcathon.offerengine.integration.IntegrationOrchestrator;
 import com.elcathon.offerengine.run.model.Artifact;
 import com.elcathon.offerengine.run.model.Gate;
 import com.elcathon.offerengine.run.model.StreamRun;
@@ -54,6 +58,18 @@ class RunControllerTest {
 
     @MockBean
     private SkillServiceFactory skillServiceFactory;
+
+    @MockBean
+    private CalculationEngine calculationEngine;
+
+    @MockBean
+    private CalculationGraphRepository calculationGraphRepository;
+
+    @MockBean
+    private CalculationResultRepository calculationResultRepository;
+
+    @MockBean
+    private IntegrationOrchestrator integrationOrchestrator;
 
     private final SkillService skillService = mock(SkillService.class);
 

@@ -11,7 +11,12 @@ import com.elcathon.offerengine.run.repository.ArtifactRepository;
 import com.elcathon.offerengine.run.repository.GateRepository;
 import com.elcathon.offerengine.run.repository.ResourceRepository;
 import com.elcathon.offerengine.run.repository.StreamRunRepository;
+import com.elcathon.offerengine.calculation.dto.CalculationResultDto;
+import com.elcathon.offerengine.calculation.repository.CalculationGraphRepository;
+import com.elcathon.offerengine.calculation.repository.CalculationResultRepository;
+import com.elcathon.offerengine.calculation.service.CalculationEngine;
 import com.elcathon.offerengine.common.dto.AnalyzeRequest;
+import com.elcathon.offerengine.integration.IntegrationOrchestrator;
 import com.elcathon.offerengine.skill.SkillServiceFactory;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -35,17 +40,29 @@ public class RunController {
     private final ArtifactRepository artifactRepository;
     private final GateRepository gateRepository;
     private final SkillServiceFactory skillServiceFactory;
+    private final CalculationEngine calculationEngine;
+    private final CalculationGraphRepository calculationGraphRepository;
+    private final CalculationResultRepository calculationResultRepository;
+    private final IntegrationOrchestrator integrationOrchestrator;
 
     public RunController(StreamRunRepository streamRunRepository,
                          ResourceRepository resourceRepository,
                          ArtifactRepository artifactRepository,
                          GateRepository gateRepository,
-                         SkillServiceFactory skillServiceFactory) {
+                         SkillServiceFactory skillServiceFactory,
+                         CalculationEngine calculationEngine,
+                         CalculationGraphRepository calculationGraphRepository,
+                         CalculationResultRepository calculationResultRepository,
+                         IntegrationOrchestrator integrationOrchestrator) {
         this.streamRunRepository = streamRunRepository;
         this.resourceRepository = resourceRepository;
         this.artifactRepository = artifactRepository;
         this.gateRepository = gateRepository;
         this.skillServiceFactory = skillServiceFactory;
+        this.calculationEngine = calculationEngine;
+        this.calculationGraphRepository = calculationGraphRepository;
+        this.calculationResultRepository = calculationResultRepository;
+        this.integrationOrchestrator = integrationOrchestrator;
     }
 
     @PostMapping
@@ -110,6 +127,20 @@ public class RunController {
                     skillServiceFactory.getService().analyzeDocument(request.content(), run.getStreamKey());
                 }
                 skillServiceFactory.getService().generateArtifacts(run);
+
+                // Auto-evaluate any active calculation graphs for this stream
+                var activeGraphs = calculationGraphRepository.findByStreamKeyAndStatus(run.getStreamKey(), "ACTIVE");
+                for (var graph : activeGraphs) {
+                    try {
+                        calculationEngine.evaluateGraph(run.getId(), graph.getId());
+                        log.info("Auto-evaluated calculation graph {} for run {}", graph.getId(), run.getId());
+                    } catch (Exception e) {
+                        log.warn("Auto-evaluation of graph {} failed: {}", graph.getId(), e.getMessage());
+                    }
+                }
+
+                integrationOrchestrator.onRunAnalyzed(run.getId());
+
                 var artifacts = artifactRepository.findByRunId(run.getId()).stream()
                     .map(a -> new ArtifactDto(a.getId(), a.getType(), a.getContent(),
                         a.getSourceTrace(), a.getConfidence()))
@@ -117,6 +148,19 @@ public class RunController {
                 return ResponseEntity.ok(artifacts);
             })
             .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/{id}/calculations")
+    public ResponseEntity<List<CalculationResultDto>> getRunCalculations(@PathVariable UUID id) {
+        log.info("Fetching calculation results for run: {}", id);
+        if (!streamRunRepository.existsById(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        var results = calculationResultRepository.findByRunId(id).stream()
+            .map(r -> new CalculationResultDto(r.getId(), r.getRunId(), r.getGraphId(), r.getNodeId(),
+                r.getResultValue(), r.getStatus(), r.getDuration(), r.getCreatedAt()))
+            .toList();
+        return ResponseEntity.ok(results);
     }
 
     @GetMapping("/{id}/gates")

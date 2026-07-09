@@ -5,6 +5,7 @@ import com.elcathon.offerengine.admin.model.Suggestion;
 import com.elcathon.offerengine.admin.repository.SuggestionRepository;
 import com.elcathon.offerengine.admin.service.AuditService;
 import com.elcathon.offerengine.admin.service.SuggestionEngine;
+import com.elcathon.offerengine.integration.IntegrationOrchestrator;
 import java.util.List;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
@@ -23,13 +24,16 @@ public class SuggestionController {
     private final SuggestionRepository suggestionRepository;
     private final SuggestionEngine suggestionEngine;
     private final AuditService auditService;
+    private final IntegrationOrchestrator integrationOrchestrator;
 
     public SuggestionController(SuggestionRepository suggestionRepository,
                                 SuggestionEngine suggestionEngine,
-                                AuditService auditService) {
+                                AuditService auditService,
+                                IntegrationOrchestrator integrationOrchestrator) {
         this.suggestionRepository = suggestionRepository;
         this.suggestionEngine = suggestionEngine;
         this.auditService = auditService;
+        this.integrationOrchestrator = integrationOrchestrator;
     }
 
     @GetMapping("/runs/{runId}")
@@ -49,6 +53,7 @@ public class SuggestionController {
                 s.setAccepted(true);
                 suggestionRepository.save(s);
                 auditService.record("UPDATE", "Suggestion", id.toString(), null, "Accepted suggestion", null);
+                integrationOrchestrator.onSuggestionFeedback(id, true);
                 return ResponseEntity.noContent().<Void>build();
             })
             .orElse(ResponseEntity.notFound().build());
@@ -62,6 +67,7 @@ public class SuggestionController {
                 s.setDismissed(true);
                 suggestionRepository.save(s);
                 auditService.record("UPDATE", "Suggestion", id.toString(), null, "Dismissed suggestion", null);
+                integrationOrchestrator.onSuggestionFeedback(id, false);
                 return ResponseEntity.noContent().<Void>build();
             })
             .orElse(ResponseEntity.notFound().build());

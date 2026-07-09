@@ -42,6 +42,21 @@ app:
     provider: ${AI_PROVIDER:fixture}
     fallback-to-fixture: true
 
+  document-viewer:
+    enabled: true
+    ai-enabled: true
+    ai-provider: ${AI_PROVIDER:fixture}
+    max-cell-length: 32767
+    supported-types: xlsx, docx, pptx
+    analysis-modes:
+      explain: true
+      improve: true
+      calculate: true
+      find_related: true
+      compare: false
+    cache-timeout-seconds: 300
+    formula-evaluation-enabled: true
+
 springdoc:
   api-docs:
     path: /v3/api-docs

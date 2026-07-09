@@ -11,6 +11,7 @@ export interface UserDto {
   email: string;
   role: 'ADMIN' | 'STREAM_ADMIN' | 'VIEWER';
   status: 'ACTIVE' | 'INACTIVE';
+  active?: boolean;
   createdAt: string;
   updatedAt?: string;
 }
@@ -19,23 +20,28 @@ export interface CreateUserRequest {
   username: string;
   email: string;
   role: 'ADMIN' | 'STREAM_ADMIN' | 'VIEWER';
+  password?: string;
 }
 
 export interface UpdateUserRequest {
   email?: string;
   role?: 'ADMIN' | 'STREAM_ADMIN' | 'VIEWER';
   status?: 'ACTIVE' | 'INACTIVE';
+  active?: boolean;
 }
 
 export interface DomainDto {
   key: string;
   name: string;
   description?: string;
+  status?: string;
+  createdAt?: string;
 }
 
 export interface StreamDto {
   key: string;
   name: string;
+  description?: string;
   domainKey: string;
   version: number;
   status: string;
@@ -45,6 +51,7 @@ export interface StreamVersionDto {
   version: number;
   changelog: string;
   createdAt: string;
+  status?: string;
 }
 
 export interface AuditLogDto {
@@ -66,6 +73,7 @@ export interface FeedbackDto {
   userId?: string;
   rating: number;
   comment?: string;
+  feedbackType?: string;
   createdAt: string;
 }
 

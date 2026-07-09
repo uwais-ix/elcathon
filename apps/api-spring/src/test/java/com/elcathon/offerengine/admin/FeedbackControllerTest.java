@@ -7,6 +7,7 @@ import com.elcathon.offerengine.admin.model.Feedback;
 import com.elcathon.offerengine.admin.repository.FeedbackRepository;
 import com.elcathon.offerengine.admin.service.AuditService;
 import com.elcathon.offerengine.admin.service.FeedbackAggregator;
+import com.elcathon.offerengine.integration.IntegrationOrchestrator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,9 @@ class FeedbackControllerTest {
 
     @MockBean
     private AuditService auditService;
+
+    @MockBean
+    private IntegrationOrchestrator integrationOrchestrator;
 
     @Test
     void listFeedback_shouldReturnAll() throws Exception {

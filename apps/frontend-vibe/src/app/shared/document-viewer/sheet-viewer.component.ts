@@ -4,7 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { TooltipModule } from 'primeng/tooltip';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
-import { SheetData, CellContent, CellStyle } from './document-viewer.models';
+import { SheetData, CellContent, CellStyle, EvaluateFormulaResponse } from './document-viewer.models';
+import { DocumentViewerService } from './document-viewer.service';
+import { DocumentViewerConfigService } from './config/document-viewer-config.service';
 
 @Component({
   selector: 'app-sheet-viewer',
@@ -43,6 +45,7 @@ import { SheetData, CellContent, CellStyle } from './document-viewer.models';
                     [class.cell-highlighted]="isHighlighted(r, c)"
                     [class.cell-selected]="isSelected(r, c)"
                     [class.cell-editing]="editingCell?.row === r && editingCell?.col === c"
+                    [class.cell-formula]="hasFormula(cell)"
                     [ngStyle]="getCellStyles(cell.style)"
                     (click)="selectCell(r, c, $event)"
                     (dblclick)="startEdit(r, c)"
@@ -60,7 +63,17 @@ import { SheetData, CellContent, CellStyle } from './document-viewer.models';
                         autofocus
                       />
                     } @else {
-                      <span>{{ cell.value }}</span>
+                      <span>{{ displayValue(cell) }}</span>
+                      @if (hasFormula(cell) && formulaEnabled) {
+                        <button
+                          class="calc-btn"
+                          pTooltip="Evaluate formula"
+                          tooltipPosition="top"
+                          (click)="evaluateCellFormula(cell, $event)"
+                        >
+                          <i class="pi pi-calculator"></i>
+                        </button>
+                      }
                       @if (cellHasSuggestion(r, c)) {
                         <span class="suggestion-dot"></span>
                       }
@@ -71,143 +84,82 @@ import { SheetData, CellContent, CellStyle } from './document-viewer.models';
             }
           </tbody>
         </table>
+
+        @if (calculatedResult !== null) {
+          <div class="calc-result">
+            <span class="calc-label">Calculated:</span>
+            <span class="calc-value">{{ calculatedResult }}</span>
+            <button pButton icon="pi pi-times" class="p-button-rounded p-button-text p-button-xs" (click)="calculatedResult = null"></button>
+          </div>
+        }
       </div>
     </div>
   `,
   styles: [`
     :host { display: flex; flex-direction: column; height: 100%; }
-
-    .sheet-viewer {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-    }
-
+    .sheet-viewer { display: flex; flex-direction: column; height: 100%; }
     .sheet-tabs {
-      display: flex;
-      gap: 0.125rem;
-      padding: 0 0.5rem;
-      background: #11111b;
-      border-bottom: 1px solid #313244;
-      flex-shrink: 0;
-      overflow-x: auto;
-
-      .sheet-tab {
-        padding: 0.4rem 0.75rem;
-        font-size: 0.8rem;
-        color: #6c7086;
-        cursor: pointer;
-        border-bottom: 2px solid transparent;
-        white-space: nowrap;
-        transition: all 0.15s;
-        user-select: none;
-
-        &:hover {
-          color: #a6adc8;
-          background: rgba(137, 180, 250, 0.05);
-        }
-
-        &.active {
-          color: #89b4fa;
-          border-bottom-color: #89b4fa;
-        }
-      }
+      display: flex; gap: 0.125rem; padding: 0 0.5rem;
+      background: #11111b; border-bottom: 1px solid #313244;
+      flex-shrink: 0; overflow-x: auto;
     }
-
-    .sheet-grid-wrapper {
-      flex: 1;
-      overflow: auto;
-      padding: 0.5rem;
+    .sheet-tab {
+      padding: 0.4rem 0.75rem; font-size: 0.8rem; color: #6c7086;
+      cursor: pointer; border-bottom: 2px solid transparent;
+      white-space: nowrap; transition: all 0.15s; user-select: none;
     }
-
+    .sheet-tab:hover { color: #a6adc8; background: rgba(137, 180, 250, 0.05); }
+    .sheet-tab.active { color: #89b4fa; border-bottom-color: #89b4fa; }
+    .sheet-grid-wrapper { flex: 1; overflow: auto; padding: 0.5rem; }
     .sheet-grid {
-      border-collapse: collapse;
-      font-size: 0.8125rem;
-      min-width: 100%;
-
-      th, td {
-        border: 1px solid #313244;
-        padding: 0.3rem 0.5rem;
-        text-align: left;
-        white-space: nowrap;
-        min-width: 80px;
-        max-width: 300px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        position: relative;
-      }
-
-      th {
-        background: #181825;
-        color: #6c7086;
-        font-weight: 600;
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        letter-spacing: 0.3px;
-        position: sticky;
-        top: 0;
-        z-index: 2;
-      }
-
-      .row-header {
-        background: #181825;
-        color: #6c7086;
-        font-weight: 600;
-        font-size: 0.75rem;
-        text-align: center;
-        min-width: 32px;
-        width: 32px;
-        position: sticky;
-        left: 0;
-        z-index: 1;
-      }
-
-      td {
-        &.cell-highlighted {
-          background: rgba(137, 180, 250, 0.12);
-          outline: 2px solid #89b4fa;
-          outline-offset: -2px;
-        }
-
-        &.cell-selected {
-          background: rgba(137, 180, 250, 0.2);
-          outline: 2px solid #89b4fa;
-          outline-offset: -2px;
-        }
-
-        &:hover {
-          background: rgba(137, 180, 250, 0.06);
-        }
-      }
-
-      .cell-editing {
-        padding: 0;
-
-        input {
-          width: 100%;
-          height: 100%;
-          border: none;
-          outline: none;
-          background: #11111b;
-          color: #cdd6f4;
-          font-size: inherit;
-          font-family: inherit;
-          padding: 0.3rem 0.5rem;
-        }
-      }
+      border-collapse: collapse; font-size: 0.8125rem; min-width: 100%;
     }
-
+    .sheet-grid th, .sheet-grid td {
+      border: 1px solid #313244; padding: 0.3rem 0.5rem;
+      text-align: left; white-space: nowrap; min-width: 80px;
+      max-width: 300px; overflow: hidden; text-overflow: ellipsis; position: relative;
+    }
+    .sheet-grid th {
+      background: #181825; color: #6c7086; font-weight: 600;
+      font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.3px;
+      position: sticky; top: 0; z-index: 2;
+    }
+    .sheet-grid .row-header {
+      background: #181825; color: #6c7086; font-weight: 600;
+      font-size: 0.75rem; text-align: center; min-width: 32px; width: 32px;
+      position: sticky; left: 0; z-index: 1;
+    }
+    .sheet-grid td.cell-highlighted { background: rgba(137, 180, 250, 0.12); outline: 2px solid #89b4fa; outline-offset: -2px; }
+    .sheet-grid td.cell-selected { background: rgba(137, 180, 250, 0.2); outline: 2px solid #89b4fa; outline-offset: -2px; }
+    .sheet-grid td.cell-formula { background: rgba(250, 179, 135, 0.06); }
+    .sheet-grid td:hover { background: rgba(137, 180, 250, 0.06); }
+    .sheet-grid .cell-editing { padding: 0; }
+    .sheet-grid .cell-editing input {
+      width: 100%; height: 100%; border: none; outline: none;
+      background: #11111b; color: #cdd6f4; font-size: inherit;
+      font-family: inherit; padding: 0.3rem 0.5rem;
+    }
+    .calc-btn {
+      position: absolute; top: 1px; right: 1px; width: 16px; height: 16px;
+      padding: 0; border: none; border-radius: 2px;
+      background: rgba(137, 180, 250, 0.2); color: #89b4fa;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      font-size: 0.6rem; opacity: 0; transition: opacity 0.15s;
+    }
+    td:hover .calc-btn { opacity: 1; }
+    .calc-btn:hover { background: rgba(137, 180, 250, 0.35); }
     .suggestion-dot {
-      position: absolute;
-      top: 1px;
-      right: 1px;
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #89b4fa;
-      opacity: 0.7;
-      cursor: pointer;
+      position: absolute; top: 1px; right: 1px; width: 6px; height: 6px;
+      border-radius: 50%; background: #89b4fa; opacity: 0.7; cursor: pointer;
     }
+    .calc-result {
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.5rem 0.75rem; margin-top: 0.5rem;
+      background: rgba(166, 227, 161, 0.1); border: 1px solid rgba(166, 227, 161, 0.3);
+      border-radius: 6px; font-size: 0.8125rem;
+    }
+    .calc-label { color: #a6e3a1; font-weight: 600; }
+    .calc-value { color: #cdd6f4; font-family: monospace; }
   `],
 })
 export class SheetViewerComponent {
@@ -220,6 +172,17 @@ export class SheetViewerComponent {
   selectedCell: CellContent | null = null;
   editingCell: { row: number; col: number } | null = null;
   editValue = '';
+  calculatedResult: string | null = null;
+  formulaEnabled = false;
+
+  constructor(
+    private viewerService: DocumentViewerService,
+    configService: DocumentViewerConfigService,
+  ) {
+    configService.config$.subscribe(c => {
+      this.formulaEnabled = c.formulaEvaluationEnabled;
+    });
+  }
 
   get currentSheet(): SheetData | undefined {
     return this.sheets[this.activeSheet];
@@ -227,8 +190,7 @@ export class SheetViewerComponent {
 
   get columns(): string[] {
     const maxCols = this.currentSheet
-      ? Math.max(...this.currentSheet.rows.map((r) => r.length), 0)
-      : 0;
+      ? Math.max(...this.currentSheet.rows.map((r) => r.length), 0) : 0;
     return Array.from({ length: maxCols }, (_, i) => String.fromCharCode(65 + i));
   }
 
@@ -236,6 +198,7 @@ export class SheetViewerComponent {
     this.activeSheet = index;
     this.selectedCell = null;
     this.editingCell = null;
+    this.calculatedResult = null;
   }
 
   selectCell(row: number, col: number, _event: MouseEvent): void {
@@ -243,7 +206,51 @@ export class SheetViewerComponent {
     if (cell) {
       this.selectedCell = cell;
       this.cellSelect.emit(cell);
+      if (this.hasFormula(cell) && this.formulaEnabled) {
+        this.evaluateCellFormula(cell, _event);
+      }
     }
+  }
+
+  hasFormula(cell: CellContent): boolean {
+    return !!cell.formula;
+  }
+
+  displayValue(cell: CellContent): string {
+    if (cell.formula) return cell.formula;
+    return cell.value;
+  }
+
+  evaluateCellFormula(cell: CellContent, event: MouseEvent): void {
+    event?.stopPropagation();
+    const config = this.viewerService['configSubject']?.value;
+    if (!config || !cell.formula) return;
+
+    const cellValues: Record<string, string> = {};
+    if (this.currentSheet) {
+      for (const row of this.currentSheet.rows) {
+        for (const c of row) {
+          const ref = String.fromCharCode(65 + c.col) + (c.row + 1);
+          cellValues[ref] = c.value;
+        }
+      }
+    }
+
+    this.viewerService.evaluateFormula(config.documentId, {
+      formula: cell.formula,
+      cellValues,
+    }).subscribe({
+      next: (resp: EvaluateFormulaResponse) => {
+        if (resp.error) {
+          this.calculatedResult = `Error: ${resp.error}`;
+        } else {
+          this.calculatedResult = String(resp.result);
+        }
+      },
+      error: () => {
+        this.calculatedResult = 'Calculation failed';
+      },
+    });
   }
 
   isHighlighted(row: number, col: number): boolean {

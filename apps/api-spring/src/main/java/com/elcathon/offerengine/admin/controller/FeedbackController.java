@@ -7,6 +7,7 @@ import com.elcathon.offerengine.admin.model.Feedback;
 import com.elcathon.offerengine.admin.repository.FeedbackRepository;
 import com.elcathon.offerengine.admin.service.AuditService;
 import com.elcathon.offerengine.admin.service.FeedbackAggregator;
+import com.elcathon.offerengine.integration.IntegrationOrchestrator;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -28,13 +29,16 @@ public class FeedbackController {
     private final FeedbackRepository feedbackRepository;
     private final FeedbackAggregator feedbackAggregator;
     private final AuditService auditService;
+    private final IntegrationOrchestrator integrationOrchestrator;
 
     public FeedbackController(FeedbackRepository feedbackRepository,
                               FeedbackAggregator feedbackAggregator,
-                              AuditService auditService) {
+                              AuditService auditService,
+                              IntegrationOrchestrator integrationOrchestrator) {
         this.feedbackRepository = feedbackRepository;
         this.feedbackAggregator = feedbackAggregator;
         this.auditService = auditService;
+        this.integrationOrchestrator = integrationOrchestrator;
     }
 
     @GetMapping
@@ -63,6 +67,7 @@ public class FeedbackController {
         feedback = feedbackRepository.save(feedback);
         auditService.record("CREATE", "Feedback", feedback.getId().toString(), null,
             "Rating: " + request.rating(), null);
+        integrationOrchestrator.onFeedbackSubmitted(feedback.getId());
         return ResponseEntity.ok(toDto(feedback));
     }
 

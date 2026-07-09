@@ -15,6 +15,8 @@ import com.elcathon.offerengine.admin.dto.PopularStream;
 import com.elcathon.offerengine.admin.dto.RecentActivity;
 import com.elcathon.offerengine.admin.dto.TimelineEntry;
 import com.elcathon.offerengine.admin.service.DashboardService;
+import com.elcathon.offerengine.integration.ActivityStreamService;
+import com.elcathon.offerengine.integration.dto.ActivityEvent;
 import com.elcathon.offerengine.websocket.WebSocketEventListener;
 
 import lombok.extern.slf4j.Slf4j;
@@ -26,10 +28,14 @@ public class DashboardController {
 
     private final DashboardService dashboardService;
     private final WebSocketEventListener webSocketListener;
+    private final ActivityStreamService activityStreamService;
 
-    public DashboardController(DashboardService dashboardService, WebSocketEventListener webSocketListener) {
+    public DashboardController(DashboardService dashboardService,
+                               WebSocketEventListener webSocketListener,
+                               ActivityStreamService activityStreamService) {
         this.dashboardService = dashboardService;
         this.webSocketListener = webSocketListener;
+        this.activityStreamService = activityStreamService;
     }
 
     @GetMapping("/summary")
@@ -57,6 +63,13 @@ public class DashboardController {
         var safeLimit = Math.max(1, Math.min(500, limit));
         log.info("Fetching recent activity (limit: {})", safeLimit);
         return ResponseEntity.ok(dashboardService.getRecentActivity(safeLimit));
+    }
+
+    @GetMapping("/activity-feed")
+    public ResponseEntity<List<ActivityEvent>> getActivityFeed(@RequestParam(defaultValue = "50") int limit) {
+        var safeLimit = Math.max(1, Math.min(500, limit));
+        log.info("Fetching unified activity feed (limit: {})", safeLimit);
+        return ResponseEntity.ok(activityStreamService.getRecentActivity(safeLimit));
     }
 
     @GetMapping("/feedback-trends")

@@ -86,3 +86,31 @@ export interface ChatMessage {
   suggestions?: Suggestion[];
   timestamp: Date;
 }
+
+export interface AnalyzeCellRequest {
+  sheet: string;
+  row: number;
+  col: number;
+  value: string;
+  query: string;
+}
+
+export interface AnalyzeCellResponse {
+  analysis: string;
+  suggestions: Suggestion[];
+}
+
+export interface EvaluateFormulaRequest {
+  formula: string;
+  cellValues: Record<string, string>;
+}
+
+export interface EvaluateFormulaResponse {
+  result: any;
+  error?: string;
+}
+
+export interface DocumentContentResponse {
+  content: string;
+  mimeType: string;
+}
