@@ -1,0 +1,14 @@
+# IntelliJ user-specific files
+workspace.xml
+tasks.xml
+usage.statistics.xml
+libraries/
+dictionaries/
+uiDesigner.xml
+jarRepositories.xml
+encodings.xml
+sqldialects.xml
+
+# Run configs live in .run/ at repo root (VCS tracked)
+# Copy them locally with: scripts/setup-intellij.sh
+runConfigurations/
