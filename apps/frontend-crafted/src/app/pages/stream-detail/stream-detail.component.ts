@@ -67,97 +67,41 @@ import { switchMap, map } from 'rxjs/operators';
             </div>
           }
           @if (versionHistory.length > 0) {
-            <table>
-              <thead>
-                <tr><th>Version</th><th>Date</th></tr>
-              </thead>
-              <tbody>
-                @for (v of versionHistory; track v.version) {
-                  <tr>
-                    <td class="mono">{{ v.version }}</td>
-                    <td>{{ v.date | date:'medium' }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Version</th><th>Date</th></tr></thead>
+                <tbody>
+                  @for (v of versionHistory; track v.version) {
+                    <tr><td class="mono">{{ v.version }}</td><td>{{ v.date | date:'medium' }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
           }
           @if (versionHistory.length === 0) {
-            <div class="text-muted" style="padding:1rem 0; text-align:center">
-              No version history yet.
-            </div>
+            <div class="text-muted" style="padding:1rem 0;text-align:center">No version history yet.</div>
           }
         </div>
       </div>
     }
   `,
   styles: [`
-    .detail-page {
-      max-width: 1000px;
-    }
-    .back-link {
-      display: inline-block;
-      margin-bottom: 1rem;
-      font-size: 0.875rem;
-      color: var(--color-overlay-0);
-    }
-    .back-link:hover {
-      color: var(--color-text);
-    }
-    .page-heading {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      margin-bottom: 1.5rem;
-    }
-    .page-heading p {
-      margin-top: 0.25rem;
-    }
-    .metric-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-      gap: 0.75rem;
-      margin-bottom: 1.5rem;
-    }
-    .metric-card {
-      display: flex;
-      flex-direction: column;
-      gap: 0.375rem;
-    }
-    .metric-label {
-      font-size: 0.75rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--color-overlay-0);
-    }
-    .metric-value {
-      font-size: 1rem;
-      font-weight: 600;
-    }
-    .new-run-card {
-      margin-top: 0;
-      border-color: var(--color-blue);
-    }
-    .new-run-form {
-      display: flex;
-      gap: 0.75rem;
-      margin-top: 0.75rem;
-    }
-    .input {
-      flex: 1;
-      padding: 0.5rem 0.75rem;
-      background: var(--color-surface-0);
-      border: 1px solid var(--color-surface-3);
-      border-radius: var(--radius-sm);
-      color: var(--color-text);
-      font-family: var(--font-sans);
-      font-size: 0.875rem;
-      outline: none;
-      transition: border-color var(--transition-fast);
-    }
-    .input:focus {
-      border-color: var(--color-blue);
-    }
+    .detail-page { max-width: 1000px; }
+    .back-link { display: inline-block; margin-bottom: 1rem; font-size: 0.875rem; color: var(--color-overlay-0); }
+    .back-link:hover { color: var(--color-text); }
+    .page-heading { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1.5rem; gap: 1rem; }
+    .page-heading p { margin-top: 0.25rem; }
+    @media (max-width: 480px) { .page-heading { flex-direction: column; } }
+    .metric-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.75rem; margin-bottom: 1.5rem; }
+    @media (max-width: 480px) { .metric-row { grid-template-columns: repeat(2, 1fr); } }
+    .metric-card { display: flex; flex-direction: column; gap: 0.375rem; }
+    .metric-label { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-overlay-0); }
+    .metric-value { font-size: 1rem; font-weight: 600; }
+    .new-run-card { margin-top: 0; border-color: var(--color-blue); }
+    .new-run-form { display: flex; gap: 0.75rem; margin-top: 0.75rem; }
+    @media (max-width: 480px) { .new-run-form { flex-direction: column; } .new-run-form .btn { width: 100%; } }
+    .input { flex: 1; padding: 0.5rem 0.75rem; background: var(--color-surface-0); border: 1px solid var(--color-surface-3); border-radius: var(--radius-sm); color: var(--color-text); font-family: var(--font-sans); font-size: 0.875rem; outline: none; transition: border-color var(--transition-fast); }
+    .input:focus { border-color: var(--color-blue); }
   `],
 })
 export class StreamDetailComponent {
@@ -180,11 +124,7 @@ export class StreamDetailComponent {
   startRun(streamKey: string) {
     this.creating = true;
     this.api.createRun(streamKey, this.newRunName || `Run ${Date.now()}`).subscribe({
-      next: () => {
-        this.creating = false;
-        this.showNewRun = false;
-        this.newRunName = '';
-      },
+      next: () => { this.creating = false; this.showNewRun = false; this.newRunName = ''; },
       error: () => (this.creating = false),
     });
   }

@@ -6,7 +6,17 @@ export const ADMIN_ROUTES: Routes = [
     path: '',
     component: AdminLayoutComponent,
     children: [
-      { path: '', redirectTo: 'users', pathMatch: 'full' },
+      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+      {
+        path: 'dashboard',
+        loadComponent: () =>
+          import('./pages/dashboard/realtime-dashboard.component').then((m) => m.RealtimeDashboardComponent),
+      },
+      {
+        path: 'analytics',
+        loadComponent: () =>
+          import('./pages/analytics/analytics-page.component').then((m) => m.AnalyticsPageComponent),
+      },
       {
         path: 'users',
         loadComponent: () =>

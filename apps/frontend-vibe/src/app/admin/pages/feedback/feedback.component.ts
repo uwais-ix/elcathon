@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TableModule } from 'primeng/table';
@@ -13,295 +13,146 @@ import { FeedbackDto, FeedbackStatsDto } from '../../models';
 @Component({
   selector: 'app-admin-feedback',
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    TableModule,
-    TagModule,
-    ButtonModule,
-    InputTextModule,
-    CardModule,
-    RatingModule,
-  ],
+  imports: [CommonModule, FormsModule, TableModule, TagModule, ButtonModule, InputTextModule, CardModule, RatingModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="page-header">
-      <h2>Feedback</h2>
-    </div>
+    <div class="page-header"><h2>Feedback</h2></div>
 
     <ng-container *ngIf="stats">
       <div class="stats-row">
-        <p-card>
-          <div class="stat-card">
-            <span class="stat-value">{{ stats.totalFeedback }}</span>
-            <span class="stat-label">Total Feedback</span>
-          </div>
-        </p-card>
-        <p-card>
-          <div class="stat-card">
-            <span class="stat-value">{{ stats.averageRating | number: '1.1-1' }}</span>
-            <span class="stat-label">Avg Rating</span>
-          </div>
-        </p-card>
-        <p-card *ngFor="let entry of statsByType">
-          <div class="stat-card">
-            <span class="stat-value">{{ entry.value }}</span>
-            <span class="stat-label">{{ entry.key }}</span>
-          </div>
-        </p-card>
+        <p-card><div class="stat-card"><span class="stat-value">{{ stats.totalFeedback }}</span><span class="stat-label">Total</span></div></p-card>
+        <p-card><div class="stat-card"><span class="stat-value">{{ stats.averageRating | number: '1.1-1' }}</span><span class="stat-label">Avg Rating</span></div></p-card>
       </div>
     </ng-container>
 
     <div class="filter-bar">
-      <div class="filter-group">
-        <label>Run ID</label>
-        <input pInputText [(ngModel)]="runIdFilter" placeholder="Run ID" class="filter-input" (input)="applyFilters()" />
-      </div>
-      <div class="filter-group">
-        <label>Artifact ID</label>
-        <input pInputText [(ngModel)]="artifactIdFilter" placeholder="Artifact ID" class="filter-input" (input)="applyFilters()" />
-      </div>
+      <div class="filter-group"><label>Run ID</label><input pInputText [(ngModel)]="runIdFilter" placeholder="Run ID" class="filter-input" (input)="applyFilters()" /></div>
+      <div class="filter-group"><label>Artifact ID</label><input pInputText [(ngModel)]="artifactIdFilter" placeholder="Artifact ID" class="filter-input" (input)="applyFilters()" /></div>
     </div>
 
-    <p-table
-      [value]="feedbackList"
-      [loading]="loading"
-      [expandedRowKeys]="expandedRowKeys"
-      (onRowExpand)="onRowExpand($event)"
-      (onRowCollapse)="onRowCollapse($event)"
-      dataKey="id"
-      styleClass="p-datatable-striped"
-    >
-      <ng-template pTemplate="header">
-        <tr>
-          <th></th>
-          <th pSortableColumn="runId">Run ID <p-sortIcon field="runId" /></th>
-          <th pSortableColumn="artifactId">Artifact ID <p-sortIcon field="artifactId" /></th>
-          <th pSortableColumn="rating">Rating <p-sortIcon field="rating" /></th>
-          <th pSortableColumn="feedbackType">Type <p-sortIcon field="feedbackType" /></th>
-          <th>Comment</th>
-          <th pSortableColumn="createdAt">Date <p-sortIcon field="createdAt" /></th>
-        </tr>
-      </ng-template>
-      <ng-template pTemplate="body" let-fb>
-        <tr>
-          <td>
-            <button
-              pButton
-              type="button"
-              [pRowToggler]="fb"
-              [icon]="expandedRowKeys[fb.id] ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"
-              class="p-button-text p-button-sm"
-            ></button>
-          </td>
-          <td><code>{{ fb.runId }}</code></td>
-          <td><code>{{ fb.artifactId }}</code></td>
-          <td>
-            <p-rating [ngModel]="fb.rating" [readonly]="true" />
-            <span class="rating-text">({{ fb.rating }})</span>
-          </td>
-          <td><p-tag [value]="fb.feedbackType" [severity]="'info'" /></td>
-          <td class="comment-cell">{{ fb.comment ? (fb.comment | slice:0:80) + (fb.comment.length > 80 ? '...' : '') : '-' }}</td>
-          <td>{{ fb.createdAt | date: 'medium' }}</td>
-        </tr>
-      </ng-template>
-      <ng-template pTemplate="rowexpansion" let-fb>
-        <tr>
-          <td colspan="7">
-            <div class="feedback-detail">
-              <div class="detail-row">
-                <span class="detail-label">Run ID</span>
-                <span class="detail-value"><code>{{ fb.runId }}</code></span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">Artifact ID</span>
-                <span class="detail-value"><code>{{ fb.artifactId }}</code></span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">Rating</span>
-                <span class="detail-value">
-                  <p-rating [ngModel]="fb.rating" [readonly]="true" />
-                </span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">Type</span>
-                <span class="detail-value"><p-tag [value]="fb.feedbackType" /></span>
-              </div>
-              <div class="detail-row" *ngIf="fb.comment">
-                <span class="detail-label">Comment</span>
-                <span class="detail-value">{{ fb.comment }}</span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">User</span>
-                <span class="detail-value">{{ fb.userId || 'Anonymous' }}</span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">Date</span>
-                <span class="detail-value">{{ fb.createdAt | date: 'full' }}</span>
-              </div>
-            </div>
-          </td>
-        </tr>
-      </ng-template>
-      <ng-template pTemplate="emptymessage">
-        <tr>
-          <td colspan="7" class="text-center p-4">{{ loading ? 'Loading...' : 'No feedback found.' }}</td>
-        </tr>
-      </ng-template>
-    </p-table>
+    <div class="desktop-table">
+      <p-table [value]="feedbackList" [loading]="loading" [expandedRowKeys]="expandedRowKeys"
+        (onRowExpand)="onRowExpand($event)" (onRowCollapse)="onRowCollapse($event)" dataKey="id" styleClass="p-datatable-striped">
+        <ng-template pTemplate="header">
+          <tr><th></th><th pSortableColumn="runId">Run ID <p-sortIcon field="runId" /></th>
+            <th pSortableColumn="artifactId">Artifact <p-sortIcon field="artifactId" /></th>
+            <th pSortableColumn="rating">Rating <p-sortIcon field="rating" /></th>
+            <th pSortableColumn="feedbackType">Type <p-sortIcon field="feedbackType" /></th><th>Comment</th>
+            <th pSortableColumn="createdAt">Date <p-sortIcon field="createdAt" /></th></tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-fb>
+          <tr><td><button pButton type="button" [pRowToggler]="fb"
+            [icon]="expandedRowKeys[fb.id] ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" class="p-button-text p-button-sm"></button></td>
+            <td><code>{{ fb.runId }}</code></td><td><code>{{ fb.artifactId }}</code></td>
+            <td><p-rating [ngModel]="fb.rating" [readonly]="true" /><span class="rating-text">({{ fb.rating }})</span></td>
+            <td><p-tag [value]="fb.feedbackType" severity="info" /></td>
+            <td class="comment-cell">{{ fb.comment ? (fb.comment | slice:0:80) + (fb.comment.length > 80 ? '...' : '') : '-' }}</td>
+            <td>{{ fb.createdAt | date: 'medium' }}</td></tr>
+        </ng-template>
+        <ng-template pTemplate="rowexpansion" let-fb>
+          <tr><td colspan="7"><div class="feedback-detail">
+            <div class="detail-row"><span class="detail-label">Comment</span><span>{{ fb.comment || 'No comment' }}</span></div>
+            <div class="detail-row"><span class="detail-label">User</span><span>{{ fb.userId || 'Anonymous' }}</span></div>
+          </div></td></tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr><td colspan="7" class="text-center p-4">{{ loading ? 'Loading...' : 'No feedback found.' }}</td></tr>
+        </ng-template>
+      </p-table>
+    </div>
+
+    <div class="mobile-cards">
+      <div *ngFor="let fb of feedbackList" class="feedback-card" (click)="toggleExpand(fb)">
+        <div class="feedback-card__rating">
+          <p-rating [ngModel]="fb.rating" [readonly]="true" />
+          <span>({{ fb.rating }})</span>
+        </div>
+        <div class="feedback-card__comment">{{ fb.comment || 'No comment' }}</div>
+        <div class="feedback-card__meta">
+          <code>{{ fb.runId }}</code>
+          <p-tag [value]="fb.feedbackType" severity="info" />
+          <span>{{ fb.createdAt | date: 'short' }}</span>
+        </div>
+      </div>
+      <div *ngIf="feedbackList.length === 0 && !loading" class="empty-mobile">No feedback found.</div>
+      <div *ngIf="loading" class="empty-mobile">Loading...</div>
+    </div>
   `,
-  styles: [
-    `
-      .page-header {
-        margin-bottom: 1rem;
-      }
-      .page-header h2 {
-        margin: 0;
-        font-weight: 600;
-        font-size: 1.5rem;
-      }
-      .stats-row {
-        display: flex;
-        gap: 1rem;
-        margin-bottom: 1.5rem;
-      }
-      .stats-row p-card {
-        flex: 1;
-      }
-      .stat-card {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-      }
-      .stat-value {
-        font-size: 1.75rem;
-        font-weight: 700;
-        color: #cdd6f4;
-      }
-      .stat-label {
-        font-size: 0.8rem;
-        color: #6c7086;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
-      }
-      .filter-bar {
-        display: flex;
-        gap: 0.75rem;
-        align-items: flex-end;
-        margin-bottom: 1rem;
-        padding: 1rem;
-        background: #181825;
-        border-radius: 8px;
-        border: 1px solid #313244;
-      }
-      .filter-group {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-      }
-      .filter-group label {
-        font-size: 0.75rem;
-        font-weight: 600;
-        color: #6c7086;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
-      }
-      .filter-input {
-        width: 180px;
-      }
-      .comment-cell {
-        max-width: 250px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        color: #a6adc8;
-      }
-      .rating-text {
-        margin-left: 0.35rem;
-        font-size: 0.8rem;
-        color: #6c7086;
-      }
-      .feedback-detail {
-        padding: 1rem;
-        display: flex;
-        flex-direction: column;
-        gap: 0.6rem;
-        background: #11111b;
-      }
-      .detail-row {
-        display: flex;
-        gap: 0.75rem;
-      }
-      .detail-label {
-        font-weight: 600;
-        color: #6c7086;
-        min-width: 100px;
-        font-size: 0.85rem;
-      }
-      .detail-value {
-        color: #cdd6f4;
-        font-size: 0.85rem;
-      }
-      .text-center {
-        text-align: center;
-      }
-      .p-4 {
-        padding: 1rem;
-      }
-      code {
-        background: #313244;
-        padding: 2px 6px;
-        border-radius: 4px;
-        font-size: 0.85rem;
-      }
-    `,
-  ],
+  styles: [`
+    .page-header { margin-bottom: 1rem; }
+    .page-header h2 { margin: 0; font-weight: 600; font-size: 1.5rem; }
+    .stats-row { display: flex; gap: 1rem; margin-bottom: 1.5rem; }
+    .stats-row p-card { flex: 1; }
+    .stat-card { display: flex; flex-direction: column; gap: 0.25rem; }
+    .stat-value { font-size: 1.75rem; font-weight: 700; color: #cdd6f4; }
+    .stat-label { font-size: 0.8rem; color: #6c7086; text-transform: uppercase; letter-spacing: 0.03em; }
+    .filter-bar { display: flex; gap: 0.75rem; align-items: flex-end; margin-bottom: 1rem; padding: 1rem; background: #181825; border-radius: 8px; border: 1px solid #313244; }
+    .filter-group { display: flex; flex-direction: column; gap: 0.25rem; }
+    .filter-group label { font-size: 0.75rem; font-weight: 600; color: #6c7086; text-transform: uppercase; letter-spacing: 0.03em; }
+    .filter-input { width: 180px; }
+    @media (max-width: 768px) { .filter-bar { flex-direction: column; } .filter-input { width: 100%; } }
+    .comment-cell { max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #a6adc8; }
+    .rating-text { margin-left: 0.35rem; font-size: 0.8rem; color: #6c7086; }
+    .feedback-detail { padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; background: #11111b; }
+    .detail-row { display: flex; gap: 0.75rem; font-size: 0.85rem; }
+    .detail-label { font-weight: 600; color: #6c7086; min-width: 100px; }
+    .desktop-table { display: block; }
+    .mobile-cards { display: none; }
+    @media (max-width: 768px) { .desktop-table { display: none; } .mobile-cards { display: flex; flex-direction: column; gap: 0.5rem; } .page-header h2 { font-size: 1.25rem; } .stats-row { flex-direction: column; } }
+    .feedback-card { background: #1e1e2e; border: 1px solid #313244; border-radius: 8px; padding: 0.875rem 1rem; display: flex; flex-direction: column; gap: 0.375rem; }
+    .feedback-card__rating { display: flex; align-items: center; gap: 0.375rem; }
+    .feedback-card__comment { font-size: 0.875rem; color: #a6adc8; }
+    .feedback-card__meta { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: #6c7086; padding-top: 0.375rem; border-top: 1px solid #313244; flex-wrap: wrap; }
+    .empty-mobile { text-align: center; padding: 2rem; color: #6c7086; }
+    .text-center { text-align: center; }
+    .p-4 { padding: 1rem; }
+    code { background: #313244; padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
+  `],
 })
 export class AdminFeedbackComponent implements OnInit {
   feedbackList: FeedbackDto[] = [];
   loading = true;
   stats: FeedbackStatsDto | null = null;
   expandedRowKeys: Record<string, boolean> = {};
-
   runIdFilter = '';
   artifactIdFilter = '';
 
   constructor(private adminService: AdminService) {}
 
-  ngOnInit(): void {
-    this.loadFeedback();
-  }
-
-  get statsByType(): { key: string; value: number }[] {
-    if (!this.stats?.byType) return [];
-    return Object.entries(this.stats.byType).map(([key, value]) => ({ key, value }));
-  }
+  ngOnInit(): void { this.loadFeedback(); }
 
   loadFeedback(): void {
     this.loading = true;
     const params: Record<string, string | number> = {};
     if (this.runIdFilter.trim()) params['runId'] = this.runIdFilter.trim();
     if (this.artifactIdFilter.trim()) params['artifactId'] = this.artifactIdFilter.trim();
-
     this.adminService.getFeedback(params).subscribe({
       next: (data) => {
         this.feedbackList = data;
+        this.stats = this.computeStats(data);
         this.loading = false;
       },
       error: () => (this.loading = false),
     });
   }
 
-  applyFilters(): void {
-    this.loadFeedback();
+  private computeStats(feedback: FeedbackDto[]): FeedbackStatsDto {
+    const totalFeedback = feedback.length;
+    const averageRating = totalFeedback > 0
+      ? feedback.reduce((s, f) => s + f.rating, 0) / totalFeedback
+      : 0;
+    const byType: Record<string, number> = {};
+    for (const f of feedback) {
+      if (f.feedbackType) byType[f.feedbackType] = (byType[f.feedbackType] || 0) + 1;
+    }
+    return { totalFeedback, averageRating, byType };
   }
 
-  onRowExpand(event: any): void {
-    this.expandedRowKeys = { ...this.expandedRowKeys, [event.data.id]: true };
+  applyFilters(): void { this.loadFeedback(); }
+  toggleExpand(fb: FeedbackDto): void {
+    if (this.expandedRowKeys[fb.id]) { const k = { ...this.expandedRowKeys }; delete k[fb.id]; this.expandedRowKeys = k; }
+    else { this.expandedRowKeys = { ...this.expandedRowKeys, [fb.id]: true }; }
   }
-
-  onRowCollapse(event: any): void {
-    const keys = { ...this.expandedRowKeys };
-    delete keys[event.data.id];
-    this.expandedRowKeys = keys;
-  }
+  onRowExpand(event: any): void { this.expandedRowKeys = { ...this.expandedRowKeys, [event.data.id]: true }; }
+  onRowCollapse(event: any): void { const keys = { ...this.expandedRowKeys }; delete keys[event.data.id]; this.expandedRowKeys = keys; }
 }

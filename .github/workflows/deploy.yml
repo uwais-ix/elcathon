@@ -1,0 +1,26 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/**'
+      - 'infra/k8s/**'
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker images
+        run: |
+          docker compose -f infra/compose/docker-compose.full.yml build
+
+      - name: Tag and push images
+        run: |
+          docker tag elcathon/api-spring:latest ghcr.io/uwais-ix/elcathon/api-spring:${{ github.sha }}
+          docker push ghcr.io/uwais-ix/elcathon/api-spring:${{ github.sha }}
+
+      - name: Deploy to Kubernetes
+        run: |
+          kubectl set image deployment/elcathon-api api=ghcr.io/uwais-ix/elcathon/api-spring:${{ github.sha }} -n elcathon

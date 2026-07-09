@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { CardModule } from 'primeng/card';
@@ -11,6 +11,7 @@ import { ApiService, Stream } from '../../services/api.service';
   selector: 'app-stream-detail',
   standalone: true,
   imports: [CommonModule, CardModule, ButtonModule, TagModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="stream-detail">
       <button
@@ -36,10 +37,7 @@ import { ApiService, Stream } from '../../services/api.service';
             </div>
             <div class="info-row">
               <span class="info-label">Status</span>
-              <p-tag
-                [value]="stream.status"
-                [severity]="getStatusSeverity(stream.status)"
-              />
+              <p-tag [value]="stream.status" [severity]="getStatusSeverity(stream.status)" />
             </div>
             <div class="info-row" *ngIf="stream.description">
               <span class="info-label">Description</span>
@@ -50,10 +48,7 @@ import { ApiService, Stream } from '../../services/api.service';
 
         <p-card>
           <ng-template pTemplate="title">Actions</ng-template>
-          <p>
-            Create a new run to process this offer stream. A run will generate
-            artifacts, evaluate gates, and prepare export.
-          </p>
+          <p>Create a new run to process this offer stream.</p>
           <button
             pButton
             icon="pi pi-play"
@@ -65,44 +60,22 @@ import { ApiService, Stream } from '../../services/api.service';
       </ng-container>
 
       <ng-template #loadingOrError>
-        <p-card *ngIf="error">
-          <p>{{ error }}</p>
-        </p-card>
-        <p-card *ngIf="loading">
-          <p>Loading stream...</p>
-        </p-card>
+        <p-card *ngIf="error"><p>{{ error }}</p></p-card>
+        <p-card *ngIf="loading"><p>Loading stream...</p></p-card>
       </ng-template>
     </div>
   `,
-  styles: [
-    `
-      .stream-detail {
-        max-width: 800px;
-        margin: 0 auto;
-      }
-      .stream-info {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-      }
-      .info-row {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-      }
-      .info-label {
-        font-weight: 600;
-        color: #a6adc8;
-        min-width: 100px;
-      }
-      .info-value {
-        color: #cdd6f4;
-      }
-      .mb-3 {
-        margin-bottom: 1rem;
-      }
-    `,
-  ],
+  styles: [`
+    .stream-detail { max-width: 800px; margin: 0 auto; }
+    .stream-info { display: flex; flex-direction: column; gap: 0.75rem; }
+    .info-row { display: flex; align-items: center; gap: 0.75rem; }
+    @media (max-width: 480px) {
+      .info-row { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+    }
+    .info-label { font-weight: 600; color: #a6adc8; min-width: 100px; }
+    .info-value { color: #cdd6f4; }
+    .mb-3 { margin-bottom: 1rem; }
+  `],
 })
 export class StreamDetailComponent implements OnInit {
   stream: Stream | null = null;
@@ -121,14 +94,8 @@ export class StreamDetailComponent implements OnInit {
     this.streamKey = this.route.snapshot.paramMap.get('key');
     if (this.streamKey) {
       this.api.getStream(this.streamKey).subscribe({
-        next: (data) => {
-          this.stream = data;
-          this.loading = false;
-        },
-        error: (err) => {
-          this.error = 'Failed to load stream.';
-          this.loading = false;
-        },
+        next: (data) => { this.stream = data; this.loading = false; },
+        error: () => { this.error = 'Failed to load stream.'; this.loading = false; },
       });
     } else {
       this.error = 'No stream key provided.';
@@ -144,31 +111,19 @@ export class StreamDetailComponent implements OnInit {
         this.creating = false;
         this.router.navigate(['/runs', run.id]);
       },
-      error: () => {
-        this.creating = false;
-        this.error = 'Failed to create run.';
-      },
+      error: () => { this.creating = false; this.error = 'Failed to create run.'; },
     });
   }
 
-  goBack(): void {
-    this.router.navigate(['/']);
-  }
+  goBack(): void { this.router.navigate(['/']); }
 
-  getStatusSeverity(
-    status: string,
-  ): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
+  getStatusSeverity(status: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
     switch (status?.toLowerCase()) {
-      case 'active':
-        return 'success';
-      case 'inactive':
-        return 'warn';
-      case 'draft':
-        return 'info';
-      case 'archived':
-        return 'secondary';
-      default:
-        return 'info';
+      case 'active': return 'success';
+      case 'inactive': return 'warn';
+      case 'draft': return 'info';
+      case 'archived': return 'secondary';
+      default: return 'info';
     }
   }
 }

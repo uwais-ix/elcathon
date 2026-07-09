@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: elcathon-postgres
+  namespace: elcathon
+spec:
+  serviceName: elcathon-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: elcathon-postgres
+  template:
+    metadata:
+      labels:
+        app: elcathon-postgres
+    spec:
+      containers:
+      - name: postgres
+        image: pgvector/pgvector:pg16
+        ports:
+        - containerPort: 5432
+        env:
+        - name: POSTGRES_DB
+          value: elcathon
+        - name: POSTGRES_USER
+          value: elcathon
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: elcathon-secrets
+              key: POSTGRES_PASSWORD
+        volumeMounts:
+        - name: postgres-data
+          mountPath: /var/lib/postgresql/data
+        readinessProbe:
+          exec:
+            command: ["pg_isready", "-U", "elcathon"]
+          initialDelaySeconds: 5
+          periodSeconds: 10
+  volumeClaimTemplates:
+  - metadata:
+      name: postgres-data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: elcathon-postgres
+  namespace: elcathon
+spec:
+  ports:
+  - port: 5432
+  selector:
+    app: elcathon-postgres

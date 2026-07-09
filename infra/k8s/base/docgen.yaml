@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: elcathon-docgen
+  namespace: elcathon
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: elcathon-docgen
+  template:
+    metadata:
+      labels:
+        app: elcathon-docgen
+    spec:
+      containers:
+      - name: docgen
+        image: elcathon/docgen-fastapi:latest
+        ports:
+        - containerPort: 8090
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8090
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: elcathon-docgen
+  namespace: elcathon
+spec:
+  ports:
+  - port: 8090
+  selector:
+    app: elcathon-docgen

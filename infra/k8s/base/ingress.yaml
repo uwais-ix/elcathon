@@ -1,0 +1,34 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: elcathon-ingress
+  namespace: elcathon
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  rules:
+  - host: elcathon.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: elcathon-vibe
+            port:
+              number: 80
+      - path: /api
+        pathType: Prefix
+        backend:
+          service:
+            name: elcathon-api
+            port:
+              number: 8080
+      - path: /crafted
+        pathType: Prefix
+        backend:
+          service:
+            name: elcathon-crafted
+            port:
+              number: 80

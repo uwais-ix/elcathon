@@ -43,65 +43,23 @@ import { ApiService } from '../../services/api.service';
     </div>
   `,
   styles: [`
-    .stream-list-page {
-      max-width: 1200px;
-    }
-    .page-heading {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      margin-bottom: 1.5rem;
-    }
-    .page-heading p {
-      margin-top: 0.25rem;
-      font-size: 0.875rem;
-    }
-    .stream-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-      gap: 1rem;
-    }
+    .stream-list-page { max-width: 1200px; }
+    .page-heading { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1.5rem; }
+    .page-heading p { margin-top: 0.25rem; font-size: 0.875rem; }
+    .stream-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+    @media (max-width: 768px) { .stream-grid { grid-template-columns: repeat(2, 1fr); gap: 0.75rem; } }
+    @media (max-width: 480px) { .stream-grid { grid-template-columns: 1fr; } }
     .stream-card {
-      display: flex;
-      flex-direction: column;
-      text-decoration: none;
-      color: inherit;
-      cursor: pointer;
-      transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+      display: flex; flex-direction: column; text-decoration: none; color: inherit;
+      cursor: pointer; transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
     }
-    .stream-card:hover {
-      transform: translateY(-2px);
-      border-color: var(--color-blue);
-      box-shadow: 0 4px 20px rgba(137, 180, 250, 0.12);
-    }
-    .card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 0.75rem;
-    }
-    .card-title {
-      margin-bottom: 0.375rem;
-    }
-    .card-desc {
-      font-size: 0.8125rem;
-      line-height: 1.5;
-      flex: 1;
-      margin-bottom: 0.75rem;
-    }
-    .card-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 0.75rem;
-      padding-top: 0.75rem;
-      border-top: 1px solid var(--color-surface-2);
-    }
-    .empty-state {
-      text-align: center;
-      padding: 3rem;
-      color: var(--color-overlay-0);
-    }
+    .stream-card:hover { transform: translateY(-2px); border-color: var(--color-blue); box-shadow: 0 4px 20px rgba(137,180,250,0.12); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+    .card-title { margin-bottom: 0.375rem; }
+    @media (max-width: 480px) { .card-title { font-size: 1rem; } }
+    .card-desc { font-size: 0.8125rem; line-height: 1.5; flex: 1; margin-bottom: 0.75rem; }
+    .card-footer { display: flex; align-items: center; justify-content: space-between; font-size: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--color-surface-2); }
+    .empty-state { text-align: center; padding: 3rem; color: var(--color-overlay-0); }
   `],
 })
 export class StreamListComponent {

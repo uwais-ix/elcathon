@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -17,16 +17,10 @@ import { PaginatedResult, UserDto, CreateUserRequest } from '../../models';
   selector: 'app-admin-user-list',
   standalone: true,
   imports: [
-    CommonModule,
-    FormsModule,
-    TableModule,
-    TagModule,
-    BadgeModule,
-    ButtonModule,
-    InputTextModule,
-    DialogModule,
-    SelectModule,
+    CommonModule, FormsModule, TableModule, TagModule, BadgeModule,
+    ButtonModule, InputTextModule, DialogModule, SelectModule,
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page-header">
       <h2>Users</h2>
@@ -34,175 +28,103 @@ import { PaginatedResult, UserDto, CreateUserRequest } from '../../models';
     </div>
 
     <div class="search-bar">
-      <input
-        pInputText
-        [(ngModel)]="searchQuery"
-        (input)="onSearchInput()"
-        placeholder="Search by username or email..."
-        class="search-input"
-      />
+      <input pInputText [(ngModel)]="searchQuery" (input)="onSearchInput()"
+        placeholder="Search..." class="search-input" />
     </div>
 
-    <p-table
-      [value]="users"
-      [loading]="loading"
-      [paginator]="true"
-      [rows]="20"
-      [rowsPerPageOptions]="[10, 20, 50]"
-      [totalRecords]="totalRecords"
-      [lazy]="true"
-      (onPage)="onPageChange($event)"
-      styleClass="p-datatable-striped"
-    >
-      <ng-template pTemplate="header">
-        <tr>
-          <th pSortableColumn="username">Username <p-sortIcon field="username" /></th>
-          <th pSortableColumn="email">Email <p-sortIcon field="email" /></th>
-          <th pSortableColumn="role">Role <p-sortIcon field="role" /></th>
-          <th pSortableColumn="active">Status <p-sortIcon field="active" /></th>
-          <th pSortableColumn="createdAt">Created <p-sortIcon field="createdAt" /></th>
-          <th>Actions</th>
-        </tr>
-      </ng-template>
-      <ng-template pTemplate="body" let-user>
-        <tr class="cursor-pointer" (click)="goToUser(user)">
-          <td>{{ user.username }}</td>
-          <td>{{ user.email }}</td>
-          <td>
-            <p-tag [value]="user.role" [severity]="roleSeverity(user.role)" />
-          </td>
-          <td>
-            <p-tag
-              [value]="user.active ? 'Active' : 'Inactive'"
-              [severity]="user.active ? 'success' : 'warn'"
-            />
-          </td>
-          <td>{{ user.createdAt | date: 'medium' }}</td>
-          <td>
-            <button
-              pButton
-              icon="pi pi-pencil"
-              class="p-button-text p-button-sm"
-              (click)="$event.stopPropagation(); goToUser(user)"
-            ></button>
-            <button
-              pButton
-              icon="pi pi-ban"
-              class="p-button-text p-button-sm p-button-danger"
-              [disabled]="!user.active"
-              (click)="$event.stopPropagation(); confirmDeactivate(user)"
-              pTooltip="Deactivate"
-            ></button>
-          </td>
-        </tr>
-      </ng-template>
-      <ng-template pTemplate="emptymessage">
-        <tr>
-          <td colspan="6" class="text-center p-4">
-            {{ loading ? 'Loading...' : 'No users found.' }}
-          </td>
-        </tr>
-      </ng-template>
-    </p-table>
+    <!-- Desktop table -->
+    <div class="desktop-table">
+      <p-table [value]="users" [loading]="loading" [paginator]="true" [rows]="20"
+        [rowsPerPageOptions]="[10, 20, 50]" [totalRecords]="totalRecords" [lazy]="true"
+        (onPage)="onPageChange($event)" styleClass="p-datatable-striped">
+        <ng-template pTemplate="header">
+          <tr><th pSortableColumn="username">Username <p-sortIcon field="username" /></th>
+            <th pSortableColumn="email">Email <p-sortIcon field="email" /></th>
+            <th pSortableColumn="role">Role <p-sortIcon field="role" /></th>
+            <th pSortableColumn="active">Status <p-sortIcon field="active" /></th>
+            <th pSortableColumn="createdAt">Created <p-sortIcon field="createdAt" /></th>
+            <th>Actions</th></tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-user>
+          <tr class="cursor-pointer" (click)="goToUser(user)">
+            <td>{{ user.username }}</td><td>{{ user.email }}</td>
+            <td><p-tag [value]="user.role" [severity]="roleSeverity(user.role)" /></td>
+            <td><p-tag [value]="user.active ? 'Active' : 'Inactive'" [severity]="user.active ? 'success' : 'warn'" /></td>
+            <td>{{ user.createdAt | date: 'medium' }}</td>
+            <td>
+              <button pButton icon="pi pi-pencil" class="p-button-text p-button-sm"
+                (click)="$event.stopPropagation(); goToUser(user)"></button>
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr><td colspan="6" class="text-center p-4">{{ loading ? 'Loading...' : 'No users found.' }}</td></tr>
+        </ng-template>
+      </p-table>
+    </div>
 
-    <p-dialog
-      header="Add User"
-      [(visible)]="addDialogVisible"
-      [style]="{ width: '450px' }"
-      [modal]="true"
-    >
+    <!-- Mobile cards -->
+    <div class="mobile-cards">
+      <div *ngFor="let user of users" class="user-card" (click)="goToUser(user)">
+        <div class="user-card__header">
+          <strong>{{ user.username }}</strong>
+          <p-tag [value]="user.role" [severity]="roleSeverity(user.role)" />
+        </div>
+        <div class="user-card__email">{{ user.email }}</div>
+        <div class="user-card__footer">
+          <p-tag [value]="user.active ? 'Active' : 'Inactive'" [severity]="user.active ? 'success' : 'warn'" />
+          <span>{{ user.createdAt | date: 'shortDate' }}</span>
+        </div>
+      </div>
+      <div *ngIf="users.length === 0 && !loading" class="empty-mobile">No users found.</div>
+      <div *ngIf="loading" class="empty-mobile">Loading...</div>
+    </div>
+
+    <p-dialog header="Add User" [(visible)]="addDialogVisible" [style]="{ width: '450px' }" [modal]="true">
       <div class="dialog-form">
-        <div class="field">
-          <label>Username</label>
-          <input pInputText [(ngModel)]="newUser.username" class="w-full" />
-        </div>
-        <div class="field">
-          <label>Email</label>
-          <input pInputText [(ngModel)]="newUser.email" class="w-full" />
-        </div>
-        <div class="field">
-          <label>Role</label>
-          <p-select
-            [(ngModel)]="newUser.role"
-            [options]="roleOptions"
-            optionLabel="label"
-            optionValue="value"
-            class="w-full"
-          />
-        </div>
-        <div class="field">
-          <label>Password</label>
-          <input pInputText type="password" [(ngModel)]="newUser.password" class="w-full" />
-        </div>
+        <div class="field"><label>Username</label><input pInputText [(ngModel)]="newUser.username" class="w-full" /></div>
+        <div class="field"><label>Email</label><input pInputText [(ngModel)]="newUser.email" class="w-full" /></div>
+        <div class="field"><label>Role</label>
+          <p-select [(ngModel)]="newUser.role" [options]="roleOptions" optionLabel="label" optionValue="value" class="w-full" /></div>
+        <div class="field"><label>Password</label><input pInputText type="password" [(ngModel)]="newUser.password" class="w-full" /></div>
       </div>
       <ng-template pTemplate="footer">
         <button pButton label="Cancel" class="p-button-text" (click)="addDialogVisible = false"></button>
         <button pButton label="Create" [loading]="saving" (click)="createUser()"></button>
       </ng-template>
     </p-dialog>
-
-    <p-dialog
-      header="Confirm Deactivation"
-      [(visible)]="deactivateDialogVisible"
-      [style]="{ width: '400px' }"
-      [modal]="true"
-    >
-      <p>Are you sure you want to deactivate user <strong>{{ deactivateTarget?.username }}</strong>?</p>
-      <ng-template pTemplate="footer">
-        <button pButton label="Cancel" class="p-button-text" (click)="deactivateDialogVisible = false"></button>
-        <button pButton label="Deactivate" severity="danger" [loading]="saving" (click)="deactivateUser()"></button>
-      </ng-template>
-    </p-dialog>
   `,
-  styles: [
-    `
-      .page-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 1rem;
-      }
-      .page-header h2 {
-        margin: 0;
-        font-weight: 600;
-        font-size: 1.5rem;
-      }
-      .search-bar {
-        margin-bottom: 1rem;
-      }
-      .search-input {
-        width: 100%;
-        max-width: 400px;
-      }
-      .cursor-pointer {
-        cursor: pointer;
-      }
-      .dialog-form {
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-      }
-      .field {
-        display: flex;
-        flex-direction: column;
-        gap: 0.35rem;
-      }
-      .field label {
-        font-weight: 600;
-        font-size: 0.85rem;
-        color: #a6adc8;
-      }
-      .w-full {
-        width: 100%;
-      }
-      .text-center {
-        text-align: center;
-      }
-      .p-4 {
-        padding: 1rem;
-      }
-    `,
-  ],
+  styles: [`
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .page-header h2 { margin: 0; font-weight: 600; font-size: 1.5rem; }
+    .search-bar { margin-bottom: 1rem; }
+    .search-input { width: 100%; max-width: 400px; }
+    .desktop-table { display: block; }
+    .mobile-cards { display: none; }
+    @media (max-width: 768px) {
+      .desktop-table { display: none; }
+      .mobile-cards { display: flex; flex-direction: column; gap: 0.5rem; }
+      .page-header h2 { font-size: 1.25rem; }
+    }
+    .user-card {
+      background: #1e1e2e; border: 1px solid #313244; border-radius: 8px;
+      padding: 0.875rem 1rem; cursor: pointer; transition: border-color 0.15s;
+      display: flex; flex-direction: column; gap: 0.375rem;
+    }
+    .user-card:hover { border-color: #89b4fa; }
+    .user-card__header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .user-card__header strong { font-size: 0.9375rem; color: #cdd6f4; }
+    .user-card__email { font-size: 0.8125rem; color: #6c7086; }
+    .user-card__footer { display: flex; align-items: center; gap: 0.75rem; font-size: 0.75rem; color: #6c7086; padding-top: 0.375rem; border-top: 1px solid #313244; }
+    .empty-mobile { text-align: center; padding: 2rem; color: #6c7086; }
+    .cursor-pointer { cursor: pointer; }
+    .dialog-form { display: flex; flex-direction: column; gap: 1rem; }
+    .field { display: flex; flex-direction: column; gap: 0.35rem; }
+    .field label { font-weight: 600; font-size: 0.85rem; color: #a6adc8; }
+    .w-full { width: 100%; }
+    .text-center { text-align: center; }
+    .p-4 { padding: 1rem; }
+  `],
 })
 export class AdminUserListComponent implements OnInit {
   users: UserDto[] = [];
@@ -212,10 +134,7 @@ export class AdminUserListComponent implements OnInit {
   searchQuery = '';
   page = 0;
   size = 20;
-
   addDialogVisible = false;
-  deactivateDialogVisible = false;
-  deactivateTarget: UserDto | null = null;
 
   roleOptions = [
     { label: 'Admin', value: 'ADMIN' },
@@ -223,19 +142,10 @@ export class AdminUserListComponent implements OnInit {
     { label: 'Viewer', value: 'VIEWER' },
   ];
 
-  newUser: CreateUserRequest = {
-    username: '',
-    email: '',
-    role: 'VIEWER',
-    password: '',
-  };
-
+  newUser: CreateUserRequest = { username: '', email: '', role: 'VIEWER', password: '' };
   private searchSubject = new Subject<string>();
 
-  constructor(
-    private adminService: AdminService,
-    private router: Router,
-  ) {}
+  constructor(private adminService: AdminService, private router: Router) {}
 
   ngOnInit(): void {
     this.loadUsers();
@@ -245,85 +155,31 @@ export class AdminUserListComponent implements OnInit {
     });
   }
 
-  onSearchInput(): void {
-    this.searchSubject.next(this.searchQuery);
-  }
+  onSearchInput(): void { this.searchSubject.next(this.searchQuery); }
 
   loadUsers(): void {
     this.loading = true;
-    const params: Record<string, string | number> = {
-      page: this.page,
-      size: this.size,
-    };
-    if (this.searchQuery.trim()) {
-      params['q'] = this.searchQuery.trim();
-    }
+    const params: Record<string, string | number> = { page: this.page, size: this.size };
+    if (this.searchQuery.trim()) params['q'] = this.searchQuery.trim();
     this.adminService.getUsers(params).subscribe({
-      next: (res: PaginatedResult<UserDto>) => {
-        this.users = res.content;
-        this.totalRecords = res.totalElements;
-        this.loading = false;
-      },
+      next: (res: PaginatedResult<UserDto>) => { this.users = res.content; this.totalRecords = res.totalElements; this.loading = false; },
       error: () => (this.loading = false),
     });
   }
 
-  onPageChange(event: any): void {
-    this.page = event.first / event.rows;
-    this.size = event.rows;
-    this.loadUsers();
-  }
-
-  goToUser(user: UserDto): void {
-    this.router.navigate(['/admin/users', user.id]);
-  }
-
-  showAddDialog(): void {
-    this.newUser = { username: '', email: '', role: 'VIEWER', password: '' };
-    this.addDialogVisible = true;
-  }
+  onPageChange(event: any): void { this.page = event.first / event.rows; this.size = event.rows; this.loadUsers(); }
+  goToUser(user: UserDto): void { this.router.navigate(['/admin/users', user.id]); }
+  showAddDialog(): void { this.newUser = { username: '', email: '', role: 'VIEWER', password: '' }; this.addDialogVisible = true; }
 
   createUser(): void {
     this.saving = true;
     this.adminService.createUser(this.newUser).subscribe({
-      next: () => {
-        this.saving = false;
-        this.addDialogVisible = false;
-        this.loadUsers();
-      },
-      error: () => (this.saving = false),
-    });
-  }
-
-  confirmDeactivate(user: UserDto): void {
-    this.deactivateTarget = user;
-    this.deactivateDialogVisible = true;
-  }
-
-  deactivateUser(): void {
-    if (!this.deactivateTarget) return;
-    this.saving = true;
-    this.adminService.deactivateUser(this.deactivateTarget.id).subscribe({
-      next: () => {
-        this.saving = false;
-        this.deactivateDialogVisible = false;
-        this.deactivateTarget = null;
-        this.loadUsers();
-      },
+      next: () => { this.saving = false; this.addDialogVisible = false; this.loadUsers(); },
       error: () => (this.saving = false),
     });
   }
 
   roleSeverity(role: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
-    switch (role) {
-      case 'ADMIN':
-        return 'danger';
-      case 'OPERATOR':
-        return 'info';
-      case 'VIEWER':
-        return 'secondary';
-      default:
-        return 'info';
-    }
+    switch (role) { case 'ADMIN': return 'danger'; case 'OPERATOR': return 'info'; case 'VIEWER': return 'secondary'; default: return 'info'; }
   }
 }

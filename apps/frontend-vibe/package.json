@@ -24,6 +24,8 @@
     "@elcathon/theme-catppuccin": "file:../../packages/theme-catppuccin",
     "primeng": "^21.1.0",
     "primeicons": "^7.0.0",
+    "@stomp/stompjs": "^7.0.0",
+    "sockjs-client": "^1.6.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.6.0",
     "zone.js": "~0.15.0"

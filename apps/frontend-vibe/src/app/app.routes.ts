@@ -35,6 +35,13 @@ export const routes: Routes = [
       import('./admin/admin.routes').then((m) => m.ADMIN_ROUTES),
   },
   {
+    path: 'dev/responsive',
+    loadComponent: () =>
+      import('./shared/responsive/responsive-test.component').then(
+        (m) => m.ResponsiveTestComponent,
+      ),
+  },
+  {
     path: '**',
     redirectTo: '',
   },

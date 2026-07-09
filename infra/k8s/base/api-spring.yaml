@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: elcathon-api
+  namespace: elcathon
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: elcathon-api
+  template:
+    metadata:
+      labels:
+        app: elcathon-api
+    spec:
+      containers:
+      - name: api
+        image: elcathon/api-spring:latest
+        ports:
+        - containerPort: 8080
+        envFrom:
+        - configMapRef:
+            name: elcathon-config
+        - secretRef:
+            name: elcathon-secrets
+        readinessProbe:
+          httpGet:
+            path: /actuator/health/readiness
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /actuator/health/liveness
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 30
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "1Gi"
+            cpu: "1"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: elcathon-api
+  namespace: elcathon
+spec:
+  ports:
+  - port: 8080
+  selector:
+    app: elcathon-api

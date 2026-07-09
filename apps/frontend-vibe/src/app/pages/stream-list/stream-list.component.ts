@@ -1,85 +1,157 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ApiService, Stream } from '../../services/api.service';
 import { TableRowSelectEvent } from 'primeng/table';
+import { trackById } from '../../shared/performance/track-by';
 
 @Component({
   selector: 'app-stream-list',
   standalone: true,
   imports: [CommonModule, TableModule, TagModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="stream-list">
       <h2>Offer Streams</h2>
-      <p-table
-        [value]="streams"
-        [loading]="loading"
-        [paginator]="true"
-        [rows]="20"
-        [rowsPerPageOptions]="[10, 20, 50]"
-        selectionMode="single"
-        (onRowSelect)="onRowSelect($event)"
-        styleClass="p-datatable-striped"
-      >
-        <ng-template pTemplate="header">
-          <tr>
-            <th pSortableColumn="name">Name <p-sortIcon field="name" /></th>
-            <th pSortableColumn="domainKey">
-              Domain <p-sortIcon field="domainKey" />
-            </th>
-            <th pSortableColumn="version">
-              Version <p-sortIcon field="version" />
-            </th>
-            <th pSortableColumn="status">
-              Status <p-sortIcon field="status" />
-            </th>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="body" let-stream>
-          <tr [pSelectableRow]="stream" class="cursor-pointer">
-            <td>{{ stream.name }}</td>
-            <td>{{ stream.domainKey }}</td>
-            <td>{{ stream.version }}</td>
-            <td>
-              <p-tag
-                [value]="stream.status"
-                [severity]="getStatusSeverity(stream.status)"
-              />
-            </td>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="emptymessage">
-          <tr>
-            <td colspan="4" class="text-center p-4">
-              {{ loading ? 'Loading...' : 'No streams found.' }}
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
+
+      <!-- Desktop table -->
+      <div class="desktop-table">
+        <p-table
+          [value]="streams"
+          [loading]="loading"
+          [paginator]="true"
+          [rows]="20"
+          [rowsPerPageOptions]="[10, 20, 50]"
+          selectionMode="single"
+          (onRowSelect)="onRowSelect($event)"
+          styleClass="p-datatable-striped"
+        >
+          <ng-template pTemplate="header">
+            <tr>
+              <th pSortableColumn="name">Name <p-sortIcon field="name" /></th>
+              <th pSortableColumn="domainKey">Domain <p-sortIcon field="domainKey" /></th>
+              <th pSortableColumn="version">Version <p-sortIcon field="version" /></th>
+              <th pSortableColumn="status">Status <p-sortIcon field="status" /></th>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-stream>
+            <tr [pSelectableRow]="stream" class="cursor-pointer">
+              <td>{{ stream.name }}</td>
+              <td>{{ stream.domainKey }}</td>
+              <td>{{ stream.version }}</td>
+              <td>
+                <p-tag [value]="stream.status" [severity]="getStatusSeverity(stream.status)" />
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="emptymessage">
+            <tr>
+              <td colspan="4" class="text-center p-4">
+                {{ loading ? 'Loading...' : 'No streams found.' }}
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </div>
+
+      <!-- Mobile card list -->
+      <div class="mobile-cards">
+        <ng-container *ngIf="!loading">
+          <div
+            *ngFor="let stream of streams; trackBy: trackById"
+            class="stream-card"
+            (click)="navigateTo(stream.key)"
+          >
+            <div class="stream-card__header">
+              <span class="stream-card__name">{{ stream.name }}</span>
+              <p-tag [value]="stream.status" [severity]="getStatusSeverity(stream.status)" />
+            </div>
+            <div class="stream-card__meta">
+              <span class="stream-card__domain">{{ stream.domainKey }}</span>
+              <span class="stream-card__version">v{{ stream.version }}</span>
+            </div>
+          </div>
+          <div *ngIf="streams.length === 0" class="empty-mobile">
+            No streams found.
+          </div>
+        </ng-container>
+        <div *ngIf="loading" class="empty-mobile">Loading...</div>
+      </div>
     </div>
   `,
-  styles: [
-    `
-      .stream-list {
-        max-width: 1200px;
-        margin: 0 auto;
-      }
-      .stream-list h2 {
-        margin: 0 0 1rem 0;
-        font-weight: 600;
-        font-size: 1.5rem;
-      }
-      .cursor-pointer {
-        cursor: pointer;
-      }
-    `,
-  ],
+  styles: [`
+    .stream-list { max-width: 1200px; margin: 0 auto; }
+    .stream-list h2 { margin: 0 0 1rem; font-weight: 600; font-size: 1.5rem; }
+    .cursor-pointer { cursor: pointer; }
+
+    .desktop-table { display: block; }
+    .mobile-cards { display: none; }
+
+    @media (max-width: 768px) {
+      .desktop-table { display: none; }
+      .mobile-cards { display: flex; flex-direction: column; gap: 0.5rem; }
+    }
+
+    .stream-card {
+      background: #1e1e2e;
+      border: 1px solid #313244;
+      border-radius: 8px;
+      padding: 0.875rem 1rem;
+      cursor: pointer;
+      transition: border-color 0.15s;
+      min-height: 60px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .stream-card:hover {
+      border-color: #89b4fa;
+    }
+    .stream-card__header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .stream-card__name {
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: #cdd6f4;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .stream-card__meta {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.75rem;
+      color: #6c7086;
+    }
+    .stream-card__domain {
+      background: rgba(137, 180, 250, 0.1);
+      color: #89b4fa;
+      padding: 0.125rem 0.5rem;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+    .stream-card__version {
+      font-family: var(--font-family, monospace);
+    }
+    .empty-mobile {
+      text-align: center;
+      padding: 2rem;
+      color: #6c7086;
+    }
+  `],
 })
 export class StreamListComponent implements OnInit {
   streams: Stream[] = [];
   loading = true;
+  protected trackById = trackById;
 
   constructor(
     private api: ApiService,
@@ -92,9 +164,7 @@ export class StreamListComponent implements OnInit {
         this.streams = data;
         this.loading = false;
       },
-      error: () => {
-        this.loading = false;
-      },
+      error: () => { this.loading = false; },
     });
   }
 
@@ -105,20 +175,17 @@ export class StreamListComponent implements OnInit {
     }
   }
 
-  getStatusSeverity(
-    status: string,
-  ): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
+  navigateTo(key: string): void {
+    this.router.navigate(['/stream', key]);
+  }
+
+  getStatusSeverity(status: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
     switch (status?.toLowerCase()) {
-      case 'active':
-        return 'success';
-      case 'inactive':
-        return 'warn';
-      case 'draft':
-        return 'info';
-      case 'archived':
-        return 'secondary';
-      default:
-        return 'info';
+      case 'active': return 'success';
+      case 'inactive': return 'warn';
+      case 'draft': return 'info';
+      case 'archived': return 'secondary';
+      default: return 'info';
     }
   }
 }
