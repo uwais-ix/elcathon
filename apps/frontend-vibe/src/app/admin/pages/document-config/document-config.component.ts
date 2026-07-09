@@ -1,6 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -9,6 +10,7 @@ import { MessageModule } from 'primeng/message';
 import { HttpClient } from '@angular/common/http';
 import { DocumentViewerConfiguration, DEFAULT_DOCUMENT_VIEWER_CONFIG } from '../../../shared/document-viewer/config/document-viewer.config';
 import { DocumentViewerConfigService } from '../../../shared/document-viewer/config/document-viewer-config.service';
+import { ErrorService } from '../../../shared/error-handling/error.service';
 
 interface ToggleOption {
   key: string;
@@ -113,9 +115,10 @@ interface ToggleOption {
     }
   `],
 })
-export class DocumentConfigComponent implements OnInit {
+export class DocumentConfigComponent implements OnInit, OnDestroy {
   config: DocumentViewerConfiguration = { ...DEFAULT_DOCUMENT_VIEWER_CONFIG };
   saved = false;
+  private subs: Subscription[] = [];
 
   typeOptions: ToggleOption[] = [
     { key: 'xlsx', label: 'Excel (.xlsx)', enabled: true },
@@ -135,13 +138,20 @@ export class DocumentConfigComponent implements OnInit {
   constructor(
     private http: HttpClient,
     private configService: DocumentViewerConfigService,
+    private errorService: ErrorService,
   ) {}
 
   ngOnInit(): void {
-    this.configService.config$.subscribe(c => {
-      this.config = { ...c };
-      this.syncOptions();
-    });
+    this.subs.push(
+      this.configService.config$.subscribe(c => {
+        this.config = { ...c };
+        this.syncOptions();
+      }),
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.subs.forEach((s) => s.unsubscribe());
   }
 
   private syncOptions(): void {
@@ -169,18 +179,21 @@ export class DocumentConfigComponent implements OnInit {
   saveConfig(): void {
     this.updateTypes();
     this.updateModes();
-    this.http.put('/api/config/document-viewer', this.config).subscribe({
-      next: (res) => {
-        this.configService.updateConfig(res as any);
-        this.saved = true;
-        setTimeout(() => this.saved = false, 3000);
-      },
-      error: () => {
-        this.configService.updateConfig(this.config);
-        this.saved = true;
-        setTimeout(() => this.saved = false, 3000);
-      },
-    });
+    this.subs.push(
+      this.http.put('/api/config/document-viewer', this.config).subscribe({
+        next: (res) => {
+          this.configService.updateConfig(res as any);
+          this.saved = true;
+          setTimeout(() => this.saved = false, 3000);
+        },
+        error: (err) => {
+          this.configService.updateConfig(this.config);
+          this.saved = true;
+          setTimeout(() => this.saved = false, 3000);
+          this.errorService.showError('Failed to save configuration', err.status);
+        },
+      }),
+    );
   }
 
   resetConfig(): void {

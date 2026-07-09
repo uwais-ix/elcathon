@@ -42,6 +42,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'error',
+    loadComponent: () =>
+      import('./pages/error/error-page.component').then(
+        (m) => m.ErrorPageComponent,
+      ),
+  },
+  {
     path: '**',
     redirectTo: '',
   },

@@ -57,7 +57,7 @@
     height: 100%;
     border-radius: 3px;
     transition: width 0.5s ease;
-    background: linear-gradient(90deg, #89b4fa, #a6e3a1);
+    background: linear-gradient(90deg, #1e66f5, #40a02b);
   }
 
   .progress-label {
@@ -67,8 +67,8 @@
     text-align: right;
   }
 
-  .metric-value-green { color: #a6e3a1; }
-  .metric-value-red { color: #f38ba8; }
-  .metric-value-blue { color: #89b4fa; }
-  .metric-value-yellow { color: #f9e2af; }
+  .metric-value-green { color: #40a02b; }
+  .metric-value-red { color: #d20f39; }
+  .metric-value-blue { color: #1e66f5; }
+  .metric-value-yellow { color: #df8e1d; }
 }

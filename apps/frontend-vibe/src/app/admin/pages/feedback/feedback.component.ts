@@ -1,6 +1,7 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ButtonModule } from 'primeng/button';
@@ -9,6 +10,7 @@ import { CardModule } from 'primeng/card';
 import { RatingModule } from 'primeng/rating';
 import { AdminService } from '../../services/admin.service';
 import { FeedbackDto, FeedbackStatsDto } from '../../models';
+import { ErrorService } from '../../../shared/error-handling/error.service';
 
 @Component({
   selector: 'app-admin-feedback',
@@ -107,31 +109,40 @@ import { FeedbackDto, FeedbackStatsDto } from '../../models';
     code { background: #313244; padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
   `],
 })
-export class AdminFeedbackComponent implements OnInit {
+export class AdminFeedbackComponent implements OnInit, OnDestroy {
   feedbackList: FeedbackDto[] = [];
   loading = true;
   stats: FeedbackStatsDto | null = null;
   expandedRowKeys: Record<string, boolean> = {};
   runIdFilter = '';
   artifactIdFilter = '';
+  private subs: Subscription[] = [];
 
-  constructor(private adminService: AdminService) {}
+  constructor(private adminService: AdminService, private errorService: ErrorService) {}
 
   ngOnInit(): void { this.loadFeedback(); }
 
+  ngOnDestroy(): void {
+    this.subs.forEach((s) => s.unsubscribe());
+  }
+
   loadFeedback(): void {
     this.loading = true;
+    this.errorService.setLoading(true);
     const params: Record<string, string | number> = {};
     if (this.runIdFilter.trim()) params['runId'] = this.runIdFilter.trim();
     if (this.artifactIdFilter.trim()) params['artifactId'] = this.artifactIdFilter.trim();
-    this.adminService.getFeedback(params).subscribe({
-      next: (data) => {
-        this.feedbackList = data;
-        this.stats = this.computeStats(data);
-        this.loading = false;
-      },
-      error: () => (this.loading = false),
-    });
+    this.subs.push(
+      this.adminService.getFeedback(params).subscribe({
+        next: (data) => {
+          this.feedbackList = data;
+          this.stats = this.computeStats(data);
+          this.loading = false;
+          this.errorService.setLoading(false);
+        },
+        error: (err) => { this.loading = false; this.errorService.setLoading(false); this.errorService.showError('Failed to load feedback', err.status); },
+      }),
+    );
   }
 
   private computeStats(feedback: FeedbackDto[]): FeedbackStatsDto {

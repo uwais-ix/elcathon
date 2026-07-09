@@ -3,9 +3,9 @@ server:
 
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:55432/elcathon
-    username: elcathon
-    password: elcathon
+    url: ${JDBC_DATABASE_URL:jdbc:postgresql://localhost:55432/elcathon}
+    username: ${POSTGRES_USER:elcathon}
+    password: ${POSTGRES_PASSWORD:elcathon_dev}
   jpa:
     show-sql: true
 
@@ -18,7 +18,7 @@ app:
     access-key: minioadmin
     secret-key: minioadmin
   fastapi:
-    base-url: http://localhost:8000
+    base-url: ${FASTAPI_BASE_URL:http://localhost:8090}
 
 logging:
   level:

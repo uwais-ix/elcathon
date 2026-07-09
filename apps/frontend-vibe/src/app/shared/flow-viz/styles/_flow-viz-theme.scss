@@ -1,48 +1,48 @@
 $flow-step-colors: (
-  'input': #89b4fa,
-  'process': #a6e3a1,
-  'transform': #f9e2af,
-  'analyze': #cba6f7,
-  'gate': #f38ba8,
-  'approval': #a6e3a1,
-  'export': #f38ba8,
-  'notification': #89dceb,
-  'api_call': #89b4fa,
-  'database': #fab387,
-  'ai_skill': #cba6f7,
-  'render': #94e2d5,
-  'storage': #f9e2af,
-  'decision': #f38ba8,
-  'start': #a6e3a1,
-  'end': #6c7086,
+  'input': #1e66f5,
+  'process': #40a02b,
+  'transform': #df8e1d,
+  'analyze': #8839ef,
+  'gate': #d20f39,
+  'approval': #40a02b,
+  'export': #d20f39,
+  'notification': #04a5e5,
+  'api_call': #1e66f5,
+  'database': #fe640b,
+  'ai_skill': #8839ef,
+  'render': #179299,
+  'storage': #df8e1d,
+  'decision': #d20f39,
+  'start': #40a02b,
+  'end': #9ca0b0,
 );
 
 $flow-status-colors: (
-  'pending': #585b70,
-  'running': #89b4fa,
-  'completed': #a6e3a1,
-  'failed': #f38ba8,
-  'skipped': #585b70,
-  'warning': #f9e2af,
-  'approved': #a6e3a1,
-  'rejected': #f38ba8,
+  'pending': #acb0be,
+  'running': #1e66f5,
+  'completed': #40a02b,
+  'failed': #d20f39,
+  'skipped': #acb0be,
+  'warning': #df8e1d,
+  'approved': #40a02b,
+  'rejected': #d20f39,
 );
 
 :root {
-  --flow-bg: #11111b;
-  --flow-canvas-bg: #1e1e2e;
-  --flow-card-bg: #181825;
-  --flow-card-border: #313244;
-  --flow-card-hover: rgba(137, 180, 250, 0.08);
-  --flow-text: #cdd6f4;
-  --flow-text-dim: #6c7086;
-  --flow-text-bright: #ffffff;
-  --flow-line-base: #45475a;
-  --flow-line-data: #89b4fa;
-  --flow-line-control: #fab387;
-  --flow-line-reference: #6c7086;
-  --flow-selection: #89b4fa;
+  --flow-bg: #dce0e8;
+  --flow-canvas-bg: #eff1f5;
+  --flow-card-bg: #e6e9ef;
+  --flow-card-border: #ccd0da;
+  --flow-card-hover: rgba(30, 102, 245, 0.08);
+  --flow-text: #4c4f69;
+  --flow-text-dim: #9ca0b0;
+  --flow-text-bright: #000000;
+  --flow-line-base: #bcc0cc;
+  --flow-line-data: #1e66f5;
+  --flow-line-control: #fe640b;
+  --flow-line-reference: #9ca0b0;
+  --flow-selection: #1e66f5;
   --flow-shadow: rgba(0, 0, 0, 0.3);
-  --flow-metrics-bg: #181825;
-  --flow-metrics-border: #313244;
+  --flow-metrics-bg: #e6e9ef;
+  --flow-metrics-border: #ccd0da;
 }

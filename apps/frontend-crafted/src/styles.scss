@@ -1,24 +1,24 @@
-/* ===== Catppuccin Mocha Design Tokens ===== */
+/* ===== Catppuccin Latte Design Tokens ===== */
 :root {
-  --color-base: #1e1e2e;
-  --color-mantle: #181825;
-  --color-crust: #11111b;
-  --color-text: #cdd6f4;
-  --color-subtext: #bac2de;
-  --color-blue: #89b4fa;
-  --color-green: #a6e3a1;
-  --color-yellow: #f9e2af;
-  --color-red: #f38ba8;
-  --color-mauve: #cba6f7;
-  --color-pink: #f5c2e7;
-  --color-teal: #94e2d5;
-  --color-sky: #89dceb;
-  --color-surface-0: #11111b;
-  --color-surface-1: #1e1e2e;
-  --color-surface-2: #313244;
-  --color-surface-3: #45475a;
-  --color-overlay-0: #6c7086;
-  --color-overlay-1: #7f849c;
+  --color-base: #eff1f5;
+  --color-mantle: #e6e9ef;
+  --color-crust: #dce0e8;
+  --color-text: #4c4f69;
+  --color-subtext: #5c5f77;
+  --color-blue: #1e66f5;
+  --color-green: #40a02b;
+  --color-yellow: #df8e1d;
+  --color-red: #d20f39;
+  --color-mauve: #8839ef;
+  --color-pink: #ea76cb;
+  --color-teal: #179299;
+  --color-sky: #04a5e5;
+  --color-surface-0: #dce0e8;
+  --color-surface-1: #eff1f5;
+  --color-surface-2: #ccd0da;
+  --color-surface-3: #bcc0cc;
+  --color-overlay-0: #9ca0b0;
+  --color-overlay-1: #8c8fa1;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
@@ -125,8 +125,8 @@ p { color: var(--color-subtext); }
   border-color: var(--color-blue);
 }
 .btn-primary:hover:not(:disabled) {
-  background: #9fc5ff;
-  box-shadow: 0 0 20px rgba(137, 180, 250, 0.25);
+  background: #4d86f7;
+  box-shadow: 0 0 20px rgba(30, 102, 245, 0.25);
 }
 .btn-secondary {
   background: transparent;
@@ -143,7 +143,7 @@ p { color: var(--color-subtext); }
   border-color: var(--color-red);
 }
 .btn-danger:hover:not(:disabled) {
-  background: rgba(243, 139, 168, 0.1);
+  background: rgba(210, 15, 57, 0.1);
 }
 .btn-sm {
   padding: 0.35rem 0.75rem;
@@ -171,19 +171,19 @@ p { color: var(--color-subtext); }
   letter-spacing: 0.04em;
 }
 .badge-blue {
-  background: rgba(137, 180, 250, 0.15);
+  background: rgba(30, 102, 245, 0.15);
   color: var(--color-blue);
 }
 .badge-green {
-  background: rgba(166, 227, 161, 0.15);
+  background: rgba(64, 160, 43, 0.15);
   color: var(--color-green);
 }
 .badge-yellow {
-  background: rgba(249, 226, 175, 0.15);
+  background: rgba(223, 142, 29, 0.15);
   color: var(--color-yellow);
 }
 .badge-red {
-  background: rgba(243, 139, 168, 0.15);
+  background: rgba(210, 15, 57, 0.15);
   color: var(--color-red);
 }
 
@@ -351,11 +351,11 @@ tr:last-child td {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.action-badge.create { background: rgba(166, 227, 161, 0.15); color: var(--color-green); }
-.action-badge.update { background: rgba(137, 180, 250, 0.15); color: var(--color-blue); }
-.action-badge.delete { background: rgba(243, 139, 168, 0.15); color: var(--color-red); }
-.action-badge.login { background: rgba(203, 166, 247, 0.15); color: var(--color-mauve); }
-.action-badge.export { background: rgba(245, 194, 231, 0.15); color: var(--color-pink); }
+.action-badge.create { background: rgba(64, 160, 43, 0.15); color: var(--color-green); }
+.action-badge.update { background: rgba(30, 102, 245, 0.15); color: var(--color-blue); }
+.action-badge.delete { background: rgba(210, 15, 57, 0.15); color: var(--color-red); }
+.action-badge.login { background: rgba(136, 57, 239, 0.15); color: var(--color-mauve); }
+.action-badge.export { background: rgba(234, 118, 203, 0.15); color: var(--color-pink); }
 
 /* ===== Avatar initials ===== */
 .avatar-initials {
@@ -382,9 +382,9 @@ tr:last-child td {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.role-badge.admin { background: rgba(243, 139, 168, 0.15); color: var(--color-red); }
-.role-badge.stream_admin { background: rgba(137, 180, 250, 0.15); color: var(--color-blue); }
-.role-badge.viewer { background: rgba(108, 112, 134, 0.15); color: var(--color-overlay-0); }
+.role-badge.admin { background: rgba(210, 15, 57, 0.15); color: var(--color-red); }
+.role-badge.stream_admin { background: rgba(30, 102, 245, 0.15); color: var(--color-blue); }
+.role-badge.viewer { background: rgba(156, 160, 176, 0.15); color: var(--color-overlay-0); }
 
 /* ===== Status dot ===== */
 .status-dot {

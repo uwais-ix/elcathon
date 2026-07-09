@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, of, BehaviorSubject } from 'rxjs';
-import { delay, map, catchError } from 'rxjs/operators';
+import { delay, map, catchError, tap } from 'rxjs/operators';
+import { ErrorService } from '../error-handling/error.service';
 import {
   DocumentData,
   DocumentViewerConfig,
@@ -31,6 +32,7 @@ export class DocumentViewerService {
   constructor(
     private http: HttpClient,
     private configService: DocumentViewerConfigService,
+    private errorService: ErrorService,
   ) {
     this.configService.config$.subscribe(c => {
       if (c) this.apiBase = c.apiBaseUrl;
@@ -53,12 +55,20 @@ export class DocumentViewerService {
 
   getDocumentData(config: DocumentViewerConfig): Observable<DocumentData> {
     return this.http.get<DocumentData>(`${this.apiBase}/${config.documentId}`).pipe(
-      catchError(() => this.fallbackDocumentData(config)),
+      catchError((err) => {
+        this.errorService.showError('Failed to load document data', err.status);
+        return this.fallbackDocumentData(config);
+      }),
     );
   }
 
   getDocumentContent(resourceId: string): Observable<DocumentContentResponse> {
-    return this.http.get<DocumentContentResponse>(`${this.apiBase}/${resourceId}/content`);
+    return this.http.get<DocumentContentResponse>(`${this.apiBase}/${resourceId}/content`).pipe(
+      catchError((err) => {
+        this.errorService.showError('Failed to load document content', err.status);
+        return of({ content: '', mimeType: 'text/plain' });
+      }),
+    );
   }
 
   analyzeCell(resourceId: string, request: AnalyzeCellRequest): Observable<AiResponse> {
@@ -67,10 +77,13 @@ export class DocumentViewerService {
         message: resp.analysis,
         suggestions: resp.suggestions,
       })),
-      catchError(() => of(this.fixtureAiResponse(
-        { text: request.value },
-        request.query,
-      ))),
+      catchError((err) => {
+        this.errorService.showError('AI analysis failed', err.status);
+        return of(this.fixtureAiResponse(
+          { text: request.value },
+          request.query,
+        ));
+      }),
     );
   }
 

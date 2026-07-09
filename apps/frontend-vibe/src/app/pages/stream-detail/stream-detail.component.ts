@@ -1,11 +1,13 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import { Subscription } from 'rxjs';
 import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 
 import { ApiService, Stream, StreamRun } from '../../services/api.service';
+import { ErrorService } from '../../shared/error-handling/error.service';
 
 @Component({
   selector: 'app-stream-detail',
@@ -80,42 +82,55 @@ import { ApiService, Stream, StreamRun } from '../../services/api.service';
     .mb-3 { margin-bottom: 1rem; }
   `],
 })
-export class StreamDetailComponent implements OnInit {
+export class StreamDetailComponent implements OnInit, OnDestroy {
   stream: Stream | null = null;
   loading = true;
   creating = false;
   error: string | null = null;
   private streamKey: string | null = null;
+  private subs: Subscription[] = [];
 
   constructor(
     private route: ActivatedRoute,
     private api: ApiService,
     private router: Router,
+    private errorService: ErrorService,
   ) {}
 
   ngOnInit(): void {
     this.streamKey = this.route.snapshot.paramMap.get('key');
     if (this.streamKey) {
-      this.api.getStream(this.streamKey).subscribe({
-        next: (data) => { this.stream = data; this.loading = false; },
-        error: () => { this.error = 'Failed to load stream.'; this.loading = false; },
-      });
+      this.errorService.setLoading(true);
+      this.subs.push(
+        this.api.getStream(this.streamKey).subscribe({
+          next: (data) => { this.stream = data; this.loading = false; this.errorService.setLoading(false); },
+          error: (err) => { this.error = 'Failed to load stream.'; this.loading = false; this.errorService.setLoading(false); this.errorService.showError('Failed to load stream', err.status); },
+        }),
+      );
     } else {
       this.error = 'No stream key provided.';
       this.loading = false;
     }
   }
 
+  ngOnDestroy(): void {
+    this.subs.forEach((s) => s.unsubscribe());
+  }
+
   startRun(): void {
     if (!this.streamKey) return;
     this.creating = true;
-    this.api.createRun(this.streamKey).subscribe({
-      next: (run) => {
-        this.creating = false;
-        this.router.navigate(['/runs', run.id]);
-      },
-      error: () => { this.creating = false; this.error = 'Failed to create run.'; },
-    });
+    this.errorService.setLoading(true);
+    this.subs.push(
+      this.api.createRun(this.streamKey).subscribe({
+        next: (run) => {
+          this.creating = false;
+          this.errorService.setLoading(false);
+          this.router.navigate(['/runs', run.id]);
+        },
+        error: (err) => { this.creating = false; this.errorService.setLoading(false); this.error = 'Failed to create run.'; this.errorService.showError('Failed to create run', err.status); },
+      }),
+    );
   }
 
   goBack(): void { this.router.navigate(['/']); }

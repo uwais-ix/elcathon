@@ -1,6 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ButtonModule } from 'primeng/button';
@@ -10,6 +11,7 @@ import { DatePickerModule } from 'primeng/datepicker';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { AdminService } from '../../services/admin.service';
 import { PaginatedResult, AuditLogDto } from '../../models';
+import { ErrorService } from '../../../shared/error-handling/error.service';
 
 @Component({
   selector: 'app-admin-audit-log',
@@ -126,7 +128,7 @@ import { PaginatedResult, AuditLogDto } from '../../models';
     code { background: #313244; padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
   `],
 })
-export class AdminAuditLogComponent implements OnInit {
+export class AdminAuditLogComponent implements OnInit, OnDestroy {
   logs: AuditLogDto[] = [];
   loading = true;
   totalRecords = 0;
@@ -137,28 +139,36 @@ export class AdminAuditLogComponent implements OnInit {
   selectedActions: string[] = [];
   entityType = '';
   userId = '';
+  private subs: Subscription[] = [];
 
   actionOptions = [
     { label: 'CREATE', value: 'CREATE' }, { label: 'UPDATE', value: 'UPDATE' },
     { label: 'DELETE', value: 'DELETE' }, { label: 'LOGIN', value: 'LOGIN' }, { label: 'EXPORT', value: 'EXPORT' },
   ];
 
-  constructor(private adminService: AdminService) {}
+  constructor(private adminService: AdminService, private errorService: ErrorService) {}
 
   ngOnInit(): void { this.loadLogs(); }
 
+  ngOnDestroy(): void {
+    this.subs.forEach((s) => s.unsubscribe());
+  }
+
   loadLogs(): void {
     this.loading = true;
+    this.errorService.setLoading(true);
     const params: Record<string, string | number> = { page: this.page, size: this.size };
     if (this.dateRange?.[0]) params['from'] = this.dateRange[0].toISOString();
     if (this.dateRange?.[1]) params['to'] = this.dateRange[1].toISOString();
     if (this.selectedActions.length) params['action'] = this.selectedActions.join(',');
     if (this.entityType.trim()) params['entityType'] = this.entityType.trim();
     if (this.userId.trim()) params['userId'] = this.userId.trim();
-    this.adminService.getAuditLogs(params).subscribe({
-      next: (res: PaginatedResult<AuditLogDto>) => { this.logs = res.content; this.totalRecords = res.totalElements; this.loading = false; },
-      error: () => (this.loading = false),
-    });
+    this.subs.push(
+      this.adminService.getAuditLogs(params).subscribe({
+        next: (res: PaginatedResult<AuditLogDto>) => { this.logs = res.content; this.totalRecords = res.totalElements; this.loading = false; this.errorService.setLoading(false); },
+        error: (err) => { this.loading = false; this.errorService.setLoading(false); this.errorService.showError('Failed to load audit logs', err.status); },
+      }),
+    );
   }
 
   onPageChange(event: any): void { this.page = event.first / event.rows; this.size = event.rows; this.loadLogs(); }

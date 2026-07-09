@@ -3,9 +3,9 @@ server:
 
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:55432/elcathon
-    username: elcathon
-    password: elcathon
+    url: ${JDBC_DATABASE_URL:jdbc:postgresql://localhost:55432/elcathon}
+    username: ${POSTGRES_USER:elcathon}
+    password: ${POSTGRES_PASSWORD:elcathon_dev}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
@@ -38,7 +38,12 @@ app:
       base-url: ${OPENAI_BASE_URL:}
       api-key: ${OPENAI_API_KEY:}
       chat:
+        enabled: false
         model: ${OPENAI_CHAT_MODEL:gpt-4o-mini}
+      embedding:
+        enabled: false
+      image:
+        enabled: false
     provider: ${AI_PROVIDER:fixture}
     fallback-to-fixture: true
 

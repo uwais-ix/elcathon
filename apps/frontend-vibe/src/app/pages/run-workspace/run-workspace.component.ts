@@ -1,6 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import { Subscription } from 'rxjs';
 import { TabsModule } from 'primeng/tabs';
 import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
@@ -11,6 +12,7 @@ import { MessageModule } from 'primeng/message';
 import { TooltipModule } from 'primeng/tooltip';
 import { ApiService, StreamRun, Artifact, Gate, ResourceInfo } from '../../services/api.service';
 import { trackById } from '../../shared/performance/track-by';
+import { ErrorService } from '../../shared/error-handling/error.service';
 
 @Component({
   selector: 'app-run-workspace',
@@ -200,7 +202,7 @@ import { trackById } from '../../shared/performance/track-by';
     }
   `],
 })
-export class RunWorkspaceComponent implements OnInit {
+export class RunWorkspaceComponent implements OnInit, OnDestroy {
   activeTab: string | number = '0';
   run: StreamRun | null = null;
   resources: ResourceInfo[] = [];
@@ -212,11 +214,13 @@ export class RunWorkspaceComponent implements OnInit {
   exportUrl: string | null = null;
   private runId: string | null = null;
   protected trackById = trackById;
+  private subs: Subscription[] = [];
 
   constructor(
     private route: ActivatedRoute,
     private api: ApiService,
     public router: Router,
+    private errorService: ErrorService,
   ) {}
 
   ngOnInit(): void {
@@ -229,6 +233,10 @@ export class RunWorkspaceComponent implements OnInit {
     }
   }
 
+  ngOnDestroy(): void {
+    this.subs.forEach((s) => s.unsubscribe());
+  }
+
   runError: string | null = null;
   resourcesError: string | null = null;
   artifactsError: string | null = null;
@@ -237,53 +245,70 @@ export class RunWorkspaceComponent implements OnInit {
   private loadRun(): void {
     if (!this.runId) return;
     this.runError = null;
-    this.api.getRun(this.runId).subscribe({
-      next: (data) => (this.run = data),
-      error: (err) => { this.runError = 'Failed to load run details.'; console.error(err); },
-    });
+    this.errorService.setLoading(true);
+    this.subs.push(
+      this.api.getRun(this.runId).subscribe({
+        next: (data) => { this.run = data; this.errorService.setLoading(false); },
+        error: (err) => { this.runError = 'Failed to load run details.'; this.errorService.setLoading(false); this.errorService.showError('Failed to load run details', err.status); console.error(err); },
+      }),
+    );
   }
 
   private loadResources(): void {
     if (!this.runId) return;
     this.resourcesLoading = true;
     this.resourcesError = null;
-    this.api.getResources(this.runId).subscribe({
-      next: (data) => { this.resources = data; this.resourcesLoading = false; },
-      error: (err) => { this.resourcesLoading = false; this.resourcesError = 'Failed to load resources.'; console.error(err); },
-    });
+    this.subs.push(
+      this.api.getResources(this.runId).subscribe({
+        next: (data) => { this.resources = data; this.resourcesLoading = false; },
+        error: (err) => { this.resourcesLoading = false; this.resourcesError = 'Failed to load resources.'; this.errorService.showError('Failed to load resources', err.status); console.error(err); },
+      }),
+    );
   }
 
   private loadArtifacts(): void {
     if (!this.runId) return;
     this.artifactsLoading = true;
     this.artifactsError = null;
-    this.api.getArtifacts(this.runId).subscribe({
-      next: (data) => { this.artifacts = data; this.artifactsLoading = false; },
-      error: (err) => { this.artifactsLoading = false; this.artifactsError = 'Failed to load artifacts.'; console.error(err); },
-    });
+    this.subs.push(
+      this.api.getArtifacts(this.runId).subscribe({
+        next: (data) => { this.artifacts = data; this.artifactsLoading = false; },
+        error: (err) => { this.artifactsLoading = false; this.artifactsError = 'Failed to load artifacts.'; this.errorService.showError('Failed to load artifacts', err.status); console.error(err); },
+      }),
+    );
   }
 
   private loadGates(): void {
     if (!this.runId) return;
     this.gatesError = null;
-    this.api.getGates(this.runId).subscribe({
-      next: (data) => (this.gates = data),
-      error: (err) => { this.gatesError = 'Failed to load gates.'; console.error(err); },
-    });
+    this.subs.push(
+      this.api.getGates(this.runId).subscribe({
+        next: (data) => (this.gates = data),
+        error: (err) => { this.gatesError = 'Failed to load gates.'; this.errorService.showError('Failed to load gates', err.status); console.error(err); },
+      }),
+    );
   }
 
   onUpload(event: { files: File[] }): void {
     if (!this.runId || !event.files?.length) return;
-    this.api.uploadResource(this.runId, event.files[0]).subscribe({ next: () => this.loadResources() });
+    this.subs.push(
+      this.api.uploadResource(this.runId, event.files[0]).subscribe({
+        next: () => this.loadResources(),
+        error: (err) => this.errorService.showError('Failed to upload resource', err.status),
+      }),
+    );
   }
 
   triggerExport(): void {
     if (!this.runId) return;
     this.exporting = true;
-    this.api.triggerExport(this.runId).subscribe({
-      next: (result) => { this.exportUrl = result.downloadUrl; this.exporting = false; },
-      error: () => (this.exporting = false),
-    });
+    this.errorService.setLoading(true);
+    this.subs.push(
+      this.api.triggerExport(this.runId).subscribe({
+        next: (result) => { this.exportUrl = result.downloadUrl; this.exporting = false; this.errorService.setLoading(false); },
+        error: (err) => { this.exporting = false; this.errorService.setLoading(false); this.errorService.showError('Failed to trigger export', err.status); },
+      }),
+    );
   }
 
   openDocumentViewer(item: ResourceInfo | Artifact): void {

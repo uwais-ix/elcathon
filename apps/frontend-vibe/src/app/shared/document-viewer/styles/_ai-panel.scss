@@ -2,26 +2,26 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--dv-bg, #1e1e2e);
+  background: var(--dv-bg, #eff1f5);
 
   .ai-panel-header {
     display: flex;
     align-items: center;
     gap: 0.5rem;
     padding: 0.75rem;
-    border-bottom: 1px solid var(--dv-border, #313244);
+    border-bottom: 1px solid var(--dv-border, #ccd0da);
     flex-shrink: 0;
 
     .ai-avatar {
       width: 28px;
       height: 28px;
       border-radius: 50%;
-      background: linear-gradient(135deg, #89b4fa, #cba6f7);
+      background: linear-gradient(135deg, #1e66f5, #8839ef);
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 0.75rem;
-      color: #1e1e2e;
+      color: #eff1f5;
       font-weight: 700;
       flex-shrink: 0;
     }
@@ -30,7 +30,7 @@
       margin: 0;
       font-size: 0.9rem;
       font-weight: 600;
-      color: var(--dv-text, #cdd6f4);
+      color: var(--dv-text, #4c4f69);
     }
 
     .ai-panel-close {
@@ -40,15 +40,15 @@
 
   .ai-context-bar {
     padding: 0.5rem 0.75rem;
-    background: rgba(137, 180, 250, 0.08);
-    border-bottom: 1px solid var(--dv-border, #313244);
+    background: rgba(30, 102, 245, 0.08);
+    border-bottom: 1px solid var(--dv-border, #ccd0da);
     font-size: 0.78rem;
-    color: var(--dv-text-subtle, #a6adc8);
+    color: var(--dv-text-subtle, #6c6f85);
     flex-shrink: 0;
 
     .context-label {
       font-weight: 600;
-      color: var(--dv-primary, #89b4fa);
+      color: var(--dv-primary, #1e66f5);
     }
   }
 
@@ -81,13 +81,13 @@
       font-weight: 700;
 
       &.user-avatar {
-        background: var(--dv-border, #313244);
-        color: var(--dv-text, #cdd6f4);
+        background: var(--dv-border, #ccd0da);
+        color: var(--dv-text, #4c4f69);
       }
 
       &.ai-avatar {
-        background: linear-gradient(135deg, #89b4fa, #cba6f7);
-        color: #1e1e2e;
+        background: linear-gradient(135deg, #1e66f5, #8839ef);
+        color: #eff1f5;
       }
     }
 
@@ -99,15 +99,15 @@
       line-height: 1.45;
 
       &.user-bubble {
-        background: var(--dv-primary, #89b4fa);
-        color: #1e1e2e;
+        background: var(--dv-primary, #1e66f5);
+        color: #eff1f5;
         border-bottom-right-radius: 2px;
       }
 
       &.ai-bubble {
-        background: var(--dv-surface, #181825);
-        color: var(--dv-text, #cdd6f4);
-        border: 1px solid var(--dv-border, #313244);
+        background: var(--dv-surface, #e6e9ef);
+        color: var(--dv-text, #4c4f69);
+        border: 1px solid var(--dv-border, #ccd0da);
         border-bottom-left-radius: 2px;
       }
 
@@ -133,14 +133,14 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.4rem 0.5rem;
-    background: rgba(137, 180, 250, 0.06);
-    border: 1px solid rgba(137, 180, 250, 0.15);
+    background: rgba(30, 102, 245, 0.06);
+    border: 1px solid rgba(30, 102, 245, 0.15);
     border-radius: 6px;
     cursor: default;
     transition: background 0.15s;
 
     &:hover {
-      background: rgba(137, 180, 250, 0.1);
+      background: rgba(30, 102, 245, 0.1);
     }
 
     .sug-content {
@@ -151,12 +151,12 @@
     .sug-title {
       font-weight: 600;
       font-size: 0.78rem;
-      color: var(--dv-text, #cdd6f4);
+      color: var(--dv-text, #4c4f69);
     }
 
     .sug-desc {
       font-size: 0.72rem;
-      color: var(--dv-text-muted, #6c7086);
+      color: var(--dv-text-muted, #9ca0b0);
       margin-top: 1px;
     }
 
@@ -171,7 +171,7 @@
       align-items: center;
       gap: 0.25rem;
       font-size: 0.65rem;
-      color: var(--dv-text-muted, #6c7086);
+      color: var(--dv-text-muted, #9ca0b0);
       flex-shrink: 0;
     }
 
@@ -180,15 +180,15 @@
       height: 6px;
       border-radius: 50%;
 
-      &.high { background: #a6e3a1; }
-      &.med { background: #f9e2af; }
-      &.low { background: #f38ba8; }
+      &.high { background: #40a02b; }
+      &.med { background: #df8e1d; }
+      &.low { background: #d20f39; }
     }
   }
 
   .ai-input-area {
     padding: 0.75rem;
-    border-top: 1px solid var(--dv-border, #313244);
+    border-top: 1px solid var(--dv-border, #ccd0da);
     flex-shrink: 0;
 
     .input-row {

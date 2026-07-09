@@ -1,10 +1,14 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import { Subscription } from 'rxjs';
 import { MobileNavComponent } from './shared/mobile/mobile-nav.component';
 import { HamburgerMenuComponent } from './shared/mobile/hamburger-menu.component';
 import { ResponsiveTestComponent } from './shared/responsive/responsive-test.component';
 import { environment } from '../environments/environment';
+import { ErrorBannerComponent } from './shared/error-handling/error-banner.component';
+import { LoadingOverlayComponent } from './shared/error-handling/loading-overlay.component';
+import { ConnectionStatusService } from './shared/error-handling/connection-status.service';
 
 @Component({
   selector: 'app-root',
@@ -15,10 +19,17 @@ import { environment } from '../environments/environment';
     RouterLink, RouterLinkActive,
     MobileNavComponent,
     HamburgerMenuComponent,
+    ErrorBannerComponent,
+    LoadingOverlayComponent,
     ...(environment.production ? [] : [ResponsiveTestComponent]),
   ],
   template: `
     <div class="app-layout app-dark">
+      <app-error-banner />
+      <app-loading-overlay />
+      <div *ngIf="!online" class="offline-banner">
+        You are offline. Some features may be unavailable.
+      </div>
       <header class="app-header">
         <app-hamburger-menu
           title="Elcathon"
@@ -109,10 +120,36 @@ import { environment } from '../environments/environment';
     @media (max-width: 480px) {
       .app-content { padding: 0.75rem; }
     }
+    .offline-banner {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 10000;
+      padding: 0.5rem 1rem;
+      background: repeating-linear-gradient(
+        -45deg,
+        #f9e2af,
+        #f9e2af 10px,
+        #f5d89e 10px,
+        #f5d89e 20px
+      );
+      color: #1e1e2e;
+      text-align: center;
+      font-size: 0.8rem;
+      font-weight: 600;
+      animation: slideDown 0.3s ease;
+    }
+    @keyframes slideDown {
+      from { transform: translateY(-100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
   `],
 })
-export class AppComponent {
+export class AppComponent implements OnInit, OnDestroy {
   protected environment = environment;
+  online = true;
+  private connSub: Subscription | null = null;
 
   navItems = [
     { path: '/', label: 'Streams', icon: 'pi pi-sitemap' },
@@ -123,4 +160,14 @@ export class AppComponent {
     { path: '/', label: 'Streams', icon: 'pi pi-sitemap' },
     { path: '/admin', label: 'Admin', icon: 'pi pi-cog' },
   ];
+
+  constructor(private connectionStatus: ConnectionStatusService) {}
+
+  ngOnInit(): void {
+    this.connSub = this.connectionStatus.online$.subscribe((o) => (this.online = o));
+  }
+
+  ngOnDestroy(): void {
+    this.connSub?.unsubscribe();
+  }
 }

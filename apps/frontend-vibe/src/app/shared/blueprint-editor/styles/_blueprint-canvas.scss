@@ -1,8 +1,8 @@
 .blueprint-editor {
   display: flex;
   height: calc(100vh - 3.25rem);
-  background: #11111b;
-  color: #cdd6f4;
+  background: #dce0e8;
+  color: #4c4f69;
   font-family: 'Inter', sans-serif;
   position: relative;
   overflow: hidden;
@@ -17,8 +17,8 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 1rem;
-    background: #181825;
-    border-bottom: 1px solid #313244;
+    background: #e6e9ef;
+    border-bottom: 1px solid #ccd0da;
     height: 44px;
 
     .toolbar-group {
@@ -26,7 +26,7 @@
       align-items: center;
       gap: 0.25rem;
       padding: 0 0.5rem;
-      border-right: 1px solid #313244;
+      border-right: 1px solid #ccd0da;
 
       &:last-child { border-right: none; }
     }
@@ -34,7 +34,7 @@
     button {
       background: none;
       border: 1px solid transparent;
-      color: #a6adc8;
+      color: #6c6f85;
       cursor: pointer;
       padding: 0.35rem 0.6rem;
       border-radius: 4px;
@@ -44,8 +44,8 @@
       gap: 0.3rem;
       transition: all 0.15s;
 
-      &:hover { background: rgba(137, 180, 250, 0.1); color: #cdd6f4; }
-      &:active { background: rgba(137, 180, 250, 0.2); }
+      &:hover { background: rgba(30, 102, 245, 0.1); color: #4c4f69; }
+      &:active { background: rgba(30, 102, 245, 0.2); }
       &:disabled { opacity: 0.3; cursor: not-allowed; }
 
       i { font-size: 0.85rem; }
@@ -54,7 +54,7 @@
     .blueprint-name {
       background: transparent;
       border: 1px solid transparent;
-      color: #cdd6f4;
+      color: #4c4f69;
       font-size: 0.95rem;
       font-weight: 600;
       padding: 0.25rem 0.5rem;
@@ -62,8 +62,8 @@
       min-width: 120px;
       outline: none;
 
-      &:hover { border-color: #313244; }
-      &:focus { border-color: #89b4fa; background: #1e1e2e; }
+      &:hover { border-color: #ccd0da; }
+      &:focus { border-color: #1e66f5; background: #eff1f5; }
     }
 
     .toolbar-spacer { flex: 1; }
@@ -77,8 +77,8 @@
       font-size: 0.75rem;
       font-weight: 500;
 
-      &.valid { background: rgba(166, 227, 161, 0.15); color: #a6e3a1; }
-      &.invalid { background: rgba(243, 139, 168, 0.15); color: #f38ba8; }
+      &.valid { background: rgba(166, 227, 161, 0.15); color: #40a02b; }
+      &.invalid { background: rgba(243, 139, 168, 0.15); color: #d20f39; }
     }
   }
 
@@ -101,9 +101,9 @@
   .canvas-drop-indicator {
     position: absolute;
     pointer-events: none;
-    border: 2px dashed rgba(137, 180, 250, 0.5);
+    border: 2px dashed rgba(30, 102, 245, 0.5);
     border-radius: 8px;
-    background: rgba(137, 180, 250, 0.05);
+    background: rgba(30, 102, 245, 0.05);
     z-index: 50;
   }
 }

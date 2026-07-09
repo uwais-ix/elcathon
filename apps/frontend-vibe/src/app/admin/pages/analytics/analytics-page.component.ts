@@ -1,8 +1,9 @@
-import { Component, OnInit, OnDestroy, AfterViewInit, ViewChild, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subject, takeUntil, interval } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
+import { ErrorService } from '../../../shared/error-handling/error.service';
 
 interface FeedbackTrend {
   date: string;
@@ -144,7 +145,7 @@ export class AnalyticsPageComponent implements OnInit, OnDestroy {
   linePath = '';
   areaPath = '';
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient, private errorService: ErrorService) {}
 
   ngOnInit(): void {
     this.loadData();
@@ -170,6 +171,7 @@ export class AnalyticsPageComponent implements OnInit, OnDestroy {
           { label: 'Failed Runs', value: s.failedRuns.toLocaleString() },
         ];
       },
+      error: (err) => this.errorService.showError('Failed to load analytics', err.status),
     });
 
     this.http.get<FeedbackTrend[]>(`${environment.apiBase}/admin/dashboard/feedback-trends`).pipe(takeUntil(this.destroy$)).subscribe({
@@ -177,6 +179,7 @@ export class AnalyticsPageComponent implements OnInit, OnDestroy {
         this.feedbackTrends = trends;
         this.renderLineChart();
       },
+      error: (err) => this.errorService.showError('Failed to load feedback trends', err.status),
     });
   }
 

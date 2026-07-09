@@ -1,16 +1,16 @@
 .blueprint-connections {
   .connection-line {
     fill: none;
-    stroke: #585b70;
+    stroke: #acb0be;
     stroke-width: 2;
     cursor: pointer;
     transition: stroke 0.15s;
 
-    &:hover { stroke: #89b4fa; stroke-width: 2.5; }
+    &:hover { stroke: #1e66f5; stroke-width: 2.5; }
   }
 
   .connection-line.selected {
-    stroke: #f38ba8;
+    stroke: #d20f39;
     stroke-width: 2.5;
   }
 
@@ -22,7 +22,7 @@
   }
 
   .connection-label {
-    fill: #a6adc8;
+    fill: #6c6f85;
     font-size: 9px;
     text-anchor: middle;
     dominant-baseline: central;
@@ -31,7 +31,7 @@
 
   .connection-flow {
     .flow-dot {
-      fill: #89b4fa;
+      fill: #1e66f5;
       opacity: 0.8;
       animation: flow-move 2s linear infinite;
     }
@@ -44,7 +44,7 @@
 
   .new-connection-line {
     fill: none;
-    stroke: #89b4fa;
+    stroke: #1e66f5;
     stroke-width: 2;
     stroke-dasharray: 5 3;
     pointer-events: none;

@@ -14,7 +14,7 @@
     filter: drop-shadow(0 0 4px var(--graph-glow));
   }
 
-  &.dimmed .edge-line { stroke: #313244; }
+  &.dimmed .edge-line { stroke: #ccd0da; }
 
   &.dashed .edge-line {
     stroke-dasharray: 5 3;
@@ -25,16 +25,16 @@
     animation: edge-flow 0.8s linear infinite;
   }
 
-  &.type-contains .edge-line { stroke: #89b4fa; }
-  &.type-creates .edge-line { stroke: #a6e3a1; }
-  &.type-references .edge-line { stroke: #6c7086; }
-  &.type-flows_to .edge-line { stroke: #89dceb; }
-  &.type-feedback_on .edge-line { stroke: #f5c2e7; }
-  &.type-depends_on .edge-line { stroke: #f9e2af; }
-  &.type-triggers .edge-line { stroke: #f38ba8; }
-  &.type-approved_by .edge-line { stroke: #a6e3a1; }
-  &.type-traces_to .edge-line { stroke: #b4befe; }
-  &.type-generates .edge-line { stroke: #fab387; }
+  &.type-contains .edge-line { stroke: #1e66f5; }
+  &.type-creates .edge-line { stroke: #40a02b; }
+  &.type-references .edge-line { stroke: #9ca0b0; }
+  &.type-flows_to .edge-line { stroke: #04a5e5; }
+  &.type-feedback_on .edge-line { stroke: #ea76cb; }
+  &.type-depends_on .edge-line { stroke: #df8e1d; }
+  &.type-triggers .edge-line { stroke: #d20f39; }
+  &.type-approved_by .edge-line { stroke: #40a02b; }
+  &.type-traces_to .edge-line { stroke: #7287fd; }
+  &.type-generates .edge-line { stroke: #fe640b; }
 
   .edge-label {
     fill: var(--graph-edge-label);

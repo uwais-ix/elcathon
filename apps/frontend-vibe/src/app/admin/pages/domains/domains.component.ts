@@ -1,6 +1,7 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ButtonModule } from 'primeng/button';
@@ -9,6 +10,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { DialogModule } from 'primeng/dialog';
 import { AdminService } from '../../services/admin.service';
 import { DomainDto } from '../../models';
+import { ErrorService } from '../../../shared/error-handling/error.service';
 
 @Component({
   selector: 'app-admin-domain-list',
@@ -101,21 +103,32 @@ import { DomainDto } from '../../models';
     code { background: #313244; padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
   `],
 })
-export class AdminDomainListComponent implements OnInit {
+export class AdminDomainListComponent implements OnInit, OnDestroy {
   domains: DomainDto[] = [];
   loading = true;
   saving = false;
   dialogVisible = false;
   editingDomain: DomainDto | null = null;
   form: Partial<DomainDto> = {};
+  private subs: Subscription[] = [];
 
-  constructor(private adminService: AdminService) {}
+  constructor(private adminService: AdminService, private errorService: ErrorService) {}
 
   ngOnInit(): void { this.loadDomains(); }
 
+  ngOnDestroy(): void {
+    this.subs.forEach((s) => s.unsubscribe());
+  }
+
   loadDomains(): void {
     this.loading = true;
-    this.adminService.getDomains().subscribe({ next: (data) => { this.domains = data; this.loading = false; }, error: () => (this.loading = false) });
+    this.errorService.setLoading(true);
+    this.subs.push(
+      this.adminService.getDomains().subscribe({
+        next: (data) => { this.domains = data; this.loading = false; this.errorService.setLoading(false); },
+        error: (err) => { this.loading = false; this.errorService.setLoading(false); this.errorService.showError('Failed to load domains', err.status); },
+      }),
+    );
   }
 
   showDialog(): void { this.editingDomain = null; this.form = { key: '', name: '', description: '' }; this.dialogVisible = true; }
@@ -123,18 +136,30 @@ export class AdminDomainListComponent implements OnInit {
 
   saveDomain(): void {
     this.saving = true;
+    this.errorService.setLoading(true);
     if (this.editingDomain) {
-      this.adminService.updateDomain(this.editingDomain.key, { name: this.form.name, description: this.form.description }).subscribe({
-        next: () => { this.saving = false; this.dialogVisible = false; this.loadDomains(); }, error: () => (this.saving = false),
-      });
+      this.subs.push(
+        this.adminService.updateDomain(this.editingDomain.key, { name: this.form.name, description: this.form.description }).subscribe({
+          next: () => { this.saving = false; this.errorService.setLoading(false); this.dialogVisible = false; this.loadDomains(); },
+          error: (err) => { this.saving = false; this.errorService.setLoading(false); this.errorService.showError('Failed to save domain', err.status); },
+        }),
+      );
     } else {
-      this.adminService.createDomain(this.form).subscribe({
-        next: () => { this.saving = false; this.dialogVisible = false; this.loadDomains(); }, error: () => (this.saving = false),
-      });
+      this.subs.push(
+        this.adminService.createDomain(this.form).subscribe({
+          next: () => { this.saving = false; this.errorService.setLoading(false); this.dialogVisible = false; this.loadDomains(); },
+          error: (err) => { this.saving = false; this.errorService.setLoading(false); this.errorService.showError('Failed to create domain', err.status); },
+        }),
+      );
     }
   }
 
   archiveDomain(domain: DomainDto): void {
-    this.adminService.updateDomain(domain.key, { status: 'archived' }).subscribe({ next: () => this.loadDomains() });
+    this.subs.push(
+      this.adminService.updateDomain(domain.key, { status: 'archived' }).subscribe({
+        next: () => this.loadDomains(),
+        error: (err) => this.errorService.showError('Failed to archive domain', err.status),
+      }),
+    );
   }
 }

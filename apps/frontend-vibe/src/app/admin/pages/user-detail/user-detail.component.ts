@@ -1,7 +1,8 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
@@ -12,6 +13,7 @@ import { TableModule } from 'primeng/table';
 import { DialogModule } from 'primeng/dialog';
 import { AdminService } from '../../services/admin.service';
 import { UserDto, UpdateUserRequest, AuditLogDto } from '../../models';
+import { ErrorService } from '../../../shared/error-handling/error.service';
 
 @Component({
   selector: 'app-admin-user-detail',
@@ -81,7 +83,7 @@ import { UserDto, UpdateUserRequest, AuditLogDto } from '../../models';
     .p-4 { padding: 1rem; }
   `],
 })
-export class AdminUserDetailComponent implements OnInit {
+export class AdminUserDetailComponent implements OnInit, OnDestroy {
   user: UserDto | null = null;
   loading = true;
   saving = false;
@@ -90,12 +92,18 @@ export class AdminUserDetailComponent implements OnInit {
   auditLoading = false;
   showDeactivate = false;
   editForm: UpdateUserRequest = {};
+  private subs: Subscription[] = [];
 
   roleOptions = [
     { label: 'Admin', value: 'ADMIN' }, { label: 'Operator', value: 'OPERATOR' }, { label: 'Viewer', value: 'VIEWER' },
   ];
 
-  constructor(private route: ActivatedRoute, private adminService: AdminService, private router: Router) {}
+  constructor(
+    private route: ActivatedRoute,
+    private adminService: AdminService,
+    private router: Router,
+    private errorService: ErrorService,
+  ) {}
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -103,29 +111,53 @@ export class AdminUserDetailComponent implements OnInit {
     else { this.error = 'No user ID.'; this.loading = false; }
   }
 
+  ngOnDestroy(): void {
+    this.subs.forEach((s) => s.unsubscribe());
+  }
+
   loadUser(id: string): void {
     this.loading = true;
-    this.adminService.getUser(id).subscribe({
-      next: (data) => { this.user = data; this.editForm = { email: data.email, role: data.role, active: data.active }; this.loading = false; this.loadAudit(id); },
-      error: () => { this.error = 'Failed to load user.'; this.loading = false; },
-    });
+    this.errorService.setLoading(true);
+    this.subs.push(
+      this.adminService.getUser(id).subscribe({
+        next: (data) => { this.user = data; this.editForm = { email: data.email, role: data.role, active: data.active }; this.loading = false; this.errorService.setLoading(false); this.loadAudit(id); },
+        error: (err) => { this.error = 'Failed to load user.'; this.loading = false; this.errorService.setLoading(false); this.errorService.showError('Failed to load user', err.status); },
+      }),
+    );
   }
 
   loadAudit(id: string): void {
     this.auditLoading = true;
-    this.adminService.getEntityAudit('user', id).subscribe({ next: (data) => { this.auditLogs = data; this.auditLoading = false; }, error: () => (this.auditLoading = false) });
+    this.subs.push(
+      this.adminService.getEntityAudit('user', id).subscribe({
+        next: (data) => { this.auditLogs = data; this.auditLoading = false; },
+        error: (err) => { this.auditLoading = false; this.errorService.showError('Failed to load audit log', err.status); },
+      }),
+    );
   }
 
   saveUser(): void {
     if (!this.user) return;
     this.saving = true;
-    this.adminService.updateUser(this.user.id, this.editForm).subscribe({ next: (data) => { this.user = data; this.saving = false; }, error: () => (this.saving = false) });
+    this.errorService.setLoading(true);
+    this.subs.push(
+      this.adminService.updateUser(this.user.id, this.editForm).subscribe({
+        next: (data) => { this.user = data; this.saving = false; this.errorService.setLoading(false); },
+        error: (err) => { this.saving = false; this.errorService.setLoading(false); this.errorService.showError('Failed to save user', err.status); },
+      }),
+    );
   }
 
   doDeactivate(): void {
     if (!this.user) return;
     this.saving = true;
-    this.adminService.deactivateUser(this.user.id).subscribe({ next: () => { this.saving = false; this.showDeactivate = false; if (this.user) this.loadUser(this.user.id); }, error: () => (this.saving = false) });
+    this.errorService.setLoading(true);
+    this.subs.push(
+      this.adminService.deactivateUser(this.user.id).subscribe({
+        next: () => { this.saving = false; this.errorService.setLoading(false); this.showDeactivate = false; if (this.user) this.loadUser(this.user.id); },
+        error: (err) => { this.saving = false; this.errorService.setLoading(false); this.errorService.showError('Failed to deactivate user', err.status); },
+      }),
+    );
   }
 
   goBack(): void { this.router.navigate(['/admin/users']); }

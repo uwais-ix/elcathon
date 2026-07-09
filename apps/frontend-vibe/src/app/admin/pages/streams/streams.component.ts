@@ -1,6 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { TableModule, TableRowExpandEvent } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ButtonModule } from 'primeng/button';
@@ -11,6 +12,7 @@ import { RippleModule } from 'primeng/ripple';
 import { AdminService } from '../../services/admin.service';
 import { StreamDto, DomainDto, StreamVersionDto } from '../../models';
 import { trackById } from '../../../shared/performance/track-by';
+import { ErrorService } from '../../../shared/error-handling/error.service';
 
 @Component({
   selector: 'app-admin-stream-list',
@@ -126,7 +128,7 @@ import { trackById } from '../../../shared/performance/track-by';
     code { background: #313244; padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
   `],
 })
-export class AdminStreamListComponent implements OnInit {
+export class AdminStreamListComponent implements OnInit, OnDestroy {
   streams: StreamDto[] = [];
   domains: DomainDto[] = [];
   loading = true;
@@ -136,26 +138,44 @@ export class AdminStreamListComponent implements OnInit {
   versionMap = new Map<string, StreamVersionDto[]>();
   versionsLoading = new Map<string, boolean>();
   newStream: Partial<StreamDto> = {};
+  private subs: Subscription[] = [];
 
-  constructor(private adminService: AdminService) {}
+  constructor(private adminService: AdminService, private errorService: ErrorService) {}
 
   ngOnInit(): void {
     this.loadStreams();
-    this.adminService.getDomains().subscribe({ next: (data) => (this.domains = data) });
+    this.subs.push(
+      this.adminService.getDomains().subscribe({
+        next: (data) => (this.domains = data),
+        error: (err) => this.errorService.showError('Failed to load domains', err.status),
+      }),
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.subs.forEach((s) => s.unsubscribe());
   }
 
   loadStreams(): void {
     this.loading = true;
-    this.adminService.getStreamsAdmin().subscribe({ next: (data) => { this.streams = data; this.loading = false; }, error: () => (this.loading = false) });
+    this.errorService.setLoading(true);
+    this.subs.push(
+      this.adminService.getStreamsAdmin().subscribe({
+        next: (data) => { this.streams = data; this.loading = false; this.errorService.setLoading(false); },
+        error: (err) => { this.loading = false; this.errorService.setLoading(false); this.errorService.showError('Failed to load streams', err.status); },
+      }),
+    );
   }
 
   loadVersions(streamKey: string): void {
     if (this.versionMap.has(streamKey)) return;
     this.versionsLoading.set(streamKey, true);
-    this.adminService.getStreamVersions(streamKey).subscribe({
-      next: (versions) => { this.versionMap.set(streamKey, versions); this.versionsLoading.set(streamKey, false); },
-      error: () => this.versionsLoading.set(streamKey, false),
-    });
+    this.subs.push(
+      this.adminService.getStreamVersions(streamKey).subscribe({
+        next: (versions) => { this.versionMap.set(streamKey, versions); this.versionsLoading.set(streamKey, false); },
+        error: (err) => { this.versionsLoading.set(streamKey, false); this.errorService.showError('Failed to load versions', err.status); },
+      }),
+    );
   }
 
   onRowExpand(event: TableRowExpandEvent): void { if (event.data?.key) this.loadVersions(event.data.key); }
@@ -169,9 +189,13 @@ export class AdminStreamListComponent implements OnInit {
 
   createStream(): void {
     this.saving = true;
-    this.adminService.createStream(this.newStream).subscribe({
-      next: () => { this.saving = false; this.addDialogVisible = false; this.loadStreams(); }, error: () => (this.saving = false),
-    });
+    this.errorService.setLoading(true);
+    this.subs.push(
+      this.adminService.createStream(this.newStream).subscribe({
+        next: () => { this.saving = false; this.errorService.setLoading(false); this.addDialogVisible = false; this.loadStreams(); },
+        error: (err) => { this.saving = false; this.errorService.setLoading(false); this.errorService.showError('Failed to create stream', err.status); },
+      }),
+    );
   }
 
   statusSeverity(status: string | undefined): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {

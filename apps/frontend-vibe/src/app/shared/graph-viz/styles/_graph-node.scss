@@ -33,21 +33,21 @@
     pointer-events: none;
   }
 
-  &.type-domain .node-shape { fill: #89b4fa; }
-  &.type-stream .node-shape { fill: #a6e3a1; }
-  &.type-run .node-shape { fill: #f9e2af; }
-  &.type-artifact .node-shape { fill: #fab387; }
-  &.type-user .node-shape { fill: #cba6f7; }
-  &.type-feedback .node-shape { fill: #f5c2e7; }
-  &.type-suggestion .node-shape { fill: #b4befe; }
-  &.type-gate .node-shape { fill: #f38ba8; }
-  &.type-template .node-shape { fill: #89dceb; }
-  &.type-skill .node-shape { fill: #94e2d5; }
-  &.type-calculation .node-shape { fill: #f9e2af; }
-  &.type-export .node-shape { fill: #f38ba8; }
-  &.type-entity .node-shape { fill: #89b4fa; }
-  &.type-process .node-shape { fill: #a6e3a1; }
-  &.type-data .node-shape { fill: #fab387; }
+  &.type-domain .node-shape { fill: #1e66f5; }
+  &.type-stream .node-shape { fill: #40a02b; }
+  &.type-run .node-shape { fill: #df8e1d; }
+  &.type-artifact .node-shape { fill: #fe640b; }
+  &.type-user .node-shape { fill: #8839ef; }
+  &.type-feedback .node-shape { fill: #ea76cb; }
+  &.type-suggestion .node-shape { fill: #7287fd; }
+  &.type-gate .node-shape { fill: #d20f39; }
+  &.type-template .node-shape { fill: #04a5e5; }
+  &.type-skill .node-shape { fill: #179299; }
+  &.type-calculation .node-shape { fill: #df8e1d; }
+  &.type-export .node-shape { fill: #d20f39; }
+  &.type-entity .node-shape { fill: #1e66f5; }
+  &.type-process .node-shape { fill: #40a02b; }
+  &.type-data .node-shape { fill: #fe640b; }
 }
 
 @keyframes node-pulse {

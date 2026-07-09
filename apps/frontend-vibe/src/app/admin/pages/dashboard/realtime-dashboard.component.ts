@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Subject, takeUntil, interval, switchMap, tap } from 'rxjs';
+import { Subject, takeUntil, interval } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { WebSocketService } from '../../../shared/websocket/websocket.service';
@@ -13,6 +13,7 @@ import {
   DashboardSummary, TimelineEntry, PopularStream,
   RecentActivity, FeedbackTrend, DashboardMetrics,
 } from './dashboard.models';
+import { ErrorService } from '../../../shared/error-handling/error.service';
 
 @Component({
   selector: 'app-realtime-dashboard',
@@ -168,6 +169,7 @@ export class RealtimeDashboardComponent implements OnInit, OnDestroy {
   constructor(
     private http: HttpClient,
     private ws: WebSocketService,
+    private errorService: ErrorService,
   ) {}
 
   ngOnInit(): void {
@@ -185,15 +187,19 @@ export class RealtimeDashboardComponent implements OnInit, OnDestroy {
   private loadInitialData(): void {
     this.http.get<DashboardSummary>(`${environment.apiBase}/admin/dashboard/summary`).pipe(takeUntil(this.destroy$)).subscribe({
       next: (d) => { this.summary = d; },
+      error: (err) => this.errorService.showError('Failed to load dashboard summary', err.status),
     });
     this.http.get<TimelineEntry[]>(`${environment.apiBase}/admin/dashboard/timeline?days=30`).pipe(takeUntil(this.destroy$)).subscribe({
       next: (d) => { this.timeline = d; },
+      error: (err) => this.errorService.showError('Failed to load timeline', err.status),
     });
     this.http.get<PopularStream[]>(`${environment.apiBase}/admin/dashboard/popular-streams`).pipe(takeUntil(this.destroy$)).subscribe({
       next: (d) => { this.popularStreams = d; },
+      error: (err) => this.errorService.showError('Failed to load popular streams', err.status),
     });
     this.http.get<RecentActivity[]>(`${environment.apiBase}/admin/dashboard/recent-activity?limit=50`).pipe(takeUntil(this.destroy$)).subscribe({
       next: (d) => { this.recentActivity = d; },
+      error: (err) => this.errorService.showError('Failed to load recent activity', err.status),
     });
   }
 

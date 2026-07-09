@@ -1,7 +1,7 @@
 .node-palette {
   width: 220px;
-  background: #181825;
-  border-right: 1px solid #313244;
+  background: #e6e9ef;
+  border-right: 1px solid #ccd0da;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -9,7 +9,7 @@
 
   .palette-header {
     padding: 0.75rem 1rem;
-    border-bottom: 1px solid #313244;
+    border-bottom: 1px solid #ccd0da;
 
     h4 {
       margin: 0;
@@ -17,27 +17,27 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: #6c7086;
+      color: #9ca0b0;
     }
   }
 
   .palette-search {
     padding: 0.5rem;
-    border-bottom: 1px solid #313244;
+    border-bottom: 1px solid #ccd0da;
 
     input {
       width: 100%;
       padding: 0.4rem 0.6rem;
-      background: #1e1e2e;
-      border: 1px solid #313244;
+      background: #eff1f5;
+      border: 1px solid #ccd0da;
       border-radius: 4px;
-      color: #cdd6f4;
+      color: #4c4f69;
       font-size: 0.8rem;
       outline: none;
       box-sizing: border-box;
 
-      &::placeholder { color: #585b70; }
-      &:focus { border-color: #89b4fa; }
+      &::placeholder { color: #acb0be; }
+      &:focus { border-color: #1e66f5; }
     }
   }
 
@@ -55,7 +55,7 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: #585b70;
+      color: #acb0be;
       padding: 0.25rem 0.5rem;
       margin-bottom: 0.25rem;
     }
@@ -71,8 +71,8 @@
     transition: background 0.15s;
     user-select: none;
 
-    &:hover { background: rgba(137, 180, 250, 0.1); }
-    &:active { background: rgba(137, 180, 250, 0.15); cursor: grabbing; }
+    &:hover { background: rgba(30, 102, 245, 0.1); }
+    &:active { background: rgba(30, 102, 245, 0.15); cursor: grabbing; }
 
     .node-color-dot {
       width: 8px;
@@ -95,12 +95,12 @@
       .node-item-label {
         font-size: 0.8rem;
         font-weight: 500;
-        color: #cdd6f4;
+        color: #4c4f69;
       }
 
       .node-item-desc {
         font-size: 0.65rem;
-        color: #6c7086;
+        color: #9ca0b0;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -109,7 +109,7 @@
   }
 
   .palette-recent {
-    border-top: 1px solid #313244;
+    border-top: 1px solid #ccd0da;
     padding: 0.5rem;
 
     .recent-title {
@@ -117,7 +117,7 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: #585b70;
+      color: #acb0be;
       padding: 0.25rem 0.5rem;
       margin-bottom: 0.25rem;
     }

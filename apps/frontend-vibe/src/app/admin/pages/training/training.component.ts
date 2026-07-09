@@ -1,6 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ButtonModule } from 'primeng/button';
@@ -10,6 +11,7 @@ import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import { AdminService } from '../../services/admin.service';
 import { TrainingDataDto } from '../../models';
+import { ErrorService } from '../../../shared/error-handling/error.service';
 
 @Component({
   selector: 'app-admin-training',
@@ -92,14 +94,23 @@ import { TrainingDataDto } from '../../models';
     code { background: #313244; padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
   `],
 })
-export class AdminTrainingComponent implements OnInit {
+export class AdminTrainingComponent implements OnInit, OnDestroy {
   trainingData: TrainingDataDto[] = [];
   loading = true;
   uploadedFile: File | null = null;
+  private subs: Subscription[] = [];
 
-  constructor(private adminService: AdminService, private messageService: MessageService) {}
+  constructor(
+    private adminService: AdminService,
+    private messageService: MessageService,
+    private errorService: ErrorService,
+  ) {}
 
   ngOnInit(): void { this.loadTraining(); }
+
+  ngOnDestroy(): void {
+    this.subs.forEach((s) => s.unsubscribe());
+  }
 
   get skillStats(): { skillId: string; count: number; approvalRate?: number }[] {
     const map = new Map<string, { total: number; approved: number }>();
@@ -113,10 +124,13 @@ export class AdminTrainingComponent implements OnInit {
 
   loadTraining(): void {
     this.loading = true;
-    this.adminService.getTrainingData().subscribe({
-      next: (res) => { this.trainingData = res.content; this.loading = false; },
-      error: () => { this.loading = false; this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Failed to load training data' }); },
-    });
+    this.errorService.setLoading(true);
+    this.subs.push(
+      this.adminService.getTrainingData().subscribe({
+        next: (res) => { this.trainingData = res.content; this.loading = false; this.errorService.setLoading(false); },
+        error: (err) => { this.loading = false; this.errorService.setLoading(false); this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Failed to load training data' }); this.errorService.showError('Failed to load training data', err.status); },
+      }),
+    );
   }
 
   onUpload(event: any): void {
@@ -124,10 +138,13 @@ export class AdminTrainingComponent implements OnInit {
     if (this.uploadedFile) {
       const formData = new FormData();
       formData.append('file', this.uploadedFile);
-      this.adminService.uploadTrainingData(formData).subscribe({
-        next: () => { this.messageService.add({ severity: 'success', summary: 'Uploaded', detail: 'Training data uploaded.' }); this.loadTraining(); },
-        error: () => { this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Upload failed.' }); },
-      });
+      this.errorService.setLoading(true);
+      this.subs.push(
+        this.adminService.uploadTrainingData(formData).subscribe({
+          next: () => { this.errorService.setLoading(false); this.messageService.add({ severity: 'success', summary: 'Uploaded', detail: 'Training data uploaded.' }); this.loadTraining(); },
+          error: (err) => { this.errorService.setLoading(false); this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Upload failed.' }); this.errorService.showError('Upload failed', err.status); },
+        }),
+      );
     }
   }
 

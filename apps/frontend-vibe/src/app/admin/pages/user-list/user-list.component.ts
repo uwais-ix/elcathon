@@ -1,8 +1,8 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
+import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { BadgeModule } from 'primeng/badge';
@@ -12,6 +12,7 @@ import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
 import { AdminService } from '../../services/admin.service';
 import { PaginatedResult, UserDto, CreateUserRequest } from '../../models';
+import { ErrorService } from '../../../shared/error-handling/error.service';
 
 @Component({
   selector: 'app-admin-user-list',
@@ -126,7 +127,7 @@ import { PaginatedResult, UserDto, CreateUserRequest } from '../../models';
     .p-4 { padding: 1rem; }
   `],
 })
-export class AdminUserListComponent implements OnInit {
+export class AdminUserListComponent implements OnInit, OnDestroy {
   users: UserDto[] = [];
   loading = true;
   saving = false;
@@ -135,6 +136,7 @@ export class AdminUserListComponent implements OnInit {
   page = 0;
   size = 20;
   addDialogVisible = false;
+  private subs: Subscription[] = [];
 
   roleOptions = [
     { label: 'Admin', value: 'ADMIN' },
@@ -145,26 +147,35 @@ export class AdminUserListComponent implements OnInit {
   newUser: CreateUserRequest = { username: '', email: '', role: 'VIEWER' };
   private searchSubject = new Subject<string>();
 
-  constructor(private adminService: AdminService, private router: Router) {}
+  constructor(private adminService: AdminService, private router: Router, private errorService: ErrorService) {}
 
   ngOnInit(): void {
     this.loadUsers();
-    this.searchSubject.pipe(debounceTime(300), distinctUntilChanged()).subscribe(() => {
-      this.page = 0;
-      this.loadUsers();
-    });
+    this.subs.push(
+      this.searchSubject.pipe(debounceTime(300), distinctUntilChanged()).subscribe(() => {
+        this.page = 0;
+        this.loadUsers();
+      }),
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.subs.forEach((s) => s.unsubscribe());
   }
 
   onSearchInput(): void { this.searchSubject.next(this.searchQuery); }
 
   loadUsers(): void {
     this.loading = true;
+    this.errorService.setLoading(true);
     const params: Record<string, string | number> = { page: this.page, size: this.size };
     if (this.searchQuery.trim()) params['q'] = this.searchQuery.trim();
-    this.adminService.getUsers(params).subscribe({
-      next: (res: PaginatedResult<UserDto>) => { this.users = res.content; this.totalRecords = res.totalElements; this.loading = false; },
-      error: () => (this.loading = false),
-    });
+    this.subs.push(
+      this.adminService.getUsers(params).subscribe({
+        next: (res: PaginatedResult<UserDto>) => { this.users = res.content; this.totalRecords = res.totalElements; this.loading = false; this.errorService.setLoading(false); },
+        error: (err) => { this.loading = false; this.errorService.setLoading(false); this.errorService.showError('Failed to load users', err.status); },
+      }),
+    );
   }
 
   onPageChange(event: any): void { this.page = event.first / event.rows; this.size = event.rows; this.loadUsers(); }
@@ -173,10 +184,13 @@ export class AdminUserListComponent implements OnInit {
 
   createUser(): void {
     this.saving = true;
-    this.adminService.createUser(this.newUser).subscribe({
-      next: () => { this.saving = false; this.addDialogVisible = false; this.loadUsers(); },
-      error: () => (this.saving = false),
-    });
+    this.errorService.setLoading(true);
+    this.subs.push(
+      this.adminService.createUser(this.newUser).subscribe({
+        next: () => { this.saving = false; this.errorService.setLoading(false); this.addDialogVisible = false; this.loadUsers(); },
+        error: (err) => { this.saving = false; this.errorService.setLoading(false); this.errorService.showError('Failed to create user', err.status); },
+      }),
+    );
   }
 
   roleSeverity(role: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {

@@ -14,6 +14,7 @@ import { SheetViewerComponent } from './sheet-viewer.component';
 import { DocViewerComponent } from './doc-viewer.component';
 import { SlideViewerComponent } from './slide-viewer.component';
 import { AiChatPanelComponent } from './ai-chat-panel.component';
+import { ErrorService } from '../error-handling/error.service';
 
 type ViewMode = 'sheet' | 'doc' | 'slide';
 
@@ -136,6 +137,7 @@ export class DocumentViewerComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private router: Router,
     private viewerService: DocumentViewerService,
+    private errorService: ErrorService,
   ) {}
 
   ngOnInit(): void {
@@ -161,7 +163,7 @@ export class DocumentViewerComponent implements OnInit, OnDestroy {
     this.loading = true; this.error = null;
     this.viewerService.getDocumentData(this.config).subscribe({
       next: (data) => { this.documentData = data; this.mode = this.resolveMode(data); this.loading = false; },
-      error: () => { this.error = 'Failed to load document.'; this.loading = false; },
+      error: (err) => { this.error = 'Failed to load document.'; this.loading = false; this.errorService.showError('Failed to load document', err.status); },
     });
   }
 

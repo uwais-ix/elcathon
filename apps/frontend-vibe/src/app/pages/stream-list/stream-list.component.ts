@@ -1,10 +1,12 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import { Subscription } from 'rxjs';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ApiService, Stream } from '../../services/api.service';
 import { TableRowSelectEvent } from 'primeng/table';
+import { ErrorService } from '../../shared/error-handling/error.service';
 
 @Component({
   selector: 'app-stream-list',
@@ -150,32 +152,43 @@ import { TableRowSelectEvent } from 'primeng/table';
     }
   `],
 })
-export class StreamListComponent implements OnInit {
+export class StreamListComponent implements OnInit, OnDestroy {
   streams: Stream[] = [];
   loading = true;
   protected trackByKey = (_i: number, stream: Stream) => stream.key;
+  private subs: Subscription[] = [];
 
   constructor(
     private api: ApiService,
     private router: Router,
+    private errorService: ErrorService,
   ) {}
 
   ngOnInit(): void {
     this.loadStreams();
   }
 
+  ngOnDestroy(): void {
+    this.subs.forEach((s) => s.unsubscribe());
+  }
+
   private loadStreams(): void {
     this.loading = true;
-    this.api.getStreams().subscribe({
-      next: (data) => {
-        this.streams = data;
-        this.loading = false;
-      },
-      error: (err) => {
-        this.loading = false;
-        console.error('Failed to load streams:', err);
-      },
-    });
+    this.errorService.setLoading(true);
+    this.subs.push(
+      this.api.getStreams().subscribe({
+        next: (data) => {
+          this.streams = data;
+          this.loading = false;
+          this.errorService.setLoading(false);
+        },
+        error: (err) => {
+          this.loading = false;
+          this.errorService.setLoading(false);
+          this.errorService.showError(err.message || 'Failed to load streams', err.status);
+        },
+      }),
+    );
   }
 
   onRowSelect(event: TableRowSelectEvent<Stream>): void {
