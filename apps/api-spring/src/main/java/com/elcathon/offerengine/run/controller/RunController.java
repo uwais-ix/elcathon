@@ -50,6 +50,10 @@ public class RunController {
 
     @PostMapping
     public ResponseEntity<RunDto> createRun(@Valid @RequestBody CreateRunRequest request) {
+        if (request.streamKey() == null || request.streamKey().isBlank()) {
+            log.warn("Create run failed: streamKey is null or blank");
+            return ResponseEntity.badRequest().build();
+        }
         log.info("Creating run for stream: {}", request.streamKey());
         var run = new StreamRun(request.streamKey(), "created");
         run = streamRunRepository.save(run);
@@ -57,7 +61,7 @@ public class RunController {
         skillServiceFactory.getService().generateArtifacts(run);
 
         log.info("Run created: {}", run.getId());
-        return ResponseEntity.ok(toDto(run));
+        return ResponseEntity.status(201).body(toDto(run));
     }
 
     @GetMapping("/{id}")

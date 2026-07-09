@@ -1,4 +1,4 @@
-import hashlib
+import io
 from datetime import datetime, timezone
 
 from openpyxl import Workbook
@@ -26,14 +26,18 @@ def generate_xlsx(payload: RenderPayload) -> tuple[bytes, dict]:
     ws_summary.column_dimensions["B"].width = 60
 
     # --- Artifacts sheet ---
+    MAX_CELL_LENGTH = 32767
     ws_artifacts = wb.create_sheet("Artifacts")
     ws_artifacts.append(["Type", "Content", "Source Trace", "Confidence"])
 
     for art in payload.artifacts:
+        content = art.content
+        if content and len(content) > MAX_CELL_LENGTH:
+            content = content[:MAX_CELL_LENGTH] + "… [truncated]"
         ws_artifacts.append([
             art.type,
-            art.content,
-            art.source_trace or "",
+            content,
+            (art.source_trace[:MAX_CELL_LENGTH] + "…" if art.source_trace and len(art.source_trace) > MAX_CELL_LENGTH else art.source_trace or ""),
             art.confidence if art.confidence is not None else "",
         ])
 
@@ -67,7 +71,6 @@ def generate_xlsx(payload: RenderPayload) -> tuple[bytes, dict]:
 
 
 def _save_to_bytes(wb: Workbook) -> bytes:
-    import io
     buf = io.BytesIO()
     wb.save(buf)
     buf.seek(0)

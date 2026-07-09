@@ -42,8 +42,10 @@ public class AdminUserController {
     public ResponseEntity<Page<UserDto>> listUsers(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        log.info("Listing users - page: {}, size: {}", page, size);
-        var result = userRepository.findAll(PageRequest.of(page, size))
+        var safePage = Math.max(0, page);
+        var safeSize = Math.min(100, Math.max(1, size));
+        log.info("Listing users - page: {}, size: {} (original: {}/{})", safePage, safeSize, page, size);
+        var result = userRepository.findAll(PageRequest.of(safePage, safeSize))
             .map(this::toDto);
         return ResponseEntity.ok(result);
     }
@@ -100,11 +102,15 @@ public class AdminUserController {
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<UserDto>> searchUsers(@RequestParam String q) {
+    public ResponseEntity<List<UserDto>> searchUsers(@RequestParam(required = false) String q) {
         log.info("Searching users: {}", q);
+        if (q == null || q.isBlank()) {
+            return ResponseEntity.ok(List.of());
+        }
+        var query = q.toLowerCase();
         var results = userRepository.findAll().stream()
-            .filter(u -> u.getUsername().toLowerCase().contains(q.toLowerCase())
-                       || (u.getEmail() != null && u.getEmail().toLowerCase().contains(q.toLowerCase())))
+            .filter(u -> u.getUsername().toLowerCase().contains(query)
+                       || (u.getEmail() != null && u.getEmail().toLowerCase().contains(query)))
             .map(this::toDto)
             .toList();
         return ResponseEntity.ok(results);

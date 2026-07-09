@@ -11,6 +11,9 @@ import org.springframework.stereotype.Service;
 @Slf4j
 public class FeedbackAggregator {
 
+    private static final int MIN_RATING = 1;
+    private static final int MAX_RATING = 5;
+
     private final FeedbackRepository feedbackRepository;
 
     public FeedbackAggregator(FeedbackRepository feedbackRepository) {
@@ -24,16 +27,22 @@ public class FeedbackAggregator {
         var distributionRaw = feedbackRepository.ratingDistributionByArtifactId(artifactId);
 
         var distribution = new LinkedHashMap<Integer, Long>();
-        for (int i = 1; i <= 5; i++) {
+        for (int i = MIN_RATING; i <= MAX_RATING; i++) {
             distribution.put(i, 0L);
         }
-        for (var row : distributionRaw) {
-            var rating = ((Number) row[0]).intValue();
-            var cnt = ((Number) row[1]).longValue();
-            distribution.put(rating, cnt);
+        if (distributionRaw != null) {
+            for (var row : distributionRaw) {
+                if (row != null && row.length >= 2 && row[0] != null && row[1] != null) {
+                    var rating = ((Number) row[0]).intValue();
+                    var cnt = ((Number) row[1]).longValue();
+                    distribution.put(rating, cnt);
+                }
+            }
         }
 
-        log.info("Feedback stats for {}: avg={}, total={}", artifactId, avg, count);
-        return new FeedbackStats(avg, count, distribution);
+        var safeAvg = avg != null ? avg : 0.0;
+        var safeCount = count != null ? count : 0L;
+        log.info("Feedback stats for {}: avg={}, total={}", artifactId, safeAvg, safeCount);
+        return new FeedbackStats(safeAvg, safeCount, distribution);
     }
 }

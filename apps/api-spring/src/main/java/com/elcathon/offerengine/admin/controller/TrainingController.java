@@ -43,11 +43,13 @@ public class TrainingController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         log.info("Listing training data - skillId: {}, status: {}", skillId, status);
-        var pageable = PageRequest.of(page, size);
+        var safePage = Math.max(0, page);
+        var safeSize = Math.min(100, Math.max(1, size));
+        var pageable = PageRequest.of(safePage, safeSize);
         Page<TrainingData> result;
-        if (skillId != null) {
+        if (skillId != null && !skillId.isBlank()) {
             result = trainingDataRepository.findBySkillId(skillId, pageable);
-        } else if (status != null) {
+        } else if (status != null && !status.isBlank()) {
             result = trainingDataRepository.findByStatus(status, pageable);
         } else {
             result = trainingDataRepository.findAll(pageable);
@@ -74,10 +76,11 @@ public class TrainingController {
     public ResponseEntity<List<SkillStats>> listSkills() {
         log.info("Listing training skill stats");
         var stats = trainingDataRepository.skillStats().stream()
+            .filter(row -> row != null && row.length >= 3)
             .map(row -> new SkillStats(
-                (String) row[0],
-                (Long) row[1],
-                ((Number) row[2]).doubleValue()))
+                row[0] != null ? (String) row[0] : "unknown",
+                row[1] != null ? (Long) row[1] : 0L,
+                row[2] != null ? ((Number) row[2]).doubleValue() : 0.0))
             .toList();
         return ResponseEntity.ok(stats);
     }

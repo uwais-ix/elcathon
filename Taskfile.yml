@@ -112,6 +112,16 @@ tasks:
     cmds:
       - cd apps/frontend-vibe && pnpm test
 
+  test:load-smoke:
+    desc: Run load smoke tests
+    cmds:
+      - cd tests/load && npm run test:smoke
+
+  test:load-full:
+    desc: Run full load test suite
+    cmds:
+      - cd tests/load && npm run test:load && npm run test:stress
+
   clean:
     desc: Clean all build artifacts
     cmds:

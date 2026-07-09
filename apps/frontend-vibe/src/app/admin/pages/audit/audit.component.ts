@@ -55,7 +55,7 @@ import { PaginatedResult, AuditLogDto } from '../../models';
             <td>{{ log.timestamp | date: 'medium' }}</td>
             <td><p-tag [value]="log.action" [severity]="actionSeverity(log.action)" /></td>
             <td>{{ log.entityType }}</td><td><code>{{ log.entityId }}</code></td>
-            <td>{{ log.username || '-' }}</td><td>{{ log.ipAddress || '-' }}</td></tr>
+            <td>{{ log.userId || '-' }}</td><td>{{ log.ipAddress || '-' }}</td></tr>
         </ng-template>
         <ng-template pTemplate="rowexpansion" let-log>
           <tr><td colspan="7"><div class="expansion-detail"><pre class="json-detail">{{ log.details | json }}</pre></div></td></tr>
@@ -75,7 +75,7 @@ import { PaginatedResult, AuditLogDto } from '../../models';
         </div>
         <div class="audit-card__body">
           <span class="audit-card__entity"><code>{{ log.entityType }}</code> #{{ log.entityId }}</span>
-          <span class="audit-card__user">{{ log.username || '-' }}</span>
+          <span class="audit-card__user">{{ log.userId || '-' }}</span>
         </div>
         <div class="audit-card__detail" *ngIf="expandedRowKeys[log.id]">
           <pre class="json-detail">{{ log.details | json }}</pre>

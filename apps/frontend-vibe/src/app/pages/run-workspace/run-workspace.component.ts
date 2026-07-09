@@ -104,7 +104,7 @@ import { trackById } from '../../shared/performance/track-by';
                   <ng-template pTemplate="body" let-artifact>
                     <tr>
                       <td><p-tag [value]="artifact.type" severity="info" /></td>
-                      <td>{{ artifact.content }}</td>
+                      <td class="content-cell" [title]="artifact.content.length > 200 ? artifact.content : ''">{{ artifact.content.length > 200 ? (artifact.content | slice:0:200) + '...' : artifact.content }}</td>
                       <td class="source-cell" [title]="artifact.sourceTrace">{{ artifact.sourceTrace }}</td>
                       <td>
                         <p-tag [value]="(artifact.confidence | percent) ?? ''"
@@ -174,6 +174,7 @@ import { trackById } from '../../shared/performance/track-by';
     .tab-content { padding: 1rem 0; }
     .table-scroll { overflow-x: auto; }
     .table-scroll table { min-width: 600px; }
+    .content-cell { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .source-cell { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .gates-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; }
     @media (max-width: 480px) {
@@ -228,32 +229,47 @@ export class RunWorkspaceComponent implements OnInit {
     }
   }
 
+  runError: string | null = null;
+  resourcesError: string | null = null;
+  artifactsError: string | null = null;
+  gatesError: string | null = null;
+
   private loadRun(): void {
     if (!this.runId) return;
-    this.api.getRun(this.runId).subscribe({ next: (data) => (this.run = data) });
+    this.runError = null;
+    this.api.getRun(this.runId).subscribe({
+      next: (data) => (this.run = data),
+      error: (err) => { this.runError = 'Failed to load run details.'; console.error(err); },
+    });
   }
 
   private loadResources(): void {
     if (!this.runId) return;
     this.resourcesLoading = true;
+    this.resourcesError = null;
     this.api.getResources(this.runId).subscribe({
       next: (data) => { this.resources = data; this.resourcesLoading = false; },
-      error: () => (this.resourcesLoading = false),
+      error: (err) => { this.resourcesLoading = false; this.resourcesError = 'Failed to load resources.'; console.error(err); },
     });
   }
 
   private loadArtifacts(): void {
     if (!this.runId) return;
     this.artifactsLoading = true;
+    this.artifactsError = null;
     this.api.getArtifacts(this.runId).subscribe({
       next: (data) => { this.artifacts = data; this.artifactsLoading = false; },
-      error: () => (this.artifactsLoading = false),
+      error: (err) => { this.artifactsLoading = false; this.artifactsError = 'Failed to load artifacts.'; console.error(err); },
     });
   }
 
   private loadGates(): void {
     if (!this.runId) return;
-    this.api.getGates(this.runId).subscribe({ next: (data) => (this.gates = data) });
+    this.gatesError = null;
+    this.api.getGates(this.runId).subscribe({
+      next: (data) => (this.gates = data),
+      error: (err) => { this.gatesError = 'Failed to load gates.'; console.error(err); },
+    });
   }
 
   onUpload(event: { files: File[] }): void {

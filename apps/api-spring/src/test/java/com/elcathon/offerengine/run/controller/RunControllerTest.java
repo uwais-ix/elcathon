@@ -69,7 +69,7 @@ class RunControllerTest {
         mockMvc.perform(post("/api/runs")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
-            .andExpect(status().isOk())
+            .andExpect(status().isCreated())
             .andExpect(jsonPath("$.streamKey").value("light_maintenance_response"))
             .andExpect(jsonPath("$.status").value("created"));
     }

@@ -10,6 +10,7 @@ import com.elcathon.offerengine.domain.repository.DomainRepository;
 import com.elcathon.offerengine.domain.repository.StreamRepository;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -114,6 +115,7 @@ public class AdminStreamController {
     }
 
     private StreamDto toDto(Stream s) {
-        return new StreamDto(s.getKey(), s.getName(), s.getVersion(), s.getStatus(), s.getDomain().getKey());
+        var domainKey = Optional.ofNullable(s.getDomain()).map(d -> d.getKey()).orElse("unknown");
+        return new StreamDto(s.getKey(), s.getName(), s.getVersion(), s.getStatus(), domainKey);
     }
 }

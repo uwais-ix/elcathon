@@ -1,0 +1,11 @@
+{
+  "name": "elcathon-load-tests",
+  "private": true,
+  "scripts": {
+    "test:smoke": "k6 run --vus 1 --duration 30s scripts/smoke-test.js",
+    "test:load": "k6 run --vus 10 --duration 3m scripts/load-test.js",
+    "test:stress": "k6 run --vus 50 --duration 5m scripts/stress-test.js",
+    "test:spike": "k6 run --vus 100 --duration 30s scripts/spike-test.js",
+    "test:soak": "k6 run --vus 20 --duration 30m scripts/soak-test.js"
+  }
+}

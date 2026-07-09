@@ -13,6 +13,17 @@ spec:
       labels:
         app: elcathon-api
     spec:
+      initContainers:
+      - name: wait-for-postgres
+        image: bitnami/kubectl:latest
+        command:
+        - sh
+        - -c
+        - |
+          until nc -z elcathon-postgres 5432; do
+            echo "Waiting for postgres..."
+            sleep 2
+          done
       containers:
       - name: api
         image: elcathon/api-spring:latest

@@ -19,6 +19,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Slf4j
@@ -48,6 +49,7 @@ public class SuggestionEngine {
         this.aiProvider = aiProvider;
     }
 
+    @Transactional
     public List<Suggestion> generateForRun(UUID runId) {
         var chatModel = chatModelProvider.getIfAvailable();
         if (chatModel != null && !"fixture".equals(aiProvider)) {

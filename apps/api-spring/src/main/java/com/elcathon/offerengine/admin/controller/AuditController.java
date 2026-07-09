@@ -30,23 +30,31 @@ public class AuditController {
     public ResponseEntity<Page<AuditLogDto>> listAuditLogs(
             @RequestParam(required = false) String action,
             @RequestParam(required = false) String entityType,
-            @RequestParam(required = false) UUID userId,
+            @RequestParam(required = false) String userId,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
 
         log.info("Listing audit logs - action: {}, entityType: {}, userId: {}", action, entityType, userId);
-        var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "timestamp"));
+        var safePage = Math.max(0, page);
+        var safeSize = Math.min(100, Math.max(1, size));
+        var pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "timestamp"));
 
-        if (action != null) {
+        if (action != null && !action.isBlank()) {
             return ResponseEntity.ok(auditLogRepository.findByAction(action, pageable).map(this::toDto));
         }
-        if (entityType != null) {
+        if (entityType != null && !entityType.isBlank()) {
             return ResponseEntity.ok(auditLogRepository.findByEntityType(entityType, pageable).map(this::toDto));
         }
-        if (userId != null) {
-            return ResponseEntity.ok(auditLogRepository.findByUserId(userId, pageable).map(this::toDto));
+        if (userId != null && !userId.isBlank()) {
+            try {
+                var uid = UUID.fromString(userId);
+                return ResponseEntity.ok(auditLogRepository.findByUserId(uid, pageable).map(this::toDto));
+            } catch (IllegalArgumentException e) {
+                log.warn("Invalid UUID format for userId: {}", userId);
+                return ResponseEntity.badRequest().build();
+            }
         }
 
         return ResponseEntity.ok(auditLogRepository.findAll(pageable).map(this::toDto));
@@ -67,7 +75,9 @@ public class AuditController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         log.info("Fetching audit trail for {}: {}", entityType, entityId);
-        var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "timestamp"));
+        var safePage = Math.max(0, page);
+        var safeSize = Math.min(100, Math.max(1, size));
+        var pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "timestamp"));
         return ResponseEntity.ok(
             auditLogRepository.findByEntityTypeAndEntityId(entityType, entityId, pageable).map(this::toDto)
         );

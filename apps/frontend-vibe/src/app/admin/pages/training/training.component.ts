@@ -41,16 +41,15 @@ import { TrainingDataDto } from '../../models';
           <tr><th pSortableColumn="skillId">Skill ID <p-sortIcon field="skillId" /></th>
             <th pSortableColumn="version">Version <p-sortIcon field="version" /></th>
             <th pSortableColumn="status">Status <p-sortIcon field="status" /></th>
-            <th pSortableColumn="submittedBy">By <p-sortIcon field="submittedBy" /></th>
             <th pSortableColumn="createdAt">Date <p-sortIcon field="createdAt" /></th></tr>
         </ng-template>
         <ng-template pTemplate="body" let-item>
           <tr><td><code>{{ item.skillId }}</code></td><td>{{ item.version }}</td>
             <td><p-tag [value]="item.status" [severity]="statusSeverity(item.status)" /></td>
-            <td>{{ item.submittedBy || '-' }}</td><td>{{ item.createdAt | date: 'medium' }}</td></tr>
+            <td>{{ item.createdAt | date: 'medium' }}</td></tr>
         </ng-template>
         <ng-template pTemplate="emptymessage">
-          <tr><td colspan="5" class="text-center p-4">{{ loading ? 'Loading...' : 'No training data.' }}</td></tr>
+          <tr><td colspan="4" class="text-center p-4">{{ loading ? 'Loading...' : 'No training data.' }}</td></tr>
         </ng-template>
       </p-table>
     </div>
@@ -63,7 +62,6 @@ import { TrainingDataDto } from '../../models';
         </div>
         <div class="training-card__meta">
           <span>v{{ item.version }}</span>
-          <span>{{ item.submittedBy || '-' }}</span>
           <span>{{ item.createdAt | date: 'short' }}</span>
         </div>
       </div>
@@ -115,7 +113,10 @@ export class AdminTrainingComponent implements OnInit {
 
   loadTraining(): void {
     this.loading = true;
-    this.adminService.getTrainingData().subscribe({ next: (data) => { this.trainingData = data; this.loading = false; }, error: () => (this.loading = false) });
+    this.adminService.getTrainingData().subscribe({
+      next: (res) => { this.trainingData = res.content; this.loading = false; },
+      error: () => { this.loading = false; this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Failed to load training data' }); },
+    });
   }
 
   onUpload(event: any): void {

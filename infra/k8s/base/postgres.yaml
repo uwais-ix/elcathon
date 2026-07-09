@@ -37,6 +37,11 @@ spec:
             command: ["pg_isready", "-U", "elcathon"]
           initialDelaySeconds: 5
           periodSeconds: 10
+        livenessProbe:
+          exec:
+            command: ["pg_isready", "-U", "elcathon"]
+          initialDelaySeconds: 30
+          periodSeconds: 30
   volumeClaimTemplates:
   - metadata:
       name: postgres-data

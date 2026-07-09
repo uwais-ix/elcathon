@@ -41,7 +41,7 @@ import { PaginatedResult, UserDto, CreateUserRequest } from '../../models';
           <tr><th pSortableColumn="username">Username <p-sortIcon field="username" /></th>
             <th pSortableColumn="email">Email <p-sortIcon field="email" /></th>
             <th pSortableColumn="role">Role <p-sortIcon field="role" /></th>
-            <th pSortableColumn="active">Status <p-sortIcon field="active" /></th>
+            <th pSortableColumn="status">Status <p-sortIcon field="status" /></th>
             <th pSortableColumn="createdAt">Created <p-sortIcon field="createdAt" /></th>
             <th>Actions</th></tr>
         </ng-template>
@@ -49,7 +49,7 @@ import { PaginatedResult, UserDto, CreateUserRequest } from '../../models';
           <tr class="cursor-pointer" (click)="goToUser(user)">
             <td>{{ user.username }}</td><td>{{ user.email }}</td>
             <td><p-tag [value]="user.role" [severity]="roleSeverity(user.role)" /></td>
-            <td><p-tag [value]="user.active ? 'Active' : 'Inactive'" [severity]="user.active ? 'success' : 'warn'" /></td>
+            <td><p-tag [value]="user.status === 'ACTIVE' ? 'Active' : 'Inactive'" [severity]="user.status === 'ACTIVE' ? 'success' : 'warn'" /></td>
             <td>{{ user.createdAt | date: 'medium' }}</td>
             <td>
               <button pButton icon="pi pi-pencil" class="p-button-text p-button-sm"
@@ -72,7 +72,7 @@ import { PaginatedResult, UserDto, CreateUserRequest } from '../../models';
         </div>
         <div class="user-card__email">{{ user.email }}</div>
         <div class="user-card__footer">
-          <p-tag [value]="user.active ? 'Active' : 'Inactive'" [severity]="user.active ? 'success' : 'warn'" />
+          <p-tag [value]="user.status === 'ACTIVE' ? 'Active' : 'Inactive'" [severity]="user.status === 'ACTIVE' ? 'success' : 'warn'" />
           <span>{{ user.createdAt | date: 'shortDate' }}</span>
         </div>
       </div>
@@ -138,11 +138,11 @@ export class AdminUserListComponent implements OnInit {
 
   roleOptions = [
     { label: 'Admin', value: 'ADMIN' },
-    { label: 'Operator', value: 'OPERATOR' },
+    { label: 'Stream Admin', value: 'STREAM_ADMIN' },
     { label: 'Viewer', value: 'VIEWER' },
   ];
 
-  newUser: CreateUserRequest = { username: '', email: '', role: 'VIEWER', password: '' };
+  newUser: CreateUserRequest = { username: '', email: '', role: 'VIEWER' };
   private searchSubject = new Subject<string>();
 
   constructor(private adminService: AdminService, private router: Router) {}
@@ -180,6 +180,6 @@ export class AdminUserListComponent implements OnInit {
   }
 
   roleSeverity(role: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
-    switch (role) { case 'ADMIN': return 'danger'; case 'OPERATOR': return 'info'; case 'VIEWER': return 'secondary'; default: return 'info'; }
+    switch (role) { case 'ADMIN': return 'danger'; case 'STREAM_ADMIN': return 'info'; case 'VIEWER': return 'secondary'; default: return 'info'; }
   }
 }

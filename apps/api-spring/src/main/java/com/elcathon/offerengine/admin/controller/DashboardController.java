@@ -1,6 +1,7 @@
 package com.elcathon.offerengine.admin.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,8 +17,11 @@ import com.elcathon.offerengine.admin.dto.TimelineEntry;
 import com.elcathon.offerengine.admin.service.DashboardService;
 import com.elcathon.offerengine.websocket.WebSocketEventListener;
 
+import lombok.extern.slf4j.Slf4j;
+
 @RestController
 @RequestMapping("/api/admin/dashboard")
+@Slf4j
 public class DashboardController {
 
     private final DashboardService dashboardService;
@@ -30,34 +34,44 @@ public class DashboardController {
 
     @GetMapping("/summary")
     public ResponseEntity<DashboardSummary> getSummary() {
-        return ResponseEntity.ok(dashboardService.getSummary());
+        log.info("Fetching dashboard summary");
+        var summary = dashboardService.getSummary();
+        return ResponseEntity.ok(summary);
     }
 
     @GetMapping("/timeline")
     public ResponseEntity<List<TimelineEntry>> getTimeline(@RequestParam(defaultValue = "30") int days) {
-        return ResponseEntity.ok(dashboardService.getTimeline(days));
+        var safeDays = Math.max(1, Math.min(365, days));
+        log.info("Fetching timeline for {} days", safeDays);
+        return ResponseEntity.ok(dashboardService.getTimeline(safeDays));
     }
 
     @GetMapping("/popular-streams")
     public ResponseEntity<List<PopularStream>> getPopularStreams() {
+        log.info("Fetching popular streams");
         return ResponseEntity.ok(dashboardService.getPopularStreams());
     }
 
     @GetMapping("/recent-activity")
     public ResponseEntity<List<RecentActivity>> getRecentActivity(@RequestParam(defaultValue = "50") int limit) {
-        return ResponseEntity.ok(dashboardService.getRecentActivity(limit));
+        var safeLimit = Math.max(1, Math.min(500, limit));
+        log.info("Fetching recent activity (limit: {})", safeLimit);
+        return ResponseEntity.ok(dashboardService.getRecentActivity(safeLimit));
     }
 
     @GetMapping("/feedback-trends")
     public ResponseEntity<List<FeedbackTrend>> getFeedbackTrends() {
+        log.info("Fetching feedback trends");
         return ResponseEntity.ok(dashboardService.getFeedbackTrends());
     }
 
     @GetMapping("/ws-status")
-    public ResponseEntity<?> getWebSocketStatus() {
-        return ResponseEntity.ok(java.util.Map.of(
-            "activeSessions", webSocketListener.getActiveSessionCount(),
-            "liveUsers", webSocketListener.getActiveSessionCount()
+    public ResponseEntity<Map<String, Object>> getWebSocketStatus() {
+        var active = webSocketListener.getActiveSessionCount();
+        log.info("WebSocket status: {} active sessions", active);
+        return ResponseEntity.ok(Map.of(
+            "activeSessions", active,
+            "liveUsers", active
         ));
     }
 }

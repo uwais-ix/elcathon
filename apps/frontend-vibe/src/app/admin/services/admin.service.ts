@@ -107,7 +107,7 @@ export class AdminService {
   }
 
   getSuggestions(runId: string): Observable<SuggestionDto[]> {
-    return this.http.get<SuggestionDto[]>(this.api(`/suggestions/generate/${runId}`));
+    return this.http.get<SuggestionDto[]>(this.api(`/suggestions/runs/${runId}`));
   }
 
   acceptSuggestion(id: string): Observable<void> {
@@ -122,8 +122,8 @@ export class AdminService {
     return this.http.post<SuggestionDto[]>(this.api(`/suggestions/generate/${runId}`), {});
   }
 
-  getTrainingData(params?: Record<string, string | number>): Observable<TrainingDataDto[]> {
-    return this.http.get<TrainingDataDto[]>(this.api('/training'), {
+  getTrainingData(params?: Record<string, string | number>): Observable<PaginatedResult<TrainingDataDto>> {
+    return this.http.get<PaginatedResult<TrainingDataDto>>(this.api('/training'), {
       params: this.toParams(params),
     });
   }

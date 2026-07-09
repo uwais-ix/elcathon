@@ -49,7 +49,10 @@ import { trackById } from '../../shared/performance/track-by';
           <ng-template pTemplate="emptymessage">
             <tr>
               <td colspan="4" class="text-center p-4">
-                {{ loading ? 'Loading...' : 'No streams found.' }}
+                <ng-container *ngIf="!loading">
+                  <p>No streams configured.</p>
+                  <p class="text-sm text-muted">Contact an administrator to create a new offer stream.</p>
+                </ng-container>
               </td>
             </tr>
           </ng-template>
@@ -159,12 +162,20 @@ export class StreamListComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.loadStreams();
+  }
+
+  private loadStreams(): void {
+    this.loading = true;
     this.api.getStreams().subscribe({
       next: (data) => {
         this.streams = data;
         this.loading = false;
       },
-      error: () => { this.loading = false; },
+      error: (err) => {
+        this.loading = false;
+        console.error('Failed to load streams:', err);
+      },
     });
   }
 

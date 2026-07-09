@@ -5,7 +5,7 @@ import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 
-import { ApiService, Stream } from '../../services/api.service';
+import { ApiService, Stream, StreamRun } from '../../services/api.service';
 
 @Component({
   selector: 'app-stream-detail',
@@ -60,8 +60,11 @@ import { ApiService, Stream } from '../../services/api.service';
       </ng-container>
 
       <ng-template #loadingOrError>
-        <p-card *ngIf="error"><p>{{ error }}</p></p-card>
-        <p-card *ngIf="loading"><p>Loading stream...</p></p-card>
+        <p-card *ngIf="error">
+          <p>{{ error }}</p>
+          <button pButton icon="pi pi-refresh" label="Retry" class="p-button-text" (click)="ngOnInit()"></button>
+        </p-card>
+        <p-card *ngIf="loading"><p><i class="pi pi-spin pi-spinner"></i> Loading stream...</p></p-card>
       </ng-template>
     </div>
   `,

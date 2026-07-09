@@ -9,8 +9,8 @@ export interface UserDto {
   id: string;
   username: string;
   email: string;
-  role: 'ADMIN' | 'OPERATOR' | 'VIEWER';
-  active: boolean;
+  role: 'ADMIN' | 'STREAM_ADMIN' | 'VIEWER';
+  status: 'ACTIVE' | 'INACTIVE';
   createdAt: string;
   updatedAt?: string;
 }
@@ -18,42 +18,33 @@ export interface UserDto {
 export interface CreateUserRequest {
   username: string;
   email: string;
-  role: 'ADMIN' | 'OPERATOR' | 'VIEWER';
-  password?: string;
+  role: 'ADMIN' | 'STREAM_ADMIN' | 'VIEWER';
 }
 
 export interface UpdateUserRequest {
   email?: string;
-  role?: 'ADMIN' | 'OPERATOR' | 'VIEWER';
-  active?: boolean;
+  role?: 'ADMIN' | 'STREAM_ADMIN' | 'VIEWER';
+  status?: 'ACTIVE' | 'INACTIVE';
 }
 
 export interface DomainDto {
   key: string;
   name: string;
   description?: string;
-  status: 'active' | 'archived';
-  createdAt: string;
-  updatedAt?: string;
 }
 
 export interface StreamDto {
   key: string;
   name: string;
   domainKey: string;
-  domainName?: string;
-  version: string;
+  version: number;
   status: string;
-  description?: string;
-  createdAt: string;
-  updatedAt?: string;
 }
 
 export interface StreamVersionDto {
-  version: string;
-  status: string;
+  version: number;
+  changelog: string;
   createdAt: string;
-  createdBy?: string;
 }
 
 export interface AuditLogDto {
@@ -72,10 +63,9 @@ export interface FeedbackDto {
   id: string;
   runId: string;
   artifactId: string;
+  userId?: string;
   rating: number;
   comment?: string;
-  feedbackType: string;
-  userId?: string;
   createdAt: string;
 }
 
@@ -90,22 +80,21 @@ export interface CreateFeedbackRequest {
   artifactId: string;
   rating: number;
   comment?: string;
-  feedbackType: string;
 }
 
 export interface SuggestionDto {
   id: string;
-  runId: string;
+  type: string;
   content: string;
-  status: 'pending' | 'accepted' | 'dismissed';
+  relevanceScore: number;
+  accepted: boolean;
   createdAt: string;
 }
 
 export interface TrainingDataDto {
   id: string;
   skillId: string;
-  version: string;
+  version: number;
   status: string;
-  submittedBy?: string;
   createdAt: string;
 }

@@ -37,7 +37,7 @@ import { FeedbackDto, FeedbackStatsDto } from '../../models';
           <tr><th></th><th pSortableColumn="runId">Run ID <p-sortIcon field="runId" /></th>
             <th pSortableColumn="artifactId">Artifact <p-sortIcon field="artifactId" /></th>
             <th pSortableColumn="rating">Rating <p-sortIcon field="rating" /></th>
-            <th pSortableColumn="feedbackType">Type <p-sortIcon field="feedbackType" /></th><th>Comment</th>
+            <th>Comment</th>
             <th pSortableColumn="createdAt">Date <p-sortIcon field="createdAt" /></th></tr>
         </ng-template>
         <ng-template pTemplate="body" let-fb>
@@ -45,7 +45,6 @@ import { FeedbackDto, FeedbackStatsDto } from '../../models';
             [icon]="expandedRowKeys[fb.id] ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" class="p-button-text p-button-sm"></button></td>
             <td><code>{{ fb.runId }}</code></td><td><code>{{ fb.artifactId }}</code></td>
             <td><p-rating [ngModel]="fb.rating" [readonly]="true" /><span class="rating-text">({{ fb.rating }})</span></td>
-            <td><p-tag [value]="fb.feedbackType" severity="info" /></td>
             <td class="comment-cell">{{ fb.comment ? (fb.comment | slice:0:80) + (fb.comment.length > 80 ? '...' : '') : '-' }}</td>
             <td>{{ fb.createdAt | date: 'medium' }}</td></tr>
         </ng-template>
@@ -70,7 +69,6 @@ import { FeedbackDto, FeedbackStatsDto } from '../../models';
         <div class="feedback-card__comment">{{ fb.comment || 'No comment' }}</div>
         <div class="feedback-card__meta">
           <code>{{ fb.runId }}</code>
-          <p-tag [value]="fb.feedbackType" severity="info" />
           <span>{{ fb.createdAt | date: 'short' }}</span>
         </div>
       </div>

@@ -7,7 +7,6 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -34,6 +33,10 @@ import com.elcathon.offerengine.run.repository.StreamRunRepository;
 
 @Service
 public class DashboardService {
+
+    private static final long MILLIS_PER_DAY = 86400000L;
+    private static final long MILLIS_PER_HOUR = 3600000L;
+    private static final int POPULAR_STREAMS_LIMIT = 10;
 
     private final UserRepository userRepository;
     private final StreamRepository streamRepository;
@@ -79,8 +82,8 @@ public class DashboardService {
         Instant lastRunDate = allRuns.stream().map(StreamRun::getCreatedAt).max(Comparator.naturalOrder()).orElse(null);
 
         long uptimeMillis = ManagementFactory.getRuntimeMXBean().getUptime();
-        long days = uptimeMillis / 86400000;
-        long hours = (uptimeMillis % 86400000) / 3600000;
+        long days = uptimeMillis / MILLIS_PER_DAY;
+        long hours = (uptimeMillis % MILLIS_PER_DAY) / MILLIS_PER_HOUR;
         String systemUptime = days + "d " + hours + "h";
 
         return new DashboardSummary(
@@ -144,7 +147,7 @@ public class DashboardService {
         return streamRunCounts.entrySet().stream()
             .map(e -> new PopularStream(e.getKey(), streamNames.getOrDefault(e.getKey(), e.getKey()), e.getValue()))
             .sorted(Comparator.<PopularStream, Long>comparing(PopularStream::runCount).reversed())
-            .limit(10)
+            .limit(POPULAR_STREAMS_LIMIT)
             .collect(Collectors.toList());
     }
 

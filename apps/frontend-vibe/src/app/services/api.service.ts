@@ -7,9 +7,8 @@ export interface Stream {
   key: string;
   name: string;
   domainKey: string;
-  version: string;
+  version: number;
   status: string;
-  description?: string;
 }
 
 export interface StreamRun {
