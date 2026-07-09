@@ -11,7 +11,8 @@ import com.elcathon.offerengine.run.repository.ArtifactRepository;
 import com.elcathon.offerengine.run.repository.GateRepository;
 import com.elcathon.offerengine.run.repository.ResourceRepository;
 import com.elcathon.offerengine.run.repository.StreamRunRepository;
-import com.elcathon.offerengine.skill.FixtureSkillService;
+import com.elcathon.offerengine.common.dto.AnalyzeRequest;
+import com.elcathon.offerengine.skill.SkillServiceFactory;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -33,18 +34,18 @@ public class RunController {
     private final ResourceRepository resourceRepository;
     private final ArtifactRepository artifactRepository;
     private final GateRepository gateRepository;
-    private final FixtureSkillService fixtureSkillService;
+    private final SkillServiceFactory skillServiceFactory;
 
     public RunController(StreamRunRepository streamRunRepository,
                          ResourceRepository resourceRepository,
                          ArtifactRepository artifactRepository,
                          GateRepository gateRepository,
-                         FixtureSkillService fixtureSkillService) {
+                         SkillServiceFactory skillServiceFactory) {
         this.streamRunRepository = streamRunRepository;
         this.resourceRepository = resourceRepository;
         this.artifactRepository = artifactRepository;
         this.gateRepository = gateRepository;
-        this.fixtureSkillService = fixtureSkillService;
+        this.skillServiceFactory = skillServiceFactory;
     }
 
     @PostMapping
@@ -53,7 +54,7 @@ public class RunController {
         var run = new StreamRun(request.streamKey(), "created");
         run = streamRunRepository.save(run);
 
-        fixtureSkillService.generateArtifacts(run);
+        skillServiceFactory.getService().generateArtifacts(run);
 
         log.info("Run created: {}", run.getId());
         return ResponseEntity.ok(toDto(run));
@@ -93,6 +94,25 @@ public class RunController {
                 a.getSourceTrace(), a.getConfidence()))
             .toList();
         return ResponseEntity.ok(artifacts);
+    }
+
+    @PostMapping("/{id}/analyze")
+    public ResponseEntity<List<ArtifactDto>> analyzeRun(@PathVariable UUID id,
+                                                        @Valid @RequestBody AnalyzeRequest request) {
+        log.info("Analyzing run: {} with content length: {}", id, request.content() != null ? request.content().length() : 0);
+        return streamRunRepository.findById(id)
+            .map(run -> {
+                if (request.content() != null && !request.content().isBlank()) {
+                    skillServiceFactory.getService().analyzeDocument(request.content(), run.getStreamKey());
+                }
+                skillServiceFactory.getService().generateArtifacts(run);
+                var artifacts = artifactRepository.findByRunId(run.getId()).stream()
+                    .map(a -> new ArtifactDto(a.getId(), a.getType(), a.getContent(),
+                        a.getSourceTrace(), a.getConfidence()))
+                    .toList();
+                return ResponseEntity.ok(artifacts);
+            })
+            .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/{id}/gates")

@@ -14,6 +14,13 @@ spring:
         dialect: org.hibernate.dialect.H2Dialect
   flyway:
     enabled: false
+  ai:
+    provider: fixture
+    fallback-to-fixture: true
+    openai:
+      api-key: test-dummy-key
+    ollama:
+      base-url: http://localhost:11434
 
 app:
   object-storage:

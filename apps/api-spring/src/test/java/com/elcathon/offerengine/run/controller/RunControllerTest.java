@@ -9,7 +9,8 @@ import com.elcathon.offerengine.run.repository.ArtifactRepository;
 import com.elcathon.offerengine.run.repository.GateRepository;
 import com.elcathon.offerengine.run.repository.ResourceRepository;
 import com.elcathon.offerengine.run.repository.StreamRunRepository;
-import com.elcathon.offerengine.skill.FixtureSkillService;
+import com.elcathon.offerengine.skill.SkillService;
+import com.elcathon.offerengine.skill.SkillServiceFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -51,15 +53,18 @@ class RunControllerTest {
     private GateRepository gateRepository;
 
     @MockBean
-    private FixtureSkillService fixtureSkillService;
+    private SkillServiceFactory skillServiceFactory;
+
+    private final SkillService skillService = mock(SkillService.class);
 
     @Test
     void createRun_shouldCreateAndReturnRun() throws Exception {
         var run = new StreamRun("light_maintenance_response", "created");
         var request = new CreateRunRequest("light_maintenance_response");
 
+        when(skillServiceFactory.getService()).thenReturn(skillService);
         when(streamRunRepository.save(any(StreamRun.class))).thenReturn(run);
-        doNothing().when(fixtureSkillService).generateArtifacts(any(StreamRun.class));
+        doNothing().when(skillService).generateArtifacts(any(StreamRun.class));
 
         mockMvc.perform(post("/api/runs")
                 .contentType(MediaType.APPLICATION_JSON)

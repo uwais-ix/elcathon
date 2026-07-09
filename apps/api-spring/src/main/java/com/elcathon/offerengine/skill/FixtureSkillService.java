@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @Slf4j
-public class FixtureSkillService {
+public class FixtureSkillService implements SkillService {
 
     private final ArtifactRepository artifactRepository;
     private final GateRepository gateRepository;
@@ -21,6 +21,7 @@ public class FixtureSkillService {
         this.gateRepository = gateRepository;
     }
 
+    @Override
     public void generateArtifacts(StreamRun run) {
         log.info("Generating fixture artifacts for run: {}", run.getId());
 
@@ -93,5 +94,22 @@ public class FixtureSkillService {
         log.info("Generated {} artifacts and {} gates for run {}",
             requirements.size() + risks.size() + calculations.size(),
             gates.size(), run.getId());
+    }
+
+    @Override
+    public String analyzeDocument(String content, String streamKey) {
+        log.info("Fixture analyzing document for stream: {}", streamKey);
+        return """
+            {
+              "requirements": [
+                {"id": "REQ-001", "title": "Maintenance response SLA", "confidence": 0.95},
+                {"id": "REQ-002", "title": "Documentation requirement", "confidence": 0.92}
+              ],
+              "risks": [
+                {"id": "RSK-001", "title": "Resource availability", "severity": "HIGH"},
+                {"id": "RSK-002", "title": "System downtime", "severity": "CRITICAL"}
+              ],
+              "topics": ["SLA compliance", "Resource planning", "Incident management"]
+            }""";
     }
 }

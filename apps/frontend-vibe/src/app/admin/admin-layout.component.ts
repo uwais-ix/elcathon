@@ -122,5 +122,6 @@ export class AdminLayoutComponent {
     { label: 'Training', route: 'training', icon: 'pi pi-database' },
     { label: 'Blueprints', route: 'blueprints', icon: 'pi pi-sitemap' },
     { label: 'Graphs', route: 'graph', icon: 'pi pi-share-alt' },
+    { label: 'Flows', route: 'flows', icon: 'pi pi-project-diagram' },
   ];
 }

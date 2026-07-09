@@ -57,6 +57,36 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/graph/graph-page.component').then((m) => m.AdminGraphPageComponent),
       },
+      {
+        path: 'flows',
+        loadComponent: () =>
+          import('./pages/flows/flow-dashboard.component').then((m) => m.FlowDashboardComponent),
+      },
+      {
+        path: 'flows/stream/:key',
+        loadComponent: () =>
+          import('./pages/flows/stream-execution-flow.component').then((m) => m.StreamExecutionFlowComponent),
+      },
+      {
+        path: 'flows/run/:id',
+        loadComponent: () =>
+          import('./pages/flows/run-detail-flow.component').then((m) => m.RunDetailFlowComponent),
+      },
+      {
+        path: 'flows/architecture',
+        loadComponent: () =>
+          import('./pages/flows/system-architecture-flow.component').then((m) => m.SystemArchitectureFlowComponent),
+      },
+      {
+        path: 'flows/pipeline',
+        loadComponent: () =>
+          import('./pages/flows/stream-execution-flow.component').then((m) => m.StreamExecutionFlowComponent),
+      },
+      {
+        path: 'flows/training',
+        loadComponent: () =>
+          import('./pages/flows/stream-execution-flow.component').then((m) => m.StreamExecutionFlowComponent),
+      },
     ],
   },
 ];

@@ -1,0 +1,8 @@
+spring:
+  ai:
+    provider: ollama
+  jpa:
+    show-sql: false
+logging:
+  level:
+    org.springframework.ai: DEBUG

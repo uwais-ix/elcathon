@@ -1,39 +1,10 @@
-# Implementation Lanes
+# Implementation Lanes (Historical)
 
-Work happens in isolated worktrees with disjoint write scopes.
+The component bootstrap phase used isolated git worktrees with disjoint write scopes. This phase is **complete** — all components are scaffolded and integrated.
 
-Detailed lane plan: https://github.com/uwais-ix/elcathon/blob/main/docs/subagent-worktree-plan.md
+For reference, the original lane definitions and merge order are documented in:
 
-```text
-.worktrees/foundation
-.worktrees/contract-openapi
-.worktrees/infra-runtime
-.worktrees/backend-core
-.worktrees/docgen-fastapi
-.worktrees/frontend-vibe
-.worktrees/frontend-crafted
-.worktrees/ci-cd
-```
+- `docs/subagent-worktree-plan.md`
+- `docs/superpowers/plans/2026-07-08-elcathon-component-bootstrap.md`
 
-## Merge Order
-
-```text
-foundation
-  -> contract-openapi
-  -> infra-runtime
-  -> backend-core + docgen-fastapi + frontend-vibe + frontend-crafted
-  -> ci-cd
-  -> integration vertical slice
-```
-
-## Agent Rule
-
-Each worker receives:
-
-- exact write scope
-- expected commands
-- known dependencies
-- instruction not to revert other lanes
-- final report listing changed files and tests
-
-The coordinator integrates and runs cross-component checks.
+Write scopes are now managed via normal Git branching, not worktrees.

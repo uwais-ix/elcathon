@@ -81,6 +81,32 @@ tasks:
     cmds:
       - cd apps/docgen-fastapi && pytest
 
+  infra:up:full:
+    desc: Start full stack (dependencies + all apps)
+    cmds:
+      - docker compose -f infra/compose/docker-compose.full.yml up -d --build
+
+  infra:down:full:
+    desc: Stop full stack
+    cmds:
+      - docker compose -f infra/compose/docker-compose.full.yml down
+
+  infra:logs:full:
+    desc: View full stack logs
+    cmds:
+      - docker compose -f infra/compose/docker-compose.full.yml logs -f
+
+  test:e2e:
+    desc: Run Playwright E2E tests
+    cmds:
+      - cd tests/e2e && npx playwright test
+
+  test:all:
+    desc: Run all tests (backend, docgen, e2e)
+    cmds:
+      - task test:spring
+      - task test:docgen
+
   test:vibe:
     desc: Run Angular Vibe frontend tests
     cmds:

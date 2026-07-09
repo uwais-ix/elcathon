@@ -29,6 +29,19 @@ app:
   fastapi:
     base-url: http://localhost:8000
 
+  ai:
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        model: ${OLLAMA_CHAT_MODEL:llama3.2}
+    openai:
+      base-url: ${OPENAI_BASE_URL:}
+      api-key: ${OPENAI_API_KEY:}
+      chat:
+        model: ${OPENAI_CHAT_MODEL:gpt-4o-mini}
+    provider: ${AI_PROVIDER:fixture}
+    fallback-to-fixture: true
+
 springdoc:
   api-docs:
     path: /v3/api-docs
