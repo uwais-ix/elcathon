@@ -1,5 +1,6 @@
 @import "primeicons/primeicons.css";
 @import "./styles/responsive";
+@import "./app/shared/theme/styles/theme-variables";
 @import "./app/shared/error-handling/styles/error-styles";
 
 html {
@@ -10,8 +11,8 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100vh;
-  background-color: #eff1f5;
-  color: #4c4f69;
+  background-color: var(--app-bg, #eff1f5);
+  color: var(--app-text, #4c4f69);
   font-family: var(--font-family, "Inter", sans-serif);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

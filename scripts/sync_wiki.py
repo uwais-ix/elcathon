@@ -110,8 +110,9 @@ def main() -> int:
             sys.stderr.write(redact(push.stderr))
             if "Repository not found" in push.stderr:
                 sys.stderr.write(
-                    "\nGitHub Wiki push failed. If this repository is private on GitHub Free, "
-                    "GitHub Wiki is unavailable until the repo is public or the owner has Pro/Team/Enterprise.\n"
+                    "\nGitHub Wiki repository not initialized.\n"
+                    "Visit https://github.com/uwais-ix/elcathon/wiki and create the first page\n"
+                    "to initialize the wiki, then re-run this script.\n"
                 )
             return push.returncode
 

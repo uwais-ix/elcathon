@@ -9,6 +9,7 @@ import { environment } from '../environments/environment';
 import { ErrorBannerComponent } from './shared/error-handling/error-banner.component';
 import { LoadingOverlayComponent } from './shared/error-handling/loading-overlay.component';
 import { ConnectionStatusService } from './shared/error-handling/connection-status.service';
+import { ThemeSwitcherComponent } from './shared/theme/theme-switcher.component';
 
 @Component({
   selector: 'app-root',
@@ -21,6 +22,7 @@ import { ConnectionStatusService } from './shared/error-handling/connection-stat
     HamburgerMenuComponent,
     ErrorBannerComponent,
     LoadingOverlayComponent,
+    ThemeSwitcherComponent,
     ...(environment.production ? [] : [ResponsiveTestComponent]),
   ],
   template: `
@@ -30,7 +32,7 @@ import { ConnectionStatusService } from './shared/error-handling/connection-stat
       <div *ngIf="!online" class="offline-banner">
         You are offline. Some features may be unavailable.
       </div>
-      <header class="app-header">
+        <header class="app-header">
         <app-hamburger-menu
           title="Elcathon"
           [items]="navItems"
@@ -41,6 +43,7 @@ import { ConnectionStatusService } from './shared/error-handling/connection-stat
           <a routerLink="/" routerLinkActive="nav-active" [routerLinkActiveOptions]="{exact:true}">Streams</a>
           <a routerLink="/admin" routerLinkActive="nav-active">Admin</a>
         </nav>
+        <app-theme-switcher />
       </header>
       <main class="app-content">
         <router-outlet />
@@ -58,8 +61,8 @@ import { ConnectionStatusService } from './shared/error-handling/connection-stat
       min-height: 100vh;
     }
     .app-header {
-      background-color: #181825;
-      border-bottom: 1px solid #313244;
+      background-color: var(--app-header-bg, #181825);
+      border-bottom: 1px solid var(--app-border, #313244);
       padding: 0 1rem;
       display: flex;
       align-items: center;
@@ -74,10 +77,10 @@ import { ConnectionStatusService } from './shared/error-handling/connection-stat
       margin: 0;
       font-size: 1.125rem;
       font-weight: 600;
-      color: #cdd6f4;
+      color: var(--app-text, #cdd6f4);
     }
     .app-subtitle {
-      color: #6c7086;
+      color: var(--color-overlay0, #6c7086);
       font-size: 0.75rem;
       margin-left: auto;
     }
@@ -88,7 +91,7 @@ import { ConnectionStatusService } from './shared/error-handling/connection-stat
     .desktop-nav a {
       padding: 0.5rem 0.75rem;
       border-radius: 6px;
-      color: #a6adc8;
+      color: var(--color-subtext, #a6adc8);
       text-decoration: none;
       font-size: 0.875rem;
       font-weight: 500;
@@ -99,11 +102,11 @@ import { ConnectionStatusService } from './shared/error-handling/connection-stat
     }
     .desktop-nav a:hover {
       background: rgba(137, 180, 250, 0.1);
-      color: #cdd6f4;
+      color: var(--app-text, #cdd6f4);
     }
     .desktop-nav a.nav-active {
       background: rgba(137, 180, 250, 0.15);
-      color: #89b4fa;
+      color: var(--color-blue, #89b4fa);
     }
     @media (max-width: 768px) {
       .desktop-nav { display: none; }
@@ -129,12 +132,12 @@ import { ConnectionStatusService } from './shared/error-handling/connection-stat
       padding: 0.5rem 1rem;
       background: repeating-linear-gradient(
         -45deg,
-        #f9e2af,
-        #f9e2af 10px,
-        #f5d89e 10px,
-        #f5d89e 20px
+        var(--color-yellow, #f9e2af),
+        var(--color-yellow, #f9e2af) 10px,
+        var(--color-peach, #fab387) 10px,
+        var(--color-peach, #fab387) 20px
       );
-      color: #1e1e2e;
+      color: var(--color-crust, #1e1e2e);
       text-align: center;
       font-size: 0.8rem;
       font-weight: 600;
