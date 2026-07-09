@@ -1,0 +1,17 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Backend: Single Test" type="JUnit" factoryName="JUnit">
+    <module name="api-spring" />
+    <option name="ALTERNATIVE_JRE_PATH" value="21" />
+    <option name="MAIN_CLASS_NAME" value="" />
+    <option name="METHOD_NAME" value="" />
+    <option name="TEST_OBJECT" value="class" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/apps/api-spring" />
+    <envs>
+      <env name="SPRING_DATASOURCE_URL" value="jdbc:h2:mem:testdb" />
+      <env name="AI_PROVIDER" value="fixture" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

@@ -1,0 +1,25 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Backend: Spring Boot" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <option name="ACTIVE_PROFILES" value="local" />
+    <module name="api-spring" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.elcathon.offerengine.OfferEngineApplication" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/apps/api-spring" />
+    <option name="ALTERNATIVE_JRE_PATH" value="21" />
+    <envs>
+      <env name="SPRING_DATASOURCE_URL" value="jdbc:postgresql://localhost:55432/elcathon" />
+      <env name="SPRING_DATASOURCE_USERNAME" value="elcathon" />
+      <env name="SPRING_DATASOURCE_PASSWORD" value="elcathon_dev" />
+      <env name="OBJECT_STORAGE_ENDPOINT" value="http://localhost:9000" />
+      <env name="OBJECT_STORAGE_ACCESS_KEY" value="minioadmin" />
+      <env name="OBJECT_STORAGE_SECRET_KEY" value="minioadmin" />
+      <env name="OBJECT_STORAGE_BUCKET" value="elcathon-local" />
+      <env name="OBJECT_STORAGE_REGION" value="us-east-1" />
+      <env name="FASTAPI_BASE_URL" value="http://localhost:8090" />
+      <env name="AI_PROVIDER" value="fixture" />
+      <env name="CORS_ALLOWED_ORIGINS" value="http://localhost:4200,http://localhost:4201" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

@@ -1,0 +1,15 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Infra: Docker Down" type="docker-deploy" factoryName="docker-compose.yml" server-name="Docker">
+    <deployment type="docker-compose.yml">
+      <settings>
+        <option name="commandLineOptions" value="--build" />
+        <option name="removeVolumes" value="true" />
+        <option name="removeOrphans" value="true" />
+        <option name="sourceFilePath" value="$PROJECT_DIR$/infra/compose/docker-compose.yml" />
+        <option name="upDetach" value="true" />
+        <option name="down" value="true" />
+      </settings>
+    </deployment>
+    <method v="2" />
+  </configuration>
+</component>
