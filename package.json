@@ -1,0 +1,9 @@
+{
+  "name": "elcathon",
+  "private": true,
+  "workspaces": [
+    "apps/frontend-vibe",
+    "apps/frontend-crafted",
+    "packages/theme-catppuccin"
+  ]
+}

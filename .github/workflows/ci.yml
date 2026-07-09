@@ -154,13 +154,10 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: apps/frontend-vibe/package-lock.json
       - name: Install dependencies
         run: npm ci
-        working-directory: apps/frontend-vibe
       - name: Build
-        run: npm run build
-        working-directory: apps/frontend-vibe
+        run: npm run build --workspace=apps/frontend-vibe
 
   frontend-crafted:
     needs: changes
@@ -172,13 +169,10 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: apps/frontend-crafted/package-lock.json
       - name: Install dependencies
         run: npm ci
-        working-directory: apps/frontend-crafted
       - name: Build
-        run: npm run build
-        working-directory: apps/frontend-crafted
+        run: npm run build --workspace=apps/frontend-crafted
 
   compose:
     needs: changes

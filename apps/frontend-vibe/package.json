@@ -21,7 +21,7 @@
     "@angular/platform-browser-dynamic": "^21.2.0",
     "@angular/router": "^21.2.0",
     "@primeng/themes": "^21.0.0",
-    "@elcathon/theme-catppuccin": "file:../../packages/theme-catppuccin",
+    "@elcathon/theme-catppuccin": "*",
     "primeng": "^21.1.0",
     "primeicons": "^7.0.0",
     "@stomp/stompjs": "^7.0.0",
