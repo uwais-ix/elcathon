@@ -172,7 +172,7 @@ interface GovernanceData {
           </div>
 
           @if (auth.hasRole('APPROVER')) {
-            <form class="panel stack" (ngSubmit)="approve('APPROVED', data)">
+            <form class="panel stack" (submit)="$event.preventDefault()">
               <h2>Record approval decision</h2>
               <div class="field">
                 <label for="approval-reason">Decision reason</label>
@@ -186,9 +186,10 @@ interface GovernanceData {
                   (click)="approve('REJECTED', data)"
                 >Reject revision</button>
                 <button
-                  type="submit"
+                  type="button"
                   class="button"
                   [disabled]="approvalReason.invalid || runningAction() !== null || !canApprove(data)"
+                  (click)="approve('APPROVED', data)"
                 >
                   @if (runningAction() === 'approval') { <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Recording }
                   @else { <i class="pi pi-check" aria-hidden="true"></i> Approve revision }

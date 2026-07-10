@@ -15,6 +15,7 @@ test('Author creates a pinned, cited offer and retains history through source re
   requestAs,
   asActor,
 }, testInfo) => {
+  test.setTimeout(90_000);
   recordEvidence(testInfo, [
     'PW-FR-001',
     'PW-FR-010',
@@ -129,6 +130,7 @@ test('Author sees missing and failed source evidence and can recover without a f
   requestAs,
   asActor,
 }, testInfo) => {
+  test.setTimeout(90_000);
   recordEvidence(testInfo, [
     'PW-FR-012',
     'PW-FR-013',

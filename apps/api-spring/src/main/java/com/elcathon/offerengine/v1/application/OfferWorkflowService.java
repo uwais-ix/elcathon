@@ -274,10 +274,15 @@ public class OfferWorkflowService {
             if (!"GLOBAL".equals(scopeType) && scopeId == null) {
                 throw validation("SCOPE_ID_REQUIRED", "A non-global role assignment requires scopeId.");
             }
+            String scopePredicate = scopeId == null ? "scope_id IS NULL" : "scope_id=:scopeId";
+            Map<String, Object> duplicateParameters = map("userId", userId, "role", role,
+                "scopeType", scopeType);
+            if (scopeId != null) {
+                duplicateParameters.put("scopeId", scopeId);
+            }
             boolean duplicate = ledger.rows("SELECT id FROM og_role_assignments WHERE user_id=:userId AND role=:role "
-                + "AND scope_type=:scopeType AND ((scope_id IS NULL AND :scopeId IS NULL) OR scope_id=:scopeId) "
-                + "AND revoked_at IS NULL", map("userId", userId, "role", role, "scopeType", scopeType,
-                    "scopeId", scopeId)).size() > 0;
+                + "AND scope_type=:scopeType AND " + scopePredicate + " AND revoked_at IS NULL",
+                duplicateParameters).size() > 0;
             if (duplicate) {
                 throw conflict("ROLE_ALREADY_ASSIGNED", "The active role assignment already exists.");
             }

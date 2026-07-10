@@ -1,11 +1,15 @@
 package com.elcathon.offerengine.v1.integration;
 
 import com.elcathon.offerengine.v1.common.Hashes;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -15,7 +19,13 @@ public final class HttpRenderClient implements RenderClient {
     private final RestClient client;
 
     public HttpRenderClient(@Value("${app.fastapi.base-url}") String baseUrl) {
-        this.client = RestClient.builder().baseUrl(baseUrl).build();
+        HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .version(HttpClient.Version.HTTP_1_1)
+            .build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(Duration.ofSeconds(30));
+        this.client = RestClient.builder().baseUrl(baseUrl).requestFactory(requestFactory).build();
     }
 
     @Override
@@ -23,6 +33,8 @@ public final class HttpRenderClient implements RenderClient {
     public RenderedAsset render(String kind, Map<String, Object> request, UUID correlationId) {
         Map<String, Object> response = client.post().uri("/v1/render")
             .header("X-Correlation-Id", correlationId.toString())
+            .contentType(MediaType.APPLICATION_JSON)
+            .accept(MediaType.APPLICATION_JSON)
             .body(request).retrieve().body(Map.class);
         if (response == null) {
             throw new IllegalStateException("Renderer returned no response");

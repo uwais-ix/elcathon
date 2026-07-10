@@ -635,18 +635,15 @@ test('root redirects once to the canonical stream catalog', async ({ page }, tes
   api.assertNoUnhandled();
 });
 
-test('admin compatibility redirect is guarded before reaching canonical administration', async ({ page, diagnostics }, testInfo) => {
+test('admin compatibility redirect is guarded before reaching canonical administration', async ({ page, switchActor }, testInfo) => {
   recordEvidence(testInfo, ['PW-RT-COMPAT-002']);
-  diagnostics.allowRequestFailure(/\/api\/v1\/streams$/, /ERR_ABORTED/);
-  diagnostics.allowRequestFailure(/\/@ng\/component$/, /ERR_ABORTED/);
   const api = await installRouteApi(page, { actor: 'author.alex', view: 'empty' });
 
   await page.goto('/admin');
   await expect(page).toHaveURL(/\/error\?code=ACCESS_DENIED/);
   await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible();
 
-  await page.getByLabel('Test actor').selectOption('admin.sam');
-  await expect(page).toHaveURL(/\/streams$/);
+  await switchActor('admin.sam');
   await expect(page.getByLabel('Current user')).toContainText('Sam Admin');
   await expect(page.getByRole('heading', { name: 'No published streams' })).toBeVisible();
   await page.goto('/admin');

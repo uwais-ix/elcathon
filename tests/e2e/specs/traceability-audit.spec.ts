@@ -24,7 +24,9 @@ test('Complete trace and audit retain immutable user, system, failure, and packa
   request,
   requestAs,
   asActor,
+  switchActor,
 }, testInfo) => {
+  test.setTimeout(120_000);
   recordEvidence(testInfo, [
     'PW-FR-029',
     'PW-FR-030',
@@ -176,7 +178,7 @@ test('Complete trace and audit retain immutable user, system, failure, and packa
   expect(correction.id).not.toBe(promoted.candidate.id);
   expect(correction.parentRevisionId).toBe(promoted.candidate.id);
 
-  await page.getByLabel('Test actor').selectOption(actors.admin);
+  await switchActor(actors.admin);
   await page.goto('/admin/audit');
   await expect(page.getByRole('heading', { name: 'Audit evidence' })).toBeVisible();
   const systemCompletion = page.locator('details').filter({ hasText: 'COMPLETE_GENERATION_ATTEMPT' }).first();

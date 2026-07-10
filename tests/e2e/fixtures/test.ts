@@ -10,6 +10,7 @@ type Diagnostics = {
 type Fixtures = {
   diagnostics: Diagnostics;
   asActor: (actor: ActorSubject) => Promise<void>;
+  switchActor: (actor: ActorSubject) => Promise<void>;
   requestAs: (actor: ActorSubject) => APIRequestContext;
 };
 
@@ -56,10 +57,39 @@ export const test = base.extend<Fixtures>({
 
     expect(failures, 'unexpected browser diagnostics').toEqual([]);
   }, { auto: true }],
-  asActor: async ({ context }, use) => {
+  asActor: async ({ context, page }, use) => {
+    await context.addInitScript(() => {
+      const prefix = 'elcathon-actor-handoff:';
+      if (window.name.startsWith(prefix)) {
+        sessionStorage.setItem('elcathon-test-actor', window.name.slice(prefix.length));
+        window.name = '';
+      }
+    });
     await use(async (actor) => {
-      await context.setExtraHTTPHeaders(actorHeaders(actor));
-      await context.addInitScript((subject) => sessionStorage.setItem('elcathon-test-actor', subject), actor);
+      await page.evaluate((subject) => {
+        window.name = `elcathon-actor-handoff:${subject}`;
+        try {
+          sessionStorage.setItem('elcathon-test-actor', subject);
+        } catch {
+          // about:blank has no storage origin; the one-shot init script handles the first navigation.
+        }
+      }, actor);
+    });
+  },
+  switchActor: async ({ page }, use) => {
+    await use(async (actor) => {
+      const alreadyOnStreams = new URL(page.url()).pathname === '/streams';
+      const catalogResponse = alreadyOnStreams
+        ? null
+        : page.waitForResponse((response) =>
+            response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/v1/streams',
+          );
+      await page.getByLabel('Test actor').selectOption(actor);
+      await expect(page).toHaveURL(/\/streams$/);
+      if (catalogResponse) {
+        expect((await catalogResponse).status()).toBeLessThan(400);
+      }
+      await expect(page.getByRole('heading', { name: 'Offer streams' })).toBeVisible();
     });
   },
   requestAs: async ({ request }, use) => {

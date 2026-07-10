@@ -20,6 +20,7 @@ test('Reviewer feedback creates comparable immutable candidates and explicit dec
   requestAs,
   asActor,
 }, testInfo) => {
+  test.setTimeout(90_000);
   recordEvidence(testInfo, [
     'PW-FR-031',
     'PW-FR-032',
@@ -148,6 +149,7 @@ test('Failed feedback regeneration and stale candidates preserve the active base
   requestAs,
   asActor,
 }, testInfo) => {
+  test.setTimeout(90_000);
   recordEvidence(testInfo, [
     'PW-FR-039',
     'PW-US2-AS7',

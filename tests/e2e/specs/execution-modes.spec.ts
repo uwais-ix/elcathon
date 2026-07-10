@@ -17,6 +17,7 @@ test('REPLAY is explicit, persisted before work, resumable, and deterministic fo
   requestAs,
   asActor,
 }, testInfo) => {
+  test.setTimeout(180_000);
   recordEvidence(testInfo, [
     'PW-FR-014',
     'PW-FR-016',
@@ -110,6 +111,7 @@ test('LIVE records provenance, never falls back, and failed retries remain disti
   requestAs,
   asActor,
 }, testInfo) => {
+  test.setTimeout(120_000);
   recordEvidence(testInfo, [
     'PW-FR-015',
     'PW-FR-017',

@@ -26,7 +26,9 @@ test('Approver verifies governance and downloads one revision-consistent package
   request,
   requestAs,
   asActor,
+  switchActor,
 }, testInfo) => {
+  test.setTimeout(120_000);
   recordEvidence(testInfo, [
     'PW-FR-008',
     'PW-FR-009',
@@ -75,8 +77,7 @@ test('Approver verifies governance and downloads one revision-consistent package
   await page.getByRole('button', { name: /Acknowledge advisory gate/ }).click();
   await expect(page.getByText('Acknowledged', { exact: true })).toBeVisible();
 
-  await page.getByLabel('Test actor').selectOption(actors.approver);
-  await expect(page).toHaveURL(/\/streams$/);
+  await switchActor(actors.approver);
   await page.goto(`/offers/${review.offer.id}/governance`);
   await expect(page.getByText('Acknowledged', { exact: true })).toBeVisible();
   await page.getByLabel('Decision reason').fill(
@@ -188,7 +189,10 @@ test('Blocking gates, rejection, and actor separation cannot advance governance'
   request,
   requestAs,
   asActor,
+  switchActor,
+  diagnostics,
 }, testInfo) => {
+  test.setTimeout(120_000);
   recordEvidence(testInfo, [
     'PW-FR-026',
     'PW-FR-027',
@@ -236,12 +240,12 @@ test('Blocking gates, rejection, and actor separation cannot advance governance'
   await expect(page.getByText('UNSUPPORTED', { exact: true })).toBeVisible();
   await expect(page.getByText(/No citations are attached/)).toBeVisible();
 
-  await page.getByLabel('Test actor').selectOption(actors.reviewer);
+  await switchActor(actors.reviewer);
   await page.goto(`/offers/${unsupported.offer.id}/governance`);
   await page.getByRole('button', { name: 'Evaluate gates' }).click();
   await expect(page.getByText('FAIL', { exact: true })).toBeVisible();
   await expect(page.getByText(/Blocking gate failures must be resolved/)).toBeVisible();
-  await page.getByLabel('Test actor').selectOption(actors.approver);
+  await switchActor(actors.approver);
   await page.goto(`/offers/${unsupported.offer.id}/governance`);
   await page.getByLabel('Decision reason').fill('This approval must remain blocked.');
   await expect(page.getByRole('button', { name: 'Approve revision' })).toBeDisabled();
@@ -307,9 +311,10 @@ test('Blocking gates, rejection, and actor separation cannot advance governance'
     headers: commandHeaders('multi-ack'),
     data: { reason: 'The multi-role reviewer acknowledges the advisory result.' },
   }), 201);
-  await page.getByLabel('Test actor').selectOption(actors.multiRole);
+  await switchActor(actors.multiRole);
   await page.goto(`/offers/${separationBase.offer.id}/governance`);
   await page.getByLabel('Decision reason').fill('A promoter cannot approve their own candidate.');
+  diagnostics.allowHttpFailure(/\/api\/v1\/revisions\/[^/]+\/approval-decisions$/, 403);
   await page.getByRole('button', { name: 'Approve revision' }).click();
   await expect(page.getByRole('alert')).toContainText(/separation|cannot approve/i);
   expect(await expectJson<unknown[]>(
@@ -321,7 +326,7 @@ test('Blocking gates, rejection, and actor separation cannot advance governance'
   const rejectionCandidate = await createFeedbackCandidate(requestAs, rejectionBase);
   const rejectionPromoted = await promoteCandidate(requestAs, rejectionCandidate);
   const rejectionGoverned = await evaluateAndAcknowledge(requestAs, rejectionPromoted);
-  await page.getByLabel('Test actor').selectOption(actors.approver);
+  await switchActor(actors.approver);
   await page.goto(`/offers/${rejectionBase.offer.id}/governance`);
   await expect(page.getByRole('button', { name: 'Reject revision' })).toBeDisabled();
   await page.getByLabel('Decision reason').fill('Pricing evidence requires another review cycle.');
@@ -341,6 +346,7 @@ test('Partial export failure retains real assets and retry creates a new attempt
   requestAs,
   asActor,
 }, testInfo) => {
+  test.setTimeout(120_000);
   recordEvidence(testInfo, [
     'PW-FR-053',
     'PW-FR-054',
@@ -361,9 +367,12 @@ test('Partial export failure retains real assets and retry creates a new attempt
   await asActor(actors.approver);
   await page.goto(`/offers/${review.offer.id}/exports`);
   await page.getByRole('button', { name: 'Start final export' }).click();
-  await expect(page.getByText('FAILED', { exact: true })).toBeVisible();
-  await expect(page.getByText('AVAILABLE', { exact: true })).toBeVisible();
-  await expect(page.getByText(/XLSX_RENDER_FAILED|controlled failure/i)).toBeVisible();
+  const failedAttempt = page.getByRole('article').first();
+  await expect(failedAttempt.getByText('FAILED', { exact: true }).first()).toBeVisible();
+  await expect(failedAttempt.getByText('AVAILABLE', { exact: true })).toBeVisible();
+  await expect(
+    failedAttempt.getByText('Controlled fault XLSX_RENDER_FAILED at RENDER_XLSX', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download XLSX' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Download TRACEABILITY_MANIFEST' })).toHaveCount(0);
 

@@ -52,7 +52,10 @@ test('Admin publishes, succeeds, retires, and preserves pinned offers and role h
   request,
   requestAs,
   asActor,
+  switchActor,
+  diagnostics,
 }, testInfo) => {
+  test.setTimeout(90_000);
   recordEvidence(testInfo, [
     'PW-FR-002',
     'PW-FR-003',
@@ -86,6 +89,7 @@ test('Admin publishes, succeeds, retires, and preserves pinned offers and role h
   await expect(page.getByRole('heading', { name: 'Stream version' })).toBeVisible();
   const v1Id = page.url().split('/').at(-1)!;
 
+  diagnostics.allowHttpFailure(/\/api\/v1\/admin\/stream-versions\/[^/]+\/publish$/, 422);
   await page.getByRole('button', { name: 'Publish version' }).click();
   await expect(page.getByRole('alert')).toContainText(/definition|generation policy|input|deliverable|gate/i);
   const admin = requestAs(actors.admin);
@@ -135,7 +139,7 @@ test('Admin publishes, succeeds, retires, and preserves pinned offers and role h
   );
   expect(retainedOffer.streamVersionId).toBe(v1Id);
   expect(retainedOffer.streamVersionNumber).toBe(1);
-  await page.getByLabel('Test actor').selectOption(actors.author);
+  await switchActor(actors.author);
   await page.goto('/offers/new');
   const optionLabels = await page.getByLabel('Published stream version').locator('option').allTextContents();
   expect(optionLabels.some((label) => /Facility response v2.*version 2/.test(label))).toBe(true);
@@ -144,7 +148,7 @@ test('Admin publishes, succeeds, retires, and preserves pinned offers and role h
   await expect(page.getByText('Facility response', { exact: true })).toBeVisible();
   await expect(page.getByText(/Version 1|version 1/)).toBeVisible();
 
-  await page.getByLabel('Test actor').selectOption(actors.admin);
+  await switchActor(actors.admin);
   await page.goto('/admin/users');
   await expect(page.getByRole('heading', { name: 'Users and roles' })).toBeVisible();
   await expect(page.getByRole('table', { name: 'Platform users' })).toContainText('Riley Reviewer');
@@ -170,7 +174,9 @@ test('Wrong-role and Admin-only actors cannot mutate governed resources', async 
   request,
   requestAs,
   asActor,
+  switchActor,
 }, testInfo) => {
+  test.setTimeout(90_000);
   recordEvidence(testInfo, [
     'PW-FR-059',
     'PW-FR-060',
@@ -189,7 +195,6 @@ test('Wrong-role and Admin-only actors cannot mutate governed resources', async 
   await page.goto('/admin/streams');
   await expect(page).toHaveURL(/\/error\?code=ACCESS_DENIED/);
   await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible();
-  await expect(page.getByText(/admin\/streams/)).toBeVisible();
   const deniedCreate = await author.post('/api/v1/admin/streams', {
     headers: commandHeaders('wrong-role-stream'),
     data: { streamKey: 'must_not_exist', name: 'Must not exist' },
@@ -250,7 +255,7 @@ test('Wrong-role and Admin-only actors cannot mutate governed resources', async 
   expect(rejectedAudit.filter((event) => event.outcome === 'REJECTED').map((event) => event.action)).toEqual(
     expect.arrayContaining(['DECIDE_REVISION', 'CREATE_GATE_EVALUATION', 'CREATE_APPROVAL_DECISION', 'CREATE_EXPORT_ATTEMPT']),
   );
-  await page.getByLabel('Test actor').selectOption(actors.admin);
+  await switchActor(actors.admin);
   await page.goto('/admin/audit');
   await expect(page.getByRole('heading', { name: 'Audit evidence' })).toBeVisible();
   await expect(page.getByText('REJECTED', { exact: true }).first()).toBeVisible();

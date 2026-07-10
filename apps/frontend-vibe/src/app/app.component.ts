@@ -109,7 +109,7 @@ export class AppComponent {
   changeActor(subject: string): void {
     this.auth.selectActor(subject);
     this.navigationOpen.set(false);
-    void this.router.navigateByUrl('/streams').then(() => window.location.reload());
+    void this.router.navigateByUrl('/streams');
   }
 
   private async loadSession(): Promise<void> {
