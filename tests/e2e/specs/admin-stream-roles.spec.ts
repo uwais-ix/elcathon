@@ -91,7 +91,24 @@ test('Admin publishes, succeeds, retires, and preserves pinned offers and role h
 
   diagnostics.allowHttpFailure(/\/api\/v1\/admin\/stream-versions\/[^/]+\/publish$/, 422);
   await page.getByRole('button', { name: 'Publish version' }).click();
-  await expect(page.getByRole('alert')).toContainText(/definition|generation policy|input|deliverable|gate/i);
+  const definitionAlert = page.getByRole('alert');
+  const expectedDefinitionViolations = [
+    ['generationPolicyVersionId', 'A valid generation policy version is required.'],
+    ['replayPackageVersionId', 'A valid replay package version is required.'],
+    ['inputs', 'At least one source input is required.'],
+    ['deliverables', 'At least one deliverable is required.'],
+    ['deliverables.DOCX', 'The DOCX deliverable is required for the first stream.'],
+    ['deliverables.TRACEABILITY_MANIFEST', 'The TRACEABILITY_MANIFEST deliverable is required for the first stream.'],
+    ['deliverables.WEB_OFFER', 'The WEB_OFFER deliverable is required for the first stream.'],
+    ['deliverables.XLSX', 'The XLSX deliverable is required for the first stream.'],
+    ['gates', 'At least one gate is required.'],
+  ] as const;
+  await expect(definitionAlert.getByRole('listitem')).toHaveCount(expectedDefinitionViolations.length);
+  const actualDefinitionViolations = (await definitionAlert.getByRole('listitem').allTextContents())
+    .map((text) => text.replace(/\s+/g, ' ').trim());
+  expect(actualDefinitionViolations).toEqual(
+    expectedDefinitionViolations.map(([field, message]) => `${field}: ${message}`),
+  );
   const admin = requestAs(actors.admin);
   const invalidDraft = await expectJson<Array<Record<string, unknown>>>(
     await admin.get('/api/v1/admin/streams?status=DRAFT'),
@@ -108,7 +125,37 @@ test('Admin publishes, succeeds, retires, and preserves pinned offers and role h
   await page.getByRole('button', { name: 'Publish version' }).click();
   await expect(page.getByText('PUBLISHED', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save draft' })).toHaveCount(0);
-  await expect(page.getByText(/^[a-f0-9]{64}$/)).toBeVisible();
+  const definitionHash = page.getByText(/^[a-f0-9]{64}$/);
+  await expect(definitionHash).toBeVisible();
+  const publishedDefinitionHash = (await definitionHash.textContent())!.trim();
+
+  const immutableMutation = await admin.put(`/api/v1/admin/stream-versions/${v1Id}`, {
+    headers: commandHeaders('mutate-published-version'),
+    data: {
+      name: 'Illicit published mutation',
+      description: 'This payload must never replace the published definition.',
+      generationPolicyVersionId: policyVersionId,
+      replayPackageVersionId,
+      inputs,
+      deliverables,
+      gates,
+    },
+  });
+  const immutableProblem = await expectJson<Record<string, unknown>>(immutableMutation, 409);
+  expect(immutableProblem.code).toBe('PUBLISHED_VERSION_IMMUTABLE');
+  const publishedAfterMutation = await expectJson<Array<Record<string, unknown>>>(
+    await admin.get('/api/v1/admin/streams?status=PUBLISHED'),
+    200,
+  );
+  const unchangedV1 = publishedAfterMutation.find((version) => version.id === v1Id);
+  expect(unchangedV1).toMatchObject({
+    name: 'Facility response',
+    status: 'PUBLISHED',
+    definitionHash: publishedDefinitionHash,
+  });
+  await page.reload();
+  await expect(page.getByText('PUBLISHED', { exact: true })).toBeVisible();
+  await expect(page.getByText(publishedDefinitionHash, { exact: true })).toBeVisible();
 
   const pinnedOffer = await expectJson<OfferRecord>(await requestAs(actors.author).post('/api/v1/offers', {
     headers: commandHeaders('pinned-facility-offer'),

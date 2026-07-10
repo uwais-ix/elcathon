@@ -87,7 +87,7 @@ interface RevisionData { revision: Revision; feedback: Feedback[] }
                   @if (unit.citations.length) {
                     <h3>Citations</h3>
                     @for (citation of unit.citations; track citation.id) {
-                      <details>
+                      <details [id]="'citation-' + citation.id">
                         <summary>{{ citation.supportType }} · {{ citation.excerpt }}</summary>
                         <div class="details-content">
                           <dl class="meta-list">
@@ -96,6 +96,11 @@ interface RevisionData { revision: Revision; feedback: Feedback[] }
                             <dt>Location</dt><dd><pre class="json">{{ citation.locator | json }}</pre></dd>
                             <dt>Excerpt</dt><dd>{{ citation.excerpt }}</dd>
                           </dl>
+                          <a
+                            class="button text"
+                            [routerLink]="['/offers', offerId, 'workspace']"
+                            [fragment]="'unit-' + unit.id"
+                          >Back to content unit {{ unit.stableKey }}</a>
                         </div>
                       </details>
                     }

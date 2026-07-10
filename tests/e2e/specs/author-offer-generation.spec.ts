@@ -9,6 +9,41 @@ import { commandHeaders, expectJson, resetPlatform, type OfferRecord } from '../
 const sources = resolve(dirname(fileURLToPath(import.meta.url)), '../fixtures/sources');
 const streamVersionId = '10000000-0000-0000-0000-000000000001';
 
+interface StreamDefinition {
+  deliverables: Array<{
+    key: string;
+    kind: 'WEB_OFFER' | 'DOCX' | 'XLSX' | 'TRACEABILITY_MANIFEST';
+    required: boolean;
+    templateVersionId?: string;
+  }>;
+}
+
+interface CitationRecord {
+  id: string;
+  sourceVersionId: string;
+  sourceSha256: string;
+  locator: Record<string, unknown>;
+  excerpt: string;
+  supportType: string;
+}
+
+interface RevisionRecord {
+  id: string;
+  contentUnits: Array<{
+    id: string;
+    stableKey: string;
+    citations: CitationRecord[];
+  }>;
+}
+
+interface SourceVersionRecord {
+  id: string;
+  replacesVersionId: string | null;
+  versionNumber: number;
+  status: string;
+  sha256: string;
+}
+
 test('Author creates a pinned, cited offer and retains history through source replacement', async ({
   page,
   request,
@@ -43,11 +78,29 @@ test('Author creates a pinned, cited offer and retains history through source re
   ]);
   await resetPlatform(request);
   await asActor(actors.author);
+  const author = requestAs(actors.author);
 
   await page.goto('/streams');
   await expect(page.getByRole('heading', { name: 'Offer streams' })).toBeVisible();
   await expect(page.getByRole('table', { name: 'Published offer streams' })).toContainText(
     'Light maintenance response',
+  );
+  const streamDefinition = await expectJson<StreamDefinition>(
+    await author.get('/api/v1/streams/light_maintenance_response/versions/1'),
+    200,
+  );
+  expect(streamDefinition.deliverables).toHaveLength(4);
+  expect(streamDefinition.deliverables).toEqual(expect.arrayContaining([
+    expect.objectContaining({ key: 'web_offer', kind: 'WEB_OFFER', required: true }),
+    expect.objectContaining({ key: 'offer_docx', kind: 'DOCX', required: true }),
+    expect.objectContaining({ key: 'pricing_xlsx', kind: 'XLSX', required: true }),
+    expect.objectContaining({ key: 'traceability_manifest', kind: 'TRACEABILITY_MANIFEST', required: true }),
+  ]));
+  expect(streamDefinition.deliverables.find((item) => item.kind === 'DOCX')?.templateVersionId).toMatch(
+    /^[a-f0-9-]{36}$/,
+  );
+  expect(streamDefinition.deliverables.find((item) => item.kind === 'XLSX')?.templateVersionId).toMatch(
+    /^[a-f0-9-]{36}$/,
   );
   await page.getByRole('link', { name: /Create offer from Light maintenance response version 1/ }).click();
 
@@ -63,8 +116,10 @@ test('Author creates a pinned, cited offer and retains history through source re
   await page.getByLabel('Source file').setInputFiles(resolve(sources, 'requirements.txt'));
   await page.getByRole('button', { name: 'Upload source' }).click();
   await expect(page.getByText('SUCCEEDED', { exact: true })).toBeVisible();
-  const firstHash = page.locator('table tbody tr td.technical').filter({ hasText: /^[a-f0-9]{64}$/ });
-  await expect(firstHash).toHaveCount(1);
+  const sourceRow = page.getByRole('row').filter({ hasText: 'Customer requirements' });
+  const firstHashCell = sourceRow.locator('td.technical[title]');
+  await expect(firstHashCell).toHaveAttribute('title', /^[a-f0-9]{64}$/);
+  const firstSourceHash = await firstHashCell.getAttribute('title');
 
   await page.getByRole('link', { name: 'Open workspace' }).click();
   await expect(page.getByRole('heading', { name: 'Offer workspace' })).toBeVisible();
@@ -74,35 +129,77 @@ test('Author creates a pinned, cited offer and retains history through source re
   await page.getByRole('radio', { name: 'Replay' }).check();
   await page.getByRole('button', { name: 'Generate revision' }).click();
   await expect(page.getByRole('heading', { name: 'Active web offer' })).toBeVisible();
-  await expect(page.getByText('REPLAY', { exact: true }).first()).toBeVisible();
+  const replayAttempt = page.locator('details').filter({ hasText: 'REPLAY' }).first();
+  await expect(replayAttempt.locator('summary')).toContainText('REPLAY');
+  await expect(replayAttempt.locator('summary')).toContainText('SUCCEEDED');
 
   const revisionLink = page.getByRole('link', { name: 'Open revision' });
   const revisionHref = await revisionLink.getAttribute('href');
   expect(revisionHref).toMatch(/^\/offers\/[a-f0-9-]+\/revisions\/[a-f0-9-]+$/);
-  await revisionLink.click();
+  const offerId = revisionHref!.split('/')[2];
+  const revisionId = revisionHref!.split('/').at(-1)!;
+  const persistedRevision = await expectJson<RevisionRecord>(
+    await author.get(`/api/v1/revisions/${revisionId}`),
+    200,
+  );
+  const executiveUnit = persistedRevision.contentUnits.find((unit) => unit.stableKey === 'executive_summary');
+  expect(executiveUnit).toBeTruthy();
+  expect(executiveUnit!.citations).toHaveLength(1);
+  const expectedCitation = executiveUnit!.citations[0]!;
+  expect(expectedCitation.sourceSha256).toBe(firstSourceHash);
+
+  const activeUnit = page.getByRole('article', { name: 'executive_summary', exact: true });
+  const citationLink = activeUnit.getByRole('link', {
+    name: 'View citation 1 evidence for executive_summary',
+  });
+  await expect(citationLink).toHaveAttribute(
+    'href',
+    `${revisionHref}#citation-${expectedCitation.id}`,
+  );
+  await citationLink.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`${revisionHref}#citation-${expectedCitation.id}$`));
   await expect(page.getByRole('heading', { name: 'Offer revision' })).toBeVisible();
   await expect(page.getByText('executive_summary', { exact: true })).toBeVisible();
   await expect(page.getByText('SUPPORTED', { exact: true })).toBeVisible();
-  const citation = page.locator('details').first();
+  const citation = page.locator(`#citation-${expectedCitation.id}`);
   await citation.locator('summary').focus();
   await page.keyboard.press('Enter');
+  await expect(citation).toHaveJSProperty('open', true);
   await expect(citation.getByText('Source integrity')).toBeVisible();
   await expect(citation.getByText('Location')).toBeVisible();
   await expect(citation.getByText('Excerpt')).toBeVisible();
-  const originalSourceVersion = await citation.locator('dd.technical').first().textContent();
-  expect(originalSourceVersion?.trim()).toMatch(/^[a-f0-9-]{36}$/);
+  await expect(citation.locator('dd.technical').first()).toHaveText(expectedCitation.sourceVersionId);
+  await expect(citation.locator('summary')).toContainText(expectedCitation.excerpt.slice(0, 80));
+  await expect(citation.locator('summary')).toContainText(expectedCitation.supportType);
+  const originalSourceVersion = expectedCitation.sourceVersionId;
 
-  await page.getByRole('link', { name: 'Workspace' }).click();
+  const backToUnit = citation.getByRole('link', { name: 'Back to content unit executive_summary' });
+  await backToUnit.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/offers/${offerId}/workspace#unit-${executiveUnit!.id}$`));
+  await expect(page.getByRole('article', { name: 'executive_summary', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Sources' }).click();
   await page.getByLabel('Replacement file').setInputFiles(resolve(sources, 'requirements-v2.txt'));
-  await page.getByRole('button', { name: 'Replace source' }).click();
-  await expect(page.getByText(/Version 2/)).toBeVisible();
-  await expect(page.getByText('SUCCEEDED', { exact: true })).toBeVisible();
+  const replaceSource = page.getByRole('button', { name: 'Replace source' });
+  await expect(replaceSource).toBeEnabled();
+  await replaceSource.click();
+  const replacedSourceRow = page.getByRole('row').filter({ hasText: 'Customer requirements' });
+  await expect(replacedSourceRow).toContainText('Version 2');
+  await expect(replacedSourceRow.getByText('SUCCEEDED', { exact: true })).toBeVisible();
+  const sourceVersions = await expectJson<SourceVersionRecord[]>(
+    await author.get(`/api/v1/offers/${offerId}/source-versions`),
+    200,
+  );
+  expect(sourceVersions.map((source) => source.versionNumber).sort()).toEqual([1, 2]);
+  const replacement = sourceVersions.find((source) => source.versionNumber === 2)!;
+  expect(replacement.replacesVersionId).toBe(originalSourceVersion);
+  expect(replacement.sha256).not.toBe(firstSourceHash);
 
   await page.goto(revisionHref!);
-  const retainedCitation = page.locator('details').first();
+  const retainedCitation = page.locator(`#citation-${expectedCitation.id}`);
   await retainedCitation.locator('summary').click();
-  await expect(retainedCitation.locator('dd.technical').first()).toHaveText(originalSourceVersion!.trim());
+  await expect(retainedCitation.locator('dd.technical').first()).toHaveText(originalSourceVersion);
   const baseRevisionId = revisionHref!.split('/').at(-1)!;
   await page.getByLabel('Revision reason').fill('Clarify the reviewed maintenance scope.');
   const content = JSON.parse(await page.getByLabel('Normalized content (JSON)').inputValue()) as Record<string, unknown>;
@@ -113,11 +210,14 @@ test('Author creates a pinned, cited offer and retains history through source re
   await expect(page.getByText(baseRevisionId, { exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'Offers' }).click();
-  await expect(page.getByRole('table', { name: 'Offers' })).toContainText('Northstar maintenance response');
-  await expect(page.getByRole('link', { name: /Resume Northstar maintenance response/ })).toBeVisible();
+  const persistedOfferRow = page.getByRole('table', { name: 'Offers' })
+    .getByRole('row')
+    .filter({ hasText: 'Northstar maintenance response' });
+  await expect(persistedOfferRow).toBeVisible();
+  await expect(persistedOfferRow.getByRole('link', { name: /^Resume OFF-/ })).toBeVisible();
 
   const persisted = await expectJson<OfferRecord>(
-    await requestAs(actors.author).get(`/api/v1/offers/${revisionHref!.split('/')[2]}`),
+    await author.get(`/api/v1/offers/${offerId}`),
     200,
   );
   expect(persisted.streamVersionId).toBe(streamVersionId);
@@ -162,7 +262,18 @@ test('Author sees missing and failed source evidence and can recover without a f
   await expect(page.getByText('SUCCEEDED', { exact: true })).toHaveCount(0);
 
   await page.getByLabel('Replacement file').setInputFiles(resolve(sources, 'requirements.txt'));
-  await page.getByRole('button', { name: 'Replace source' }).click();
-  await expect(page.getByText(/Version 2/)).toBeVisible();
-  await expect(page.getByText('SUCCEEDED', { exact: true })).toBeVisible();
+  const replaceSource = page.getByRole('button', { name: 'Replace source' });
+  await expect(replaceSource).toBeEnabled();
+  await replaceSource.click();
+  const sourceRow = page.getByRole('row').filter({ hasText: 'Customer requirements' });
+  await expect(sourceRow).toContainText('Version 2');
+  await expect(sourceRow.getByText('SUCCEEDED', { exact: true })).toBeVisible();
+  const recoveredVersions = await expectJson<SourceVersionRecord[]>(
+    await author.get(`/api/v1/offers/${offer.id}/source-versions`),
+    200,
+  );
+  expect(recoveredVersions).toEqual(expect.arrayContaining([
+    expect.objectContaining({ versionNumber: 1, status: 'FAILED' }),
+    expect.objectContaining({ versionNumber: 2, status: 'SUCCEEDED' }),
+  ]));
 });

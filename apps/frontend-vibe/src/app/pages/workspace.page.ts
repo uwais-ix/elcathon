@@ -112,16 +112,31 @@ interface WorkspaceData {
             @if (data.activeRevision; as revision) {
               <div class="stack">
                 @for (unit of revision.contentUnits; track unit.id) {
-                  <article class="panel">
+                  <article
+                    class="panel"
+                    [id]="'unit-' + unit.id"
+                    [attr.aria-labelledby]="'unit-heading-' + unit.id"
+                  >
                     <div class="section-header">
                       <div>
-                        <h3>{{ unit.stableKey }}</h3>
+                        <h3 [id]="'unit-heading-' + unit.id">{{ unit.stableKey }}</h3>
                         <span class="technical">{{ unit.unitType }}</span>
                       </div>
                       <app-status-badge [value]="unit.supportStatus" />
                     </div>
                     @for (entry of contentEntries(unit.content); track entry[0]) {
                       <p><strong>{{ entry[0] }}:</strong> {{ entry[1] }}</p>
+                    }
+                    @if (unit.citations.length) {
+                      <div class="page-actions">
+                        @for (citation of unit.citations; track citation.id; let citationNumber = $index) {
+                          <a
+                            class="button text"
+                            [routerLink]="['/offers', offerId, 'revisions', revision.id]"
+                            [fragment]="'citation-' + citation.id"
+                          >View citation {{ citationNumber + 1 }} evidence for {{ unit.stableKey }}</a>
+                        }
+                      </div>
                     }
                   </article>
                 }

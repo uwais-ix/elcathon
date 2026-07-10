@@ -144,6 +144,7 @@ interface SourcePageData {
 export class SourcesPage implements OnInit {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly fileInputs = new Map<string, HTMLInputElement>();
   readonly auth = inject(AuthStore);
   readonly offerId = this.route.snapshot.paramMap.get('offerId') ?? '';
   readonly resource = new AsyncResource<SourcePageData>();
@@ -177,7 +178,9 @@ export class SourcesPage implements OnInit {
   }
 
   chooseFile(inputKey: string, event: Event): void {
-    const file = (event.target as HTMLInputElement).files?.item(0) ?? undefined;
+    const input = event.target as HTMLInputElement;
+    this.fileInputs.set(inputKey, input);
+    const file = input.files?.item(0) ?? undefined;
     this.selectedFiles.update((files) => ({ ...files, [inputKey]: file }));
   }
 
@@ -208,7 +211,7 @@ export class SourcesPage implements OnInit {
         (source) => ['SUCCEEDED', 'FAILED'].includes(source.status),
         (source) => this.updateSource(source),
       );
-      this.selectedFiles.update((files) => ({ ...files, [inputKey]: undefined }));
+      this.clearUploadedFile(inputKey, file);
       await this.load();
     } catch (error) {
       this.actionError.set(error as ApiFailure);
@@ -222,5 +225,12 @@ export class SourcesPage implements OnInit {
       ...data,
       sources: [...data.sources.filter((item) => item.id !== source.id), source],
     } : data);
+  }
+
+  private clearUploadedFile(inputKey: string, uploadedFile: File): void {
+    if (this.selectedFiles()[inputKey] !== uploadedFile) return;
+    this.selectedFiles.update((files) => ({ ...files, [inputKey]: undefined }));
+    const input = this.fileInputs.get(inputKey);
+    if (input) input.value = '';
   }
 }
