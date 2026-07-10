@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Root: Clean All" type="ShConfigurationType">
+    <option name="SCRIPT_TEXT" value="(cd apps/api-spring &amp;&amp; ./mvnw clean 2&gt;/dev/null || true); rm -rf apps/api-spring/target apps/frontend-vibe/dist apps/frontend-crafted/dist; find apps/docgen-fastapi -type d -name __pycache__ -prune -exec rm -rf {} + 2&gt;/dev/null || true; echo &quot;Clean complete.&quot;" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="INTERPRETER_OPTIONS" value="" />
+    <option name="SHELL_PATH" value="/bin/bash" />
+    <method v="2" />
+  </configuration>
+</component>

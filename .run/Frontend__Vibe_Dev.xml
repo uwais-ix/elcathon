@@ -1,13 +1,9 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Frontend: Vibe Dev" type="js.build_tools.npm">
-    <package-json value="$PROJECT_DIR$/apps/frontend-vibe/package.json" />
-    <command value="run" />
-    <scripts>
-      <script value="start" />
-    </scripts>
-    <arguments value="-- --port 4200" />
-    <node-interpreter value="project" />
-    <envs />
+  <configuration default="false" name="Frontend: Vibe Dev" type="ShConfigurationType">
+    <option name="SCRIPT_TEXT" value="cd apps/frontend-vibe &amp;&amp; pnpm start -- --host 0.0.0.0 --port 4200" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="INTERPRETER_OPTIONS" value="" />
+    <option name="SHELL_PATH" value="/bin/bash" />
     <method v="2" />
   </configuration>
 </component>

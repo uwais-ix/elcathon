@@ -92,7 +92,7 @@ import { FlowMetricsComponent } from './flow-metrics.component';
       display: flex;
       flex-direction: column;
       height: 100%;
-      background: var(--flow-bg, #11111b);
+      background: var(--flow-bg, #dce0e8);
       border-radius: 8px;
       overflow: hidden;
     }
@@ -108,12 +108,12 @@ import { FlowMetricsComponent } from './flow-metrics.component';
       margin: 0;
       font-size: 1rem;
       font-weight: 700;
-      color: var(--flow-text, #cdd6f4);
+      color: var(--flow-text, #4c4f69);
     }
     .flow-viz-desc {
       display: block;
       font-size: 0.78rem;
-      color: var(--flow-text-dim, #6c7086);
+      color: var(--flow-text-dim, #9ca0b0);
       margin-top: 2px;
       line-height: 1.4;
     }
@@ -128,24 +128,24 @@ import { FlowMetricsComponent } from './flow-metrics.component';
       display: flex;
       align-items: center;
       justify-content: center;
-      background: var(--flow-card-bg, #181825);
-      border: 1px solid var(--flow-card-border, #313244);
+      background: var(--flow-card-bg, #e6e9ef);
+      border: 1px solid var(--flow-card-border, #ccd0da);
       border-radius: 6px;
-      color: var(--flow-text-dim, #6c7086);
+      color: var(--flow-text-dim, #9ca0b0);
       cursor: pointer;
       font-size: 0.75rem;
       transition: all 0.15s ease;
     }
     .flow-btn:hover {
-      border-color: var(--flow-selection, #89b4fa);
-      color: var(--flow-selection, #89b4fa);
+      border-color: var(--flow-selection, #1e66f5);
+      color: var(--flow-selection, #1e66f5);
       background: rgba(137, 180, 250, 0.1);
     }
     .flow-canvas {
       flex: 1;
       position: relative;
       overflow: hidden;
-      background: var(--flow-canvas-bg, #1e1e2e);
+      background: var(--flow-canvas-bg, #eff1f5);
       cursor: grab;
     }
     .flow-canvas:active { cursor: grabbing; }
@@ -167,8 +167,8 @@ import { FlowMetricsComponent } from './flow-metrics.component';
       right: 1rem;
       width: 180px;
       height: 120px;
-      background: var(--flow-card-bg, #181825);
-      border: 1px solid var(--flow-card-border, #313244);
+      background: var(--flow-card-bg, #e6e9ef);
+      border: 1px solid var(--flow-card-border, #ccd0da);
       border-radius: 8px;
       overflow: hidden;
       z-index: 10;
@@ -179,19 +179,19 @@ import { FlowMetricsComponent } from './flow-metrics.component';
       justify-content: space-between;
       align-items: center;
       padding: 0.3rem 0.5rem;
-      border-bottom: 1px solid var(--flow-card-border, #313244);
+      border-bottom: 1px solid var(--flow-card-border, #ccd0da);
     }
-    .minimap-title { font-size: 0.65rem; color: var(--flow-text-dim, #6c7086); font-weight: 600; }
+    .minimap-title { font-size: 0.65rem; color: var(--flow-text-dim, #9ca0b0); font-weight: 600; }
     .minimap-close {
       background: none;
       border: none;
-      color: var(--flow-text-dim, #6c7086);
+      color: var(--flow-text-dim, #9ca0b0);
       cursor: pointer;
       font-size: 0.8rem;
       padding: 0;
       line-height: 1;
     }
-    .minimap-close:hover { color: var(--flow-text, #cdd6f4); }
+    .minimap-close:hover { color: var(--flow-text, #4c4f69); }
     .minimap-canvas {
       position: relative;
       width: 100%;
@@ -200,7 +200,7 @@ import { FlowMetricsComponent } from './flow-metrics.component';
     }
     .minimap-viewport {
       position: absolute;
-      border: 1px solid var(--flow-selection, #89b4fa);
+      border: 1px solid var(--flow-selection, #1e66f5);
       background: rgba(137, 180, 250, 0.08);
       border-radius: 2px;
       pointer-events: none;

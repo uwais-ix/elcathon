@@ -1,10 +1,9 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Frontend: Crafted Install" type="js.build_tools.npm">
-    <package-json value="$PROJECT_DIR$/apps/frontend-crafted/package.json" />
-    <command value="install" />
-    <arguments value="--legacy-peer-deps" />
-    <node-interpreter value="project" />
-    <envs />
+  <configuration default="false" name="Frontend: Crafted Install" type="ShConfigurationType">
+    <option name="SCRIPT_TEXT" value="cd apps/frontend-crafted &amp;&amp; pnpm install" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="INTERPRETER_OPTIONS" value="" />
+    <option name="SHELL_PATH" value="/bin/bash" />
     <method v="2" />
   </configuration>
 </component>

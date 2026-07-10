@@ -1,6 +1,6 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="Root: Start All" type="ShConfigurationType">
-    <option name="SCRIPT_TEXT" value="docker compose -f infra/compose/docker-compose.yml up -d &amp;&amp; cd apps/api-spring &amp;&amp; ./mvnw spring-boot:run -Dspring-boot.run.profiles=local &amp; cd apps/docgen-fastapi &amp;&amp; uvicorn app.main:app --reload --port 8090 &amp; cd apps/frontend-vibe &amp;&amp; npx ng serve --port 4200" />
+    <option name="SCRIPT_TEXT" value="docker compose -f infra/compose/docker-compose.yml -p elcathon up -d postgres minio minio-init &amp;&amp; { (cd apps/api-spring &amp;&amp; ./mvnw spring-boot:run -Dspring-boot.run.profiles=local) &amp; (cd apps/docgen-fastapi &amp;&amp; uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8090) &amp; (cd apps/frontend-vibe &amp;&amp; pnpm start -- --host 0.0.0.0 --port 4200) &amp; (cd apps/frontend-crafted &amp;&amp; pnpm start -- --host 0.0.0.0) &amp; wait; }" />
     <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
     <option name="INTERPRETER_OPTIONS" value="" />
     <option name="SHELL_PATH" value="/bin/bash" />

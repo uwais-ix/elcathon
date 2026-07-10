@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Root: Build All" type="ShConfigurationType">
+    <option name="SCRIPT_TEXT" value="(cd apps/api-spring &amp;&amp; ./mvnw -q -DskipTests package) &amp;&amp; (cd apps/docgen-fastapi &amp;&amp; uv run python -m compileall app tests) &amp;&amp; (cd apps/frontend-vibe &amp;&amp; pnpm build) &amp;&amp; (cd apps/frontend-crafted &amp;&amp; pnpm build)" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="INTERPRETER_OPTIONS" value="" />
+    <option name="SHELL_PATH" value="/bin/bash" />
+    <method v="2" />
+  </configuration>
+</component>

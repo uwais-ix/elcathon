@@ -1,7 +1,7 @@
-@import "primeicons/primeicons.css";
-@import "./styles/responsive";
-@import "./app/shared/theme/styles/theme-variables";
-@import "./app/shared/error-handling/styles/error-styles";
+@use "primeicons/primeicons.css";
+@use "./styles/responsive" as *;
+@use "./app/shared/theme/styles/theme-variables";
+@use "./app/shared/error-handling/styles/error-styles";
 
 html {
   font-size: 14px;

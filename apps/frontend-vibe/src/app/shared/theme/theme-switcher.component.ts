@@ -36,8 +36,8 @@ import { ThemeService } from './theme.service';
     }
     .theme-switcher__toggle {
       background: transparent;
-      border: 1px solid var(--app-border, #313244);
-      color: var(--app-text, #cdd6f4);
+      border: 1px solid var(--app-border, #ccd0da);
+      color: var(--app-text, #4c4f69);
       width: 36px;
       height: 36px;
       border-radius: 6px;
@@ -56,8 +56,8 @@ import { ThemeService } from './theme.service';
       top: calc(100% + 4px);
       right: 0;
       z-index: 1000;
-      background: var(--app-card-bg, #1e1e2e);
-      border: 1px solid var(--app-border, #313244);
+      background: var(--app-card-bg, #eff1f5);
+      border: 1px solid var(--app-border, #ccd0da);
       border-radius: 8px;
       padding: 0.5rem;
       min-width: 200px;
@@ -69,7 +69,7 @@ import { ThemeService } from './theme.service';
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: var(--color-overlay0, #6c7086);
+      color: var(--color-overlay0, #9ca0b0);
     }
     .theme-switcher__option {
       display: flex;
@@ -79,7 +79,7 @@ import { ThemeService } from './theme.service';
       padding: 0.625rem 0.75rem;
       border: none;
       background: transparent;
-      color: var(--app-text, #cdd6f4);
+      color: var(--app-text, #4c4f69);
       font-size: 0.875rem;
       border-radius: 6px;
       cursor: pointer;
@@ -87,11 +87,11 @@ import { ThemeService } from './theme.service';
       text-align: left;
     }
     .theme-switcher__option:hover {
-      background: var(--color-surface0, #313244);
+      background: var(--color-surface0, #ccd0da);
     }
     .theme-switcher__option.active {
       background: rgba(137, 180, 250, 0.1);
-      color: var(--color-blue, #89b4fa);
+      color: var(--color-blue, #1e66f5);
     }
     .theme-swatch {
       width: 20px;
@@ -108,7 +108,7 @@ import { ThemeService } from './theme.service';
     }
     .theme-type {
       font-size: 0.7rem;
-      color: var(--color-overlay0, #6c7086);
+      color: var(--color-overlay0, #9ca0b0);
       text-transform: capitalize;
     }
     .pi-check {

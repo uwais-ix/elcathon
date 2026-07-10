@@ -26,7 +26,7 @@ import { ThemeSwitcherComponent } from './shared/theme/theme-switcher.component'
     ...(environment.production ? [] : [ResponsiveTestComponent]),
   ],
   template: `
-    <div class="app-layout app-dark">
+    <div class="app-layout">
       <app-error-banner />
       <app-loading-overlay />
       <div *ngIf="!online" class="offline-banner">
@@ -61,8 +61,8 @@ import { ThemeSwitcherComponent } from './shared/theme/theme-switcher.component'
       min-height: 100vh;
     }
     .app-header {
-      background-color: var(--app-header-bg, #181825);
-      border-bottom: 1px solid var(--app-border, #313244);
+      background-color: var(--app-header-bg, #e6e9ef);
+      border-bottom: 1px solid var(--app-border, #ccd0da);
       padding: 0 1rem;
       display: flex;
       align-items: center;
@@ -77,10 +77,10 @@ import { ThemeSwitcherComponent } from './shared/theme/theme-switcher.component'
       margin: 0;
       font-size: 1.125rem;
       font-weight: 600;
-      color: var(--app-text, #cdd6f4);
+      color: var(--app-text, #4c4f69);
     }
     .app-subtitle {
-      color: var(--color-overlay0, #6c7086);
+      color: var(--color-overlay0, #9ca0b0);
       font-size: 0.75rem;
       margin-left: auto;
     }
@@ -91,7 +91,7 @@ import { ThemeSwitcherComponent } from './shared/theme/theme-switcher.component'
     .desktop-nav a {
       padding: 0.5rem 0.75rem;
       border-radius: 6px;
-      color: var(--color-subtext, #a6adc8);
+      color: var(--color-subtext, #9ca0b0);
       text-decoration: none;
       font-size: 0.875rem;
       font-weight: 500;
@@ -102,11 +102,11 @@ import { ThemeSwitcherComponent } from './shared/theme/theme-switcher.component'
     }
     .desktop-nav a:hover {
       background: rgba(137, 180, 250, 0.1);
-      color: var(--app-text, #cdd6f4);
+      color: var(--app-text, #4c4f69);
     }
     .desktop-nav a.nav-active {
       background: rgba(137, 180, 250, 0.15);
-      color: var(--color-blue, #89b4fa);
+      color: var(--color-blue, #1e66f5);
     }
     @media (max-width: 768px) {
       .desktop-nav { display: none; }
@@ -132,12 +132,12 @@ import { ThemeSwitcherComponent } from './shared/theme/theme-switcher.component'
       padding: 0.5rem 1rem;
       background: repeating-linear-gradient(
         -45deg,
-        var(--color-yellow, #f9e2af),
-        var(--color-yellow, #f9e2af) 10px,
-        var(--color-peach, #fab387) 10px,
-        var(--color-peach, #fab387) 20px
+        var(--color-yellow, #df8e1d),
+        var(--color-yellow, #df8e1d) 10px,
+        var(--color-peach, #fe640b) 10px,
+        var(--color-peach, #fe640b) 20px
       );
-      color: var(--color-crust, #1e1e2e);
+      color: var(--color-crust, #eff1f5);
       text-align: center;
       font-size: 0.8rem;
       font-weight: 600;

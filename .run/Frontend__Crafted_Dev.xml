@@ -1,13 +1,9 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Frontend: Crafted Dev" type="js.build_tools.npm">
-    <package-json value="$PROJECT_DIR$/apps/frontend-crafted/package.json" />
-    <command value="run" />
-    <scripts>
-      <script value="start" />
-    </scripts>
-    <arguments value="-- --port 4201" />
-    <node-interpreter value="project" />
-    <envs />
+  <configuration default="false" name="Frontend: Crafted Dev" type="ShConfigurationType">
+    <option name="SCRIPT_TEXT" value="cd apps/frontend-crafted &amp;&amp; pnpm start -- --host 0.0.0.0" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="INTERPRETER_OPTIONS" value="" />
+    <option name="SHELL_PATH" value="/bin/bash" />
     <method v="2" />
   </configuration>
 </component>

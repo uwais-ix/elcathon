@@ -8,7 +8,7 @@ Format: `Category__Subcategory_Detail.xml`
 - `__` (double underscore) between category and subcategory
 - `_` (single underscore) for spaces within names
 
-## Backend: Spring Boot (4)
+## Backend: Spring Boot (5)
 
 | Configuration | ACTIVE_PROFILES | AI_PROVIDER | Notes |
 |---------------|----------------|-------------|-------|
@@ -16,6 +16,9 @@ Format: `Category__Subcategory_Detail.xml`
 | `Backend: AI Ollama` | `local,ai` | `ollama` | Local LLM via Ollama |
 | `Backend: AI OpenAI` | `local,ai` | `openai` | OpenAI API (set `OPENAI_API_KEY`) |
 | `Backend: AI Fixture` | `local` | `fixture` | Explicit fixture override |
+| `Backend: All Profiles` | `local,ai` | `fixture` | Activates every Spring profile with fixture provider |
+
+Each backend runner also sets `SPRING_AI_PROVIDER` to match `AI_PROVIDER`, because the Java provider selector reads `spring.ai.provider`.
 
 ## Backend: Maven Build (5)
 
@@ -31,41 +34,44 @@ Format: `Category__Subcategory_Detail.xml`
 
 | Configuration | Command |
 |---------------|---------|
-| `Docgen: FastAPI` | uvicorn `app.main:app --reload --port 8090` |
-| `Docgen: Test All` | `pytest -v --tb=short` |
-| `Docgen: Deps Install` | `pip install -e ".[dev]" --quiet` |
+| `Docgen: FastAPI` | `uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8090` |
+| `Docgen: Test All` | `uv run pytest -v --tb=short` |
+| `Docgen: Deps Install` | `uv sync --all-extras` |
 
 ## Frontend: Vibe (4)
 
-| Configuration | NPM Command |
+| Configuration | Command |
 |---------------|-------------|
-| `Frontend: Vibe Dev` | `npm run start -- --port 4200` |
-| `Frontend: Vibe Build` | `npm run build` |
-| `Frontend: Vibe Install` | `npm install --legacy-peer-deps` |
-| `Frontend: Vibe Test` | `npm test` |
+| `Frontend: Vibe Dev` | `pnpm start -- --host 0.0.0.0 --port 4200` |
+| `Frontend: Vibe Build` | `pnpm build` |
+| `Frontend: Vibe Install` | `pnpm install` |
+| `Frontend: Vibe Test` | `pnpm test` |
 
 ## Frontend: Crafted (4)
 
-| Configuration | NPM Command |
+| Configuration | Command |
 |---------------|-------------|
-| `Frontend: Crafted Dev` | `npm run start -- --port 4201` |
-| `Frontend: Crafted Build` | `npm run build` |
-| `Frontend: Crafted Install` | `npm install --legacy-peer-deps` |
-| `Frontend: Crafted Test` | `npm test` |
+| `Frontend: Crafted Dev` | `pnpm start -- --host 0.0.0.0` |
+| `Frontend: Crafted Build` | `pnpm build` |
+| `Frontend: Crafted Install` | `pnpm install` |
+| `Frontend: Crafted Test` | `pnpm test` |
 
-## Infra: Docker (4)
+## Infra: Docker (5)
 
 | Configuration | Action |
 |---------------|--------|
 | `Infra: Docker Up` | `docker compose up -d` (PostgreSQL + MinIO) |
+| `Infra: Docker Up All Profiles` | `docker compose --profile optional up -d` (includes optional Ollama + Neo4j) |
 | `Infra: Docker Down` | `docker compose down -v` (with volume cleanup) |
 | `Infra: Docker Full Stack` | `docker compose -f docker-compose.full.yml up -d` |
 | `Infra: Docker Logs` | `docker compose logs -f` |
 
-## Root: Shell (3)
+## Root: Shell (5)
 
 | Configuration | What it does |
 |---------------|--------------|
-| `Root: Start All` | Docker up + Spring Boot + uvicorn + ng serve |
-| `Root: Test All` | Maven test + pytest |
+| `Root: Start All` | Docker up + Spring Boot + Docgen + both frontends |
+| `Root: Clean All` | Cleans backend target, frontend dist folders, and Docgen Python caches |
+| `Root: Build All` | Backend package + Docgen compile + both frontend builds |
+| `Root: Test All` | Backend Maven tests + Docgen pytest |
 | `Root: Git Status` | `git status` + `git log --oneline -5` |

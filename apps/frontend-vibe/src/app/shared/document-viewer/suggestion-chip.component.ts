@@ -42,7 +42,7 @@ import { Suggestion } from './document-viewer.models';
 
       &.active {
         background: rgba(137, 180, 250, 0.2);
-        border-color: var(--dv-primary, #89b4fa);
+        border-color: var(--dv-primary, #1e66f5);
         padding: 0.15rem 0.4rem;
       }
     }
@@ -59,7 +59,7 @@ import { Suggestion } from './document-viewer.models';
     }
 
     .chip-label {
-      color: var(--dv-text-subtle, #a6adc8);
+      color: var(--dv-text-subtle, #9ca0b0);
       font-size: 0.68rem;
       white-space: nowrap;
     }

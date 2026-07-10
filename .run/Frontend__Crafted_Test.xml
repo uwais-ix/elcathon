@@ -1,12 +1,9 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Frontend: Crafted Test" type="js.build_tools.npm">
-    <package-json value="$PROJECT_DIR$/apps/frontend-crafted/package.json" />
-    <command value="run" />
-    <scripts>
-      <script value="test" />
-    </scripts>
-    <node-interpreter value="project" />
-    <envs />
+  <configuration default="false" name="Frontend: Crafted Test" type="ShConfigurationType">
+    <option name="SCRIPT_TEXT" value="cd apps/frontend-crafted &amp;&amp; pnpm test" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="INTERPRETER_OPTIONS" value="" />
+    <option name="SHELL_PATH" value="/bin/bash" />
     <method v="2" />
   </configuration>
 </component>
