@@ -1,95 +1,57 @@
 # CI/CD
 
-## Goal
+## Pull Request Verification
 
-Start with fast CI for every pull request and push. Add CD only after the vertical slice runs locally.
+`.github/workflows/ci.yml` runs on pushes and pull requests to the maintained branches. Every
+run executes the same independent checks so a shared contract change cannot skip a consumer.
 
-GitHub Actions is appropriate for this private monorepo. Keep jobs path-aware and cache dependencies.
+| Job | Checks |
+|-----|--------|
+| `api-contract` | `npm ci`, generated TypeScript client is current |
+| `backend` | Java 21, `./mvnw verify -B` |
+| `renderer` | Python 3.12, locked uv sync, Ruff, pytest, coverage thresholds |
+| `frontend` | Node 22, Angular unit tests, canonical production build |
+| `runtime` | Core and full Docker Compose configuration |
+| `e2e` | PostgreSQL/MinIO plus the complete Playwright API and browser release suite |
+| `docs` | No empty Markdown source files |
+| `verify` | All preceding jobs completed successfully |
 
-## CI Workflow
+Renderer tests include OpenAPI compatibility, malformed-request failures, valid DOCX/XLSX
+semantics, reviewed golden checksums, and 100 repeated renders per format. CI enforces at least
+90% line coverage and 80% branch coverage for the renderer application.
 
-Target file:
+## Local CI Equivalent
 
-```text
-.github/workflows/ci.yml
+```bash
+npm ci
+npm run verify
 ```
 
-Jobs:
+The generated-client check is non-mutating. Run `npm run api:generate` deliberately after a
+contract change, review the diff, and then rerun `npm run api:check`.
 
-```text
-docs:
-  markdown checks
-  SpecKit artifact presence
+Run the release suite directly when iterating on system behavior:
 
-infra:
-  docker compose config
-  env example validation
-
-backend:
-  setup Java 21
-  Maven test/package for apps/api-spring
-
-python:
-  setup Python/uv
-  ruff
-  pytest for apps/docgen-fastapi
-
-frontend:
-  matrix app=[frontend-vibe, frontend-crafted]
-  setup Node
-  pnpm install
-  lint/test/build
-
-integration-smoke:
-  starts minimal compose stack
-  runs Spring and FastAPI smoke checks
-  optional after basic skeleton exists
+```bash
+npm run infra:up
+npx playwright install chromium
+npm run test:e2e
+npm run infra:down
 ```
 
-## Path Filters
+## Dependency Updates
 
-Use path filters to avoid spending minutes on unrelated jobs:
+Dependabot monitors the root npm workspace, Maven API, Python renderer, and GitHub Actions.
+The retired frontend is not part of workspaces, builds, Compose, or dependency automation.
 
-```text
-apps/api-spring/**         -> backend
-apps/docgen-fastapi/**     -> python
-apps/frontend-vibe/**      -> frontend vibe
-apps/frontend-crafted/**   -> frontend crafted
-infra/**                   -> infra
-docs/**, .specify/**       -> docs
-```
+## Delivery
 
-Run full CI on `main` even if path filters are used on pull requests.
-
-## CD Later
-
-Add release workflow only after local demo is stable:
-
-```text
-.github/workflows/release.yml
-```
-
-Expected jobs:
-
-- build backend image
-- build docgen image
-- build static Angular artifacts
-- publish images/packages
-- deploy to selected target
-
-Use GitHub OIDC for cloud deployment where possible. Avoid long-lived cloud deploy secrets.
+The repository does not deploy automatically. Add release jobs only after a target environment,
+image registry, migration policy, and rollback procedure are approved. Use GitHub OIDC instead
+of long-lived cloud credentials where the target supports it.
 
 ## Wiki Sync
 
-`docs/wiki/**` is the repo-owned source of truth for wiki pages. The `wiki-sync` workflow publishes it only when GitHub reports the repository wiki is enabled and the `.wiki.git` repository is reachable.
-
-GitHub Wiki is unavailable for private repositories on GitHub Free. If `has_wiki` is false or the wiki Git repository returns `Repository not found`, the workflow skips publishing and leaves `docs/wiki/**` as canonical documentation.
-
-## GitHub Docs Used
-
-- GitHub Actions workflow syntax
-- Node build/test caching with setup-node
-- matrix jobs
-- deployment environments
-- OIDC for cloud credentials
-- GitHub Wiki availability and local wiki editing
+`docs/wiki/**` is the repository-owned wiki source. The wiki-sync workflow publishes changes
+after a merge to `main` when the repository wiki is enabled and reachable; otherwise the
+workflow leaves the committed Markdown as the source of truth.

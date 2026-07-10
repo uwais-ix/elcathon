@@ -6,11 +6,11 @@ metadata:
 data:
   SPRING_DATASOURCE_URL: jdbc:postgresql://elcathon-postgres:5432/elcathon
   SPRING_DATASOURCE_USERNAME: elcathon
-  OBJECT_STORAGE_ENDPOINT: http://elcathon-minio:9000
-  OBJECT_STORAGE_BUCKET: elcathon-local
-  OBJECT_STORAGE_REGION: us-east-1
-  OBJECT_STORAGE_FORCE_PATH_STYLE: "true"
-  FASTAPI_BASE_URL: http://elcathon-docgen:8090
+  APP_OBJECT_STORAGE_ENDPOINT: http://elcathon-minio:9000
+  APP_OBJECT_STORAGE_BUCKET: elcathon-local
+  APP_OBJECT_STORAGE_REGION: us-east-1
+  APP_OBJECT_STORAGE_PATH_STYLE_ACCESS: "true"
+  APP_FASTAPI_BASE_URL: http://elcathon-docgen:8090
   AI_PROVIDER: fixture
-  CORS_ALLOWED_ORIGINS: http://elcathon-vibe:80,http://elcathon-crafted:80
+  APP_CORS_ALLOWED_ORIGINS: http://elcathon-vibe:80
   SPRING_PROFILES_ACTIVE: k8s

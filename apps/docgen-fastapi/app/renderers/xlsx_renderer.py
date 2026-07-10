@@ -1,77 +1,146 @@
 import io
-from datetime import datetime, timezone
+from datetime import UTC
+from typing import Any
 
 from openpyxl import Workbook
+from openpyxl.styles import Font
+from openpyxl.worksheet.worksheet import Worksheet
 
-from app.models import RenderPayload
-
-
-def generate_xlsx(payload: RenderPayload) -> tuple[bytes, dict]:
-    wb = Workbook()
-
-    # --- Summary sheet ---
-    ws_summary = wb.active
-    ws_summary.title = "Summary"
-    ws_summary.append(["Field", "Value"])
-    ws_summary.append(["run_id", payload.run_id])
-    ws_summary.append(["stream_key", payload.stream_key])
-    ws_summary.append(["stream_version", payload.stream_version])
-    ws_summary.append(["generated_at", datetime.now(timezone.utc).isoformat()])
-
-    if payload.template:
-        ws_summary.append(["template_name", payload.template.name or ""])
-        ws_summary.append(["template_variant", payload.template.variant or ""])
-
-    ws_summary.column_dimensions["A"].width = 20
-    ws_summary.column_dimensions["B"].width = 60
-
-    # --- Artifacts sheet ---
-    MAX_CELL_LENGTH = 32767
-    ws_artifacts = wb.create_sheet("Artifacts")
-    ws_artifacts.append(["Type", "Content", "Source Trace", "Confidence"])
-
-    for art in payload.artifacts:
-        content = art.content
-        if content and len(content) > MAX_CELL_LENGTH:
-            content = content[:MAX_CELL_LENGTH] + "… [truncated]"
-        ws_artifacts.append([
-            art.type,
-            content,
-            (art.source_trace[:MAX_CELL_LENGTH] + "…" if art.source_trace and len(art.source_trace) > MAX_CELL_LENGTH else art.source_trace or ""),
-            art.confidence if art.confidence is not None else "",
-        ])
-
-    ws_artifacts.column_dimensions["A"].width = 24
-    ws_artifacts.column_dimensions["B"].width = 80
-    ws_artifacts.column_dimensions["C"].width = 40
-    ws_artifacts.column_dimensions["D"].width = 12
-
-    # --- Gates sheet (placeholder) ---
-    ws_gates = wb.create_sheet("Gates")
-    ws_gates.append(["Gate", "Status", "Detail"])
-    ws_gates.append(["content_review", "pending", "Not yet evaluated"])
-    ws_gates.append(["compliance_check", "pending", "Not yet evaluated"])
-    ws_gates.append(["approval", "pending", "Not yet evaluated"])
-
-    ws_gates.column_dimensions["A"].width = 20
-    ws_gates.column_dimensions["B"].width = 16
-    ws_gates.column_dimensions["C"].width = 40
-
-    # --- Serialize ---
-    raw = _save_to_bytes(wb)
-
-    manifest = {
-        "filename": f"run-{payload.run_id}.xlsx",
-        "mime_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "size_bytes": len(raw),
-        "generated_at": datetime.now(timezone.utc).isoformat(),
-    }
-
-    return raw, manifest
+from app.canonical_ooxml import XLSX_MEDIA_TYPE, RenderedAsset, finalize_ooxml, safe_offer_file_name
+from app.contracts import (
+    RenderRequest,
+    canonical_json,
+    ordered_citations,
+    ordered_content_units,
+    ordered_gates,
+)
 
 
-def _save_to_bytes(wb: Workbook) -> bytes:
-    buf = io.BytesIO()
-    wb.save(buf)
-    buf.seek(0)
-    return buf.read()
+def render_xlsx(request: RenderRequest) -> RenderedAsset:
+    workbook = Workbook()
+    workbook.iso_dates = True
+    _set_core_properties(workbook, request)
+
+    summary = workbook.active
+    summary.title = "Summary"
+    _append_header(summary, ["Field", "Value"])
+    summary_rows = [
+        ("offer_id", str(request.offer.id)),
+        ("offer_reference", request.offer.reference),
+        ("offer_title", request.offer.title),
+        ("stream_version_id", str(request.stream_version.id)),
+        ("stream_key", request.stream_version.key),
+        ("stream_version", request.stream_version.version),
+        ("revision_id", str(request.revision.id)),
+        ("revision_number", request.revision.number),
+        ("approval_id", str(request.approval.id)),
+        ("approved_at", _iso_utc(request.approval.decided_at)),
+        ("approved_by", str(request.approval.decided_by)),
+        ("template_key", request.template.key),
+        ("template_version", request.template.version),
+        ("payload_sha256", request.payload_sha256),
+    ]
+    for row in summary_rows:
+        summary.append(row)
+
+    content = workbook.create_sheet("Content")
+    _append_header(
+        content,
+        ["Stable key", "Display order", "Type", "Support status", "Content JSON"],
+    )
+    for unit in ordered_content_units(request):
+        content.append(
+            [
+                _safe_cell(unit.stable_key),
+                unit.display_order,
+                _safe_cell(unit.type),
+                unit.support_status.value,
+                _safe_cell(canonical_json(unit.content)),
+            ]
+        )
+
+    citations = workbook.create_sheet("Citations")
+    _append_header(
+        citations,
+        ["Content key", "Source version", "Source SHA-256", "Locator JSON", "Excerpt"],
+    )
+    for unit in ordered_content_units(request):
+        for citation in ordered_citations(unit):
+            citations.append(
+                [
+                    _safe_cell(unit.stable_key),
+                    str(citation.source_version_id),
+                    citation.source_sha256,
+                    _safe_cell(canonical_json(citation.locator)),
+                    _safe_cell(citation.excerpt),
+                ]
+            )
+
+    gates = workbook.create_sheet("Gates")
+    _append_header(gates, ["Key", "Severity", "Outcome", "Result SHA-256"])
+    for gate in ordered_gates(request):
+        gates.append([gate.key, gate.severity.value, gate.outcome.value, gate.result_sha256])
+
+    trace = workbook.create_sheet("Trace")
+    _append_header(trace, ["Key", "Value JSON"])
+    for key in sorted(request.trace_summary):
+        trace.append([_safe_cell(key), _safe_cell(canonical_json(request.trace_summary[key]))])
+
+    for sheet in workbook.worksheets:
+        _format_sheet(sheet)
+
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    file_name = safe_offer_file_name(
+        request.offer.reference,
+        request.revision.number,
+        "xlsx",
+    )
+    return finalize_ooxml(
+        buffer.getvalue(),
+        file_name,
+        XLSX_MEDIA_TYPE,
+        request.payload_sha256,
+        request.approval.decided_at,
+    )
+
+
+def _set_core_properties(workbook: Workbook, request: RenderRequest) -> None:
+    approved_at = request.approval.decided_at.astimezone(UTC).replace(tzinfo=None)
+    workbook.properties.creator = "Elcathon Offer Engine"
+    workbook.properties.lastModifiedBy = "Elcathon Deterministic Renderer"
+    workbook.properties.title = request.offer.title
+    workbook.properties.subject = request.offer.reference
+    workbook.properties.description = (
+        f"Approved revision {request.revision.id}; template "
+        f"{request.template.key}:{request.template.version}"
+    )
+    workbook.properties.created = approved_at
+    workbook.properties.modified = approved_at
+
+
+def _append_header(sheet: Worksheet, values: list[str]) -> None:
+    sheet.append(values)
+    for cell in sheet[1]:
+        cell.font = Font(bold=True)
+
+
+def _format_sheet(sheet: Worksheet) -> None:
+    sheet.freeze_panes = "A2"
+    sheet.auto_filter.ref = sheet.dimensions
+    for column_cells in sheet.columns:
+        max_length = max(len(str(cell.value or "")) for cell in column_cells)
+        sheet.column_dimensions[column_cells[0].column_letter].width = min(
+            max(max_length + 2, 12), 80
+        )
+
+
+def _safe_cell(value: Any) -> str:
+    text = "" if value is None else str(value)
+    if text.startswith(("=", "+", "-", "@")):
+        return "'" + text
+    return text
+
+
+def _iso_utc(value) -> str:
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")

@@ -3,10 +3,8 @@ kind: Ingress
 metadata:
   name: elcathon-ingress
   namespace: elcathon
-  annotations:
-    kubernetes.io/ingress.class: nginx
-    nginx.ingress.kubernetes.io/rewrite-target: /
 spec:
+  ingressClassName: nginx
   rules:
   - host: elcathon.local
     http:
@@ -25,10 +23,3 @@ spec:
             name: elcathon-api
             port:
               number: 8080
-      - path: /crafted
-        pathType: Prefix
-        backend:
-          service:
-            name: elcathon-crafted
-            port:
-              number: 80

@@ -1,0 +1,4 @@
+packages:
+  - apps/frontend-vibe
+  - packages/*
+  - tests/e2e

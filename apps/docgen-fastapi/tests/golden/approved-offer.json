@@ -1,0 +1,3 @@
+{
+  "note": "The executable canonical payload is built in tests/conftest.py to keep aliases and hashes visible to contract tests."
+}

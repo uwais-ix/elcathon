@@ -1,0 +1,295 @@
+openapi: 3.1.0
+info:
+  title: Elcathon Deterministic Renderer API
+  version: 1.0.0
+  description: >-
+    Internal Spring-to-FastAPI contract. The renderer receives a fully resolved approved
+    revision and makes no AI, retrieval, gate, approval, storage, or current-state decision.
+servers:
+  - url: http://docgen:8090
+paths:
+  /health:
+    get:
+      operationId: rendererHealth
+      responses:
+        "200":
+          description: Renderer health and immutable build version
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, rendererVersion, contractVersion]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  rendererVersion:
+                    type: string
+                  contractVersion:
+                    type: string
+  /v1/render:
+    post:
+      operationId: renderApprovedRevision
+      parameters:
+        - name: X-Correlation-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenderRequest"
+      responses:
+        "200":
+          description: Deterministic asset bytes and verified metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RenderResponse"
+        "400":
+          description: Invalid or hash-mismatched payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/RenderProblem"
+        "422":
+          description: Payload is structurally valid but cannot be rendered
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/RenderProblem"
+        "500":
+          description: Renderer failed; no placeholder bytes are returned
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/RenderProblem"
+components:
+  schemas:
+    RenderRequest:
+      type: object
+      required:
+        - contractVersion
+        - deliverableKind
+        - payloadSha256
+        - offer
+        - streamVersion
+        - revision
+        - approval
+        - template
+        - contentUnits
+      properties:
+        contractVersion:
+          type: string
+          const: "1.0"
+        deliverableKind:
+          type: string
+          enum: [DOCX, XLSX]
+        payloadSha256:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+          description: SHA-256 of canonical request content excluding this field
+        offer:
+          $ref: "#/components/schemas/OfferIdentity"
+        streamVersion:
+          $ref: "#/components/schemas/StreamIdentity"
+        revision:
+          $ref: "#/components/schemas/RevisionIdentity"
+        approval:
+          $ref: "#/components/schemas/ApprovalIdentity"
+        template:
+          $ref: "#/components/schemas/TemplateIdentity"
+        contentUnits:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/RenderContentUnit"
+        gateSummary:
+          type: array
+          items:
+            $ref: "#/components/schemas/RenderGate"
+        traceSummary:
+          type: object
+          additionalProperties: true
+    OfferIdentity:
+      type: object
+      required: [id, reference, title]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        title:
+          type: string
+    StreamIdentity:
+      type: object
+      required: [id, key, version, definitionSha256]
+      properties:
+        id:
+          type: string
+          format: uuid
+        key:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+        definitionSha256:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+    RevisionIdentity:
+      type: object
+      required: [id, number, contentSha256]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          minimum: 1
+        contentSha256:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+    ApprovalIdentity:
+      type: object
+      required: [id, decidedAt, decidedBy]
+      properties:
+        id:
+          type: string
+          format: uuid
+        decidedAt:
+          type: string
+          format: date-time
+          description: Frozen timestamp used in the rendered document
+        decidedBy:
+          type: string
+          format: uuid
+    TemplateIdentity:
+      type: object
+      required: [key, version, contentSha256]
+      properties:
+        key:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+        contentSha256:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+        options:
+          type: object
+          additionalProperties: true
+    RenderContentUnit:
+      type: object
+      required: [stableKey, type, displayOrder, content, supportStatus, citations]
+      properties:
+        stableKey:
+          type: string
+        type:
+          type: string
+        displayOrder:
+          type: integer
+          minimum: 0
+        content:
+          type: object
+          additionalProperties: true
+        supportStatus:
+          type: string
+          enum: [SUPPORTED, PARTIAL, UNSUPPORTED]
+        citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/RenderCitation"
+    RenderCitation:
+      type: object
+      required: [sourceVersionId, sourceSha256, locator, excerpt]
+      properties:
+        sourceVersionId:
+          type: string
+          format: uuid
+        sourceSha256:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+        locator:
+          type: object
+          additionalProperties: true
+        excerpt:
+          type: string
+    RenderGate:
+      type: object
+      required: [key, severity, outcome, resultSha256]
+      properties:
+        key:
+          type: string
+        severity:
+          type: string
+          enum: [BLOCKING, ADVISORY]
+        outcome:
+          type: string
+          enum: [PASS, WARNING]
+        resultSha256:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+    RenderResponse:
+      type: object
+      required:
+        - contractVersion
+        - rendererVersion
+        - templateVersion
+        - payloadSha256
+        - fileName
+        - mediaType
+        - sizeBytes
+        - assetSha256
+        - bytesBase64
+      properties:
+        contractVersion:
+          type: string
+          const: "1.0"
+        rendererVersion:
+          type: string
+        templateVersion:
+          type: integer
+        payloadSha256:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+        fileName:
+          type: string
+          pattern: "^[A-Za-z0-9._-]+$"
+        mediaType:
+          type: string
+          enum:
+            - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+            - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 1
+        assetSha256:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+        bytesBase64:
+          type: string
+          contentEncoding: base64
+    RenderProblem:
+      type: object
+      required: [type, title, status, code, detail, correlationId]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+        detail:
+          type: string
+        correlationId:
+          type: string
+          format: uuid
