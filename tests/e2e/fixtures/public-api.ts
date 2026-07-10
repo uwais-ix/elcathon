@@ -17,7 +17,7 @@ export const SEEDED = {
 } as const;
 
 export const UNKNOWN_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
-export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 
 export function commandHeaders(idempotencyKey: string): Record<string, string> {
