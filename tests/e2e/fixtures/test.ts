@@ -4,6 +4,7 @@ import { actorHeaders, actors, type ActorSubject } from './actors';
 
 type Diagnostics = {
   allowHttpFailure: (url: RegExp, status?: number) => void;
+  allowRequestFailure: (url: RegExp, errorText?: RegExp) => void;
 };
 
 type Fixtures = {
@@ -16,24 +17,41 @@ export const test = base.extend<Fixtures>({
   diagnostics: [async ({ page }, use) => {
     const failures: string[] = [];
     const allowed: Array<{ url: RegExp; status?: number }> = [];
+    const allowedRequestFailures: Array<{ url: RegExp; errorText?: RegExp }> = [];
+    const isAllowedUrl = (url: string) => allowed.some((rule) => {
+      const pathname = new URL(url).pathname;
+      return rule.url.test(url) || rule.url.test(pathname);
+    });
 
     page.on('pageerror', (error) => failures.push(`pageerror: ${error.message}`));
     page.on('console', (message) => {
-      if (message.type() === 'error') failures.push(`console: ${message.text()}`);
+      if (message.type() !== 'error') return;
+      const location = message.location().url;
+      const expectedNetworkError = message.text().startsWith('Failed to load resource:') && Boolean(location) && isAllowedUrl(location);
+      if (!expectedNetworkError) failures.push(`console: ${message.text()}`);
     });
     page.on('requestfailed', (request) => {
-      failures.push(`requestfailed: ${request.method()} ${request.url()} ${request.failure()?.errorText ?? ''}`);
+      const errorText = request.failure()?.errorText ?? '';
+      const pathname = new URL(request.url()).pathname;
+      const accepted = allowedRequestFailures.some((rule) => {
+        const urlMatches = rule.url.test(request.url()) || rule.url.test(pathname);
+        return urlMatches && (!rule.errorText || rule.errorText.test(errorText));
+      });
+      if (!accepted) failures.push(`requestfailed: ${request.method()} ${request.url()} ${errorText}`);
     });
     page.on('response', (response) => {
-      if (response.status() < 500) return;
-      const accepted = allowed.some(
-        (rule) => rule.url.test(response.url()) && (rule.status === undefined || rule.status === response.status()),
-      );
+      if (response.status() < 400) return;
+      const accepted = allowed.some((rule) => {
+        const pathname = new URL(response.url()).pathname;
+        const urlMatches = rule.url.test(response.url()) || rule.url.test(pathname);
+        return urlMatches && (rule.status === undefined || rule.status === response.status());
+      });
       if (!accepted) failures.push(`http: ${response.status()} ${response.request().method()} ${response.url()}`);
     });
 
     await use({
       allowHttpFailure: (url, status) => allowed.push({ url, status }),
+      allowRequestFailure: (url, errorText) => allowedRequestFailures.push({ url, errorText }),
     });
 
     expect(failures, 'unexpected browser diagnostics').toEqual([]);
