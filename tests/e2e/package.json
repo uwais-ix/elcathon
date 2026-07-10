@@ -4,7 +4,8 @@
   "scripts": {
     "coverage:plan": "node scripts/verify-evidence.mjs --plan",
     "coverage": "node scripts/verify-evidence.mjs",
-    "test": "npm run coverage && playwright test",
+    "coverage:results": "node scripts/verify-evidence-results.mjs test-results/results.json",
+    "test": "npm run coverage && playwright test && npm run coverage:results",
     "test:browser": "playwright test --project=chromium",
     "test:api": "playwright test --project=api",
     "test:headed": "playwright test --headed",

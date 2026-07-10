@@ -41,7 +41,7 @@ export const test = base.extend<Fixtures>({
   asActor: async ({ context }, use) => {
     await use(async (actor) => {
       await context.setExtraHTTPHeaders(actorHeaders(actor));
-      await context.addInitScript((subject) => localStorage.setItem('elcathon-test-actor', subject), actor);
+      await context.addInitScript((subject) => sessionStorage.setItem('elcathon-test-actor', subject), actor);
     });
   },
   requestAs: async ({ request }, use) => {

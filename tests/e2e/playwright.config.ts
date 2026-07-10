@@ -13,8 +13,16 @@ export default defineConfig({
   forbidOnly: true,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI
-    ? [['line'], ['html', { open: 'never' }]]
-    : [['list'], ['html', { open: 'never' }]],
+    ? [
+        ['line'],
+        ['json', { outputFile: 'test-results/results.json' }],
+        ['html', { open: 'never' }],
+      ]
+    : [
+        ['list'],
+        ['json', { outputFile: 'test-results/results.json' }],
+        ['html', { open: 'never' }],
+      ],
   use: {
     baseURL: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:4200',
     trace: 'retain-on-failure',
