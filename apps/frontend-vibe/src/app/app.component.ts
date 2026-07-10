@@ -1,169 +1,123 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
-import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
-import { CommonModule } from '@angular/common';
-import { Subscription } from 'rxjs';
-import { MobileNavComponent } from './shared/mobile/mobile-nav.component';
-import { HamburgerMenuComponent } from './shared/mobile/hamburger-menu.component';
-import { ErrorBannerComponent } from './shared/error-handling/error-banner.component';
-import { LoadingOverlayComponent } from './shared/error-handling/loading-overlay.component';
-import { ConnectionStatusService } from './shared/error-handling/connection-status.service';
-import { ThemeSwitcherComponent } from './shared/theme/theme-switcher.component';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+
+import { ApiService } from './core/api.service';
+import { AuthStore, TEST_ACTORS } from './core/auth.store';
+
+const THEME_STORAGE_KEY = 'elcathon-theme';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [
-    CommonModule,
-    RouterOutlet,
-    RouterLink, RouterLinkActive,
-    MobileNavComponent,
-    HamburgerMenuComponent,
-    ErrorBannerComponent,
-    LoadingOverlayComponent,
-    ThemeSwitcherComponent,
-  ],
+  imports: [FormsModule, RouterLink, RouterLinkActive, RouterOutlet],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="app-layout">
-      <app-error-banner />
-      <app-loading-overlay />
-      <div *ngIf="!online" class="offline-banner">
-        You are offline. Some features may be unavailable.
-      </div>
-        <header class="app-header">
-        <app-hamburger-menu
-          title="Elcathon"
-          [items]="navItems"
-        />
-        <h1>Elcathon</h1>
-        <span class="app-subtitle">Offer Engine</span>
-        <nav class="desktop-nav">
-          <a routerLink="/" routerLinkActive="nav-active" [routerLinkActiveOptions]="{exact:true}">Streams</a>
-          <a routerLink="/admin" routerLinkActive="nav-active">Admin</a>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" routerLink="/streams" aria-label="Elcathon offer operations">
+          <span class="brand-mark" aria-hidden="true">E</span>
+          <span>
+            <strong>Elcathon</strong>
+            <small>Offer operations</small>
+          </span>
+        </a>
+
+        <button
+          type="button"
+          class="icon-button mobile-menu"
+          [attr.aria-expanded]="navigationOpen()"
+          aria-controls="primary-navigation"
+          title="Toggle navigation"
+          aria-label="Toggle navigation"
+          (click)="navigationOpen.update((open) => !open)"
+        >
+          <i class="pi pi-bars" aria-hidden="true"></i>
+          <span class="sr-only">Toggle navigation</span>
+        </button>
+
+        <nav
+          id="primary-navigation"
+          aria-label="Primary"
+          [class.open]="navigationOpen()"
+        >
+          <a routerLink="/streams" routerLinkActive="active">Streams</a>
+          <a routerLink="/offers" routerLinkActive="active">Offers</a>
+          @if (auth.hasRole('ADMIN')) {
+            <a routerLink="/admin/streams" routerLinkActive="active">Administration</a>
+          }
         </nav>
-        <app-theme-switcher />
+
+        <div class="topbar-actions">
+          @if (auth.localActorMode()) {
+            <div class="actor-field">
+              <label for="test-actor">Test actor</label>
+              <select
+                id="test-actor"
+                [ngModel]="auth.testActor()"
+                (ngModelChange)="changeActor($event)"
+              >
+                @for (actor of testActors; track actor.subject) {
+                  <option [value]="actor.subject">{{ actor.displayName }}</option>
+                }
+              </select>
+            </div>
+          }
+          <button
+            type="button"
+            class="icon-button"
+            title="Switch color theme"
+            aria-label="Switch color theme"
+            (click)="darkTheme.update((dark) => !dark)"
+          >
+            <i class="pi" [class.pi-moon]="!darkTheme()" [class.pi-sun]="darkTheme()" aria-hidden="true"></i>
+            <span class="sr-only">Switch color theme</span>
+          </button>
+          <div class="identity" aria-label="Current user">
+            <strong>{{ auth.displayName() }}</strong>
+            <span>{{ auth.roles().join(' · ') || 'No role' }}</span>
+          </div>
+        </div>
       </header>
-      <main class="app-content">
+
+      <main id="main-content" tabindex="-1">
         <router-outlet />
       </main>
-      <app-mobile-nav [tabs]="mobileTabs" />
     </div>
   `,
-  styles: [`
-    .app-layout {
-      display: flex;
-      flex-direction: column;
-      min-height: 100vh;
-    }
-    .app-header {
-      background-color: var(--app-header-bg, #e6e9ef);
-      border-bottom: 1px solid var(--app-border, #ccd0da);
-      padding: 0 1rem;
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      height: 52px;
-      flex-shrink: 0;
-      position: sticky;
-      top: 0;
-      z-index: 100;
-    }
-    .app-header h1 {
-      margin: 0;
-      font-size: 1.125rem;
-      font-weight: 600;
-      color: var(--app-text, #4c4f69);
-    }
-    .app-subtitle {
-      color: var(--color-overlay0, #9ca0b0);
-      font-size: 0.75rem;
-      margin-left: auto;
-    }
-    .desktop-nav {
-      display: flex;
-      gap: 0.25rem;
-    }
-    .desktop-nav a {
-      padding: 0.5rem 0.75rem;
-      border-radius: 6px;
-      color: var(--color-subtext, #9ca0b0);
-      text-decoration: none;
-      font-size: 0.875rem;
-      font-weight: 500;
-      transition: all 0.15s;
-      min-height: 36px;
-      display: flex;
-      align-items: center;
-    }
-    .desktop-nav a:hover {
-      background: rgba(137, 180, 250, 0.1);
-      color: var(--app-text, #4c4f69);
-    }
-    .desktop-nav a.nav-active {
-      background: rgba(137, 180, 250, 0.15);
-      color: var(--color-blue, #1e66f5);
-    }
-    @media (max-width: 768px) {
-      .desktop-nav { display: none; }
-      .app-subtitle { display: none; }
-    }
-    .app-content {
-      flex: 1;
-      padding: 1.5rem;
-      overflow-y: auto;
-    }
-    @media (max-width: 768px) {
-      .app-content { padding: 1rem; padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
-    }
-    @media (max-width: 480px) {
-      .app-content { padding: 0.75rem; }
-    }
-    .offline-banner {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      z-index: 10000;
-      padding: 0.5rem 1rem;
-      background: repeating-linear-gradient(
-        -45deg,
-        var(--color-yellow, #df8e1d),
-        var(--color-yellow, #df8e1d) 10px,
-        var(--color-peach, #fe640b) 10px,
-        var(--color-peach, #fe640b) 20px
-      );
-      color: var(--color-crust, #eff1f5);
-      text-align: center;
-      font-size: 0.8rem;
-      font-weight: 600;
-      animation: slideDown 0.3s ease;
-    }
-    @keyframes slideDown {
-      from { transform: translateY(-100%); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
-    }
-  `],
+  styleUrl: './app.component.scss',
 })
-export class AppComponent implements OnInit, OnDestroy {
-  online = true;
-  private connSub: Subscription | null = null;
+export class AppComponent {
+  readonly auth = inject(AuthStore);
+  private readonly api = inject(ApiService);
+  private readonly router = inject(Router);
+  readonly testActors = TEST_ACTORS;
+  readonly navigationOpen = signal(false);
+  readonly darkTheme = signal(localStorage.getItem(THEME_STORAGE_KEY) === 'dark');
 
-  navItems = [
-    { path: '/', label: 'Streams', icon: 'pi pi-sitemap' },
-    { path: '/admin', label: 'Admin', icon: 'pi pi-cog' },
-  ];
-
-  mobileTabs = [
-    { path: '/', label: 'Streams', icon: 'pi pi-sitemap' },
-    { path: '/admin', label: 'Admin', icon: 'pi pi-cog' },
-  ];
-
-  constructor(private connectionStatus: ConnectionStatusService) {}
-
-  ngOnInit(): void {
-    this.connSub = this.connectionStatus.online$.subscribe((o) => (this.online = o));
+  constructor() {
+    effect(() => {
+      const dark = this.darkTheme();
+      document.documentElement.classList.toggle('theme-dark', dark);
+      document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      localStorage.setItem(THEME_STORAGE_KEY, dark ? 'dark' : 'light');
+    });
+    void this.loadSession();
   }
 
-  ngOnDestroy(): void {
-    this.connSub?.unsubscribe();
+  changeActor(subject: string): void {
+    this.auth.selectActor(subject);
+    this.navigationOpen.set(false);
+    void this.router.navigateByUrl('/streams').then(() => window.location.reload());
+  }
+
+  private async loadSession(): Promise<void> {
+    try {
+      const session = await this.api.request(this.api.client.GET('/api/v1/session'));
+      this.auth.acceptSession(session);
+    } catch {
+      // The active page exposes authentication or service failures with its own recovery state.
+    }
   }
 }

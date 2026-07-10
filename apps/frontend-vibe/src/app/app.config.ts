@@ -1,27 +1,27 @@
-import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
-import { provideRouter } from '@angular/router';
-import { provideHttpClient, withInterceptorsFromDi, HTTP_INTERCEPTORS } from '@angular/common/http';
+import type { ApplicationConfig} from '@angular/core';
+import { provideZoneChangeDetection } from '@angular/core';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { providePrimeNG } from 'primeng/config';
-import CatppuccinMocha from '@elcathon/theme-catppuccin/src/preset';
+
+import CatppuccinLatte from '@elcathon/theme-catppuccin/src/preset';
 
 import { routes } from './app.routes';
-import { HttpErrorInterceptor } from './shared/error-handling/http-error.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
-    provideRouter(routes),
-    provideHttpClient(withInterceptorsFromDi()),
+    provideRouter(
+      routes,
+      withInMemoryScrolling({ scrollPositionRestoration: 'top', anchorScrolling: 'enabled' }),
+    ),
     provideAnimationsAsync(),
     providePrimeNG({
+      ripple: true,
       theme: {
-        preset: CatppuccinMocha,
-        options: {
-          darkModeSelector: '.app-dark',
-        },
+        preset: CatppuccinLatte,
+        options: { darkModeSelector: '.theme-dark' },
       },
     }),
-    { provide: HTTP_INTERCEPTORS, useClass: HttpErrorInterceptor, multi: true },
   ],
 };

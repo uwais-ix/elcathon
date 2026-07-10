@@ -2,14 +2,21 @@
   "name": "@elcathon/frontend-vibe",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Angular PrimeNG MVP with Catppuccin tokens",
   "scripts": {
     "ng": "ng",
+    "client:build": "npm --prefix ../../packages/api-client run build",
+    "prestart": "npm run client:build",
     "start": "ng serve",
+    "prebuild": "npm run client:build",
     "build": "ng build",
+    "prewatch": "npm run client:build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test",
-    "lint": "ng lint"
+    "pretest": "npm run client:build",
+    "test": "ng test --watch=false",
+    "test:coverage": "ng test --watch=false --coverage",
+    "lint": "eslint src --max-warnings=0"
   },
   "dependencies": {
     "@angular/animations": "^21.2.0",
@@ -20,20 +27,26 @@
     "@angular/platform-browser": "^21.2.0",
     "@angular/platform-browser-dynamic": "^21.2.0",
     "@angular/router": "^21.2.0",
+    "@elcathon/api-client": "file:../../packages/api-client",
     "@primeng/themes": "^21.0.0",
-    "@elcathon/theme-catppuccin": "*",
+    "@elcathon/theme-catppuccin": "file:../../packages/theme-catppuccin",
     "primeng": "^21.1.0",
     "primeicons": "^7.0.0",
-    "@stomp/stompjs": "^7.0.0",
-    "sockjs-client": "^1.6.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.6.0",
     "zone.js": "~0.15.0"
   },
   "devDependencies": {
+    "@angular/build": "^21.2.0",
     "@angular-devkit/build-angular": "^21.2.0",
     "@angular/cli": "^21.2.0",
     "@angular/compiler-cli": "^21.2.0",
-    "typescript": "~5.9.0"
+    "@vitest/coverage-v8": "^4.0.8",
+    "angular-eslint": "^21.2.0",
+    "eslint": "^9.39.0",
+    "jsdom": "^28.0.0",
+    "typescript-eslint": "^8.46.0",
+    "typescript": "~5.9.0",
+    "vitest": "^4.0.8"
   }
 }

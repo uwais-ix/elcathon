@@ -1,0 +1,76 @@
+:host { display: block; min-height: 100vh; }
+
+.app-shell { min-height: 100vh; }
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: auto minmax(18rem, 1fr) auto;
+  align-items: center;
+  min-height: 4.75rem;
+  padding: 0 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(14px);
+}
+.brand { display: inline-flex; align-items: center; gap: 0.7rem; color: var(--text); text-decoration: none; }
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  aspect-ratio: 1;
+  border-radius: 5px;
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 800;
+}
+.brand strong, .brand small { display: block; }
+.brand strong { font-size: 1rem; }
+.brand small { margin-top: 0.1rem; color: var(--text-muted); font-size: 0.72rem; font-weight: 600; }
+nav { display: flex; align-items: center; gap: 0.25rem; margin-left: 2.5rem; }
+nav a {
+  min-height: 2.5rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 5px;
+  color: var(--text-muted);
+  font-weight: 650;
+  text-decoration: none;
+}
+nav a:hover { background: var(--surface-raised); color: var(--text); }
+nav a.active { background: var(--accent-soft); color: var(--accent-text); }
+.topbar-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.8rem; }
+.actor-field { display: flex; align-items: center; gap: 0.5rem; }
+.actor-field label { color: var(--text-muted); font-size: 0.75rem; font-weight: 700; }
+.actor-field select { min-width: 10.5rem; }
+.identity { min-width: 9rem; padding-left: 0.8rem; border-left: 1px solid var(--border); }
+.identity strong, .identity span { display: block; }
+.identity strong { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; }
+.identity span { margin-top: 0.15rem; color: var(--text-muted); font-size: 0.68rem; }
+.mobile-menu { display: none; }
+main { min-height: calc(100vh - 4.75rem); }
+
+@media (max-width: 900px) {
+  .topbar { grid-template-columns: 1fr auto auto; min-height: 4rem; padding: 0 1rem; }
+  .mobile-menu { display: inline-grid; }
+  nav {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    display: none;
+    margin: 0;
+    padding: 0.65rem 1rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  nav.open { display: flex; }
+  nav a { flex: 1; text-align: center; }
+  .actor-field label, .identity { display: none; }
+  .actor-field select { min-width: 8rem; max-width: 34vw; }
+}
+
+@media (max-width: 560px) {
+  .brand small { display: none; }
+  .actor-field { display: none; }
+}
