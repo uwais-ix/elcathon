@@ -61,7 +61,7 @@ class BackendContractIntegrationTest {
         mvc.perform(get("/api/v1/session"))
             .andExpect(status().isUnauthorized())
             .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-            .andExpect(header().exists("X-Correlation-Id"))
+            .andExpect(header().stringValues("X-Correlation-Id", org.hamcrest.Matchers.iterableWithSize(1)))
             .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
 
         mvc.perform(get("/api/v1/session").header("X-Test-Actor", "unknown.actor"))

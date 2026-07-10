@@ -7,7 +7,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -82,7 +81,6 @@ public final class ApiProblemHandler {
         body.put("recovery", recovery);
         body.put("violations", new ArrayList<>(violations));
         return ResponseEntity.status(status)
-            .header(CorrelationFilter.HEADER, correlationId.toString())
             .contentType(MediaType.parseMediaType("application/problem+json"))
             .body(body);
     }
