@@ -1,0 +1,7 @@
+Light Maintenance Response - Curated Acceptance Source
+
+Critical incidents require an initial response within four hours.
+Unresolved critical incidents must be escalated within two hours.
+Every maintenance action must be recorded with an owner and completion time.
+Monthly service reviews must include response-time and escalation evidence.
+The supplier must identify delivery risks and a named mitigation owner.

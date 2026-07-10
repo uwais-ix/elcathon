@@ -28,6 +28,10 @@ tmp/
 node_modules/
 .venv/
 venv/
+playwright-report/
+test-results/
+blob-report/
+coverage/
 
 # IDE and OS noise.
 .vscode/

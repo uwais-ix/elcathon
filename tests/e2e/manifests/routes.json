@@ -1,0 +1,34 @@
+{
+  "active": [
+    {"id":"RT-01","path":"/streams","roles":["AUTHENTICATED"],"states":["S","L","E","D","F"]},
+    {"id":"RT-02","path":"/offers/new","roles":["AUTHOR"],"states":["S","L","E","D","F"]},
+    {"id":"RT-03","path":"/offers/:offerId/sources","roles":["AUTHOR"],"states":["S","L","E","D","F"]},
+    {"id":"RT-04","path":"/offers/:offerId/workspace","roles":["AUTHOR","REVIEWER"],"states":["S","L","E","D","F"]},
+    {"id":"RT-05","path":"/offers/:offerId/revisions/:revisionId","roles":["AUTHORIZED"],"states":["S","L","E","D","F"]},
+    {"id":"RT-06","path":"/offers/:offerId/compare/:baseId/:candidateId","roles":["REVIEWER"],"states":["S","L","E","D","F"]},
+    {"id":"RT-07","path":"/offers/:offerId/governance","roles":["REVIEWER","APPROVER"],"states":["S","L","E","D","F"]},
+    {"id":"RT-08","path":"/offers/:offerId/exports","roles":["APPROVER"],"states":["S","L","E","D","F"]},
+    {"id":"RT-09","path":"/offers/:offerId/trace","roles":["AUTHORIZED"],"states":["S","L","E","D","F"]},
+    {"id":"RT-10","path":"/admin/streams","roles":["ADMIN"],"states":["S","L","E","D","F"]},
+    {"id":"RT-11","path":"/admin/streams/:streamKey/versions/:streamVersionId","roles":["ADMIN"],"states":["S","L","E","D","F"]},
+    {"id":"RT-12","path":"/admin/users","roles":["ADMIN"],"states":["S","L","E","D","F"]},
+    {"id":"RT-13","path":"/offers","roles":["AUTHENTICATED"],"states":["S","L","E","D","F"]},
+    {"id":"RT-14","path":"/admin/audit","roles":["ADMIN"],"states":["S","L","E","D","F"]},
+    {"id":"RT-15","path":"/error","roles":["ANY"],"states":["S","L","E","D","F"]}
+  ],
+  "compatibility": [
+    {"id":"PW-RT-COMPAT-001","path":"/","disposition":"redirect:/streams"},
+    {"id":"PW-RT-COMPAT-002","path":"/admin","disposition":"redirect:/admin/streams"},
+    {"id":"PW-RT-COMPAT-003","path":"/**","disposition":"redirect:/streams"},
+    {"id":"PW-RT-RETIRE-001","path":"/stream/:key,/runs/:id","disposition":"removed"},
+    {"id":"PW-RT-RETIRE-002","path":"/document-viewer/:id","disposition":"removed"},
+    {"id":"PW-RT-RETIRE-003","path":"/admin/dashboard,/admin/analytics,/admin/domains","disposition":"removed"},
+    {"id":"PW-RT-RETIRE-004","path":"/admin/feedback,/admin/training","disposition":"removed"},
+    {"id":"PW-RT-RETIRE-005","path":"/admin/blueprints/**,/admin/graph","disposition":"removed"},
+    {"id":"PW-RT-RETIRE-006","path":"/admin/flows/**","disposition":"removed"},
+    {"id":"PW-RT-RETIRE-007","path":"/admin/flows/architecture,/admin/flows/pipeline,/admin/flows/training","disposition":"removed"},
+    {"id":"PW-RT-RETIRE-008","path":"/admin/document-config","disposition":"removed"},
+    {"id":"PW-RT-RETIRE-009","path":"/admin/users/:id","disposition":"removed"},
+    {"id":"PW-RT-RETIRE-010","path":"frontend-crafted","disposition":"removed"}
+  ]
+}

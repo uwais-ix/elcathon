@@ -1,0 +1,56 @@
+{
+  "key": "light-maintenance-response-v1",
+  "version": 1,
+  "promptVersion": "offer-draft-v1",
+  "skillVersion": "light-maintenance-v1",
+  "templateVersion": "light-maintenance-web-v1",
+  "contentUnits": [
+    {
+      "stableKey": "executive-summary",
+      "type": "SECTION",
+      "content": {
+        "heading": "Executive summary",
+        "text": "A governed maintenance service with measured response and escalation commitments."
+      },
+      "supportStatus": "SUPPORTED",
+      "sourceInputKey": "requirements",
+      "sourceLine": 3
+    },
+    {
+      "stableKey": "critical-response-sla",
+      "type": "COMMITMENT",
+      "content": {
+        "heading": "Critical response",
+        "text": "Initial response is provided within four hours for critical incidents."
+      },
+      "supportStatus": "SUPPORTED",
+      "sourceInputKey": "requirements",
+      "sourceLine": 3
+    },
+    {
+      "stableKey": "escalation-sla",
+      "type": "COMMITMENT",
+      "content": {
+        "heading": "Escalation",
+        "text": "Unresolved critical incidents are escalated within two hours."
+      },
+      "supportStatus": "SUPPORTED",
+      "sourceInputKey": "requirements",
+      "sourceLine": 4
+    },
+    {
+      "stableKey": "service-desk-price",
+      "type": "PRICING_ROW",
+      "content": {
+        "item": "Service desk coverage",
+        "unit": "month",
+        "quantity": 12,
+        "unitPrice": 1800,
+        "currency": "EUR"
+      },
+      "supportStatus": "SUPPORTED",
+      "sourceInputKey": "pricing",
+      "sourceLine": 2
+    }
+  ]
+}

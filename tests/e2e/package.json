@@ -2,12 +2,17 @@
   "name": "elcathon-e2e",
   "private": true,
   "scripts": {
-    "test": "playwright test",
+    "coverage:plan": "node scripts/verify-evidence.mjs --plan",
+    "coverage": "node scripts/verify-evidence.mjs",
+    "test": "npm run coverage && playwright test",
+    "test:browser": "playwright test --project=chromium",
+    "test:api": "playwright test --project=api",
     "test:headed": "playwright test --headed",
     "test:ui": "playwright test --ui",
     "install": "playwright install chromium"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
     "@playwright/test": "^1.52.0"
   }
 }

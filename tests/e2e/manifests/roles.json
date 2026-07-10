@@ -1,0 +1,11 @@
+{
+  "journeys": [
+    {"id":"PW-RJ-AUTHOR-001","actor":"author.alex"},
+    {"id":"PW-RJ-REVIEWER-001","actor":"reviewer.riley"},
+    {"id":"PW-RJ-APPROVER-001","actor":"approver.morgan"},
+    {"id":"PW-RJ-ADMIN-001","actor":"admin.sam"},
+    {"id":"PW-RJ-MULTIROLE-001","actor":"multi.taylor"},
+    {"id":"PW-RJ-DENIAL-001","actor":"wrong-role"},
+    {"id":"PW-RJ-SYSTEM-001","actor":"system-process"}
+  ]
+}
