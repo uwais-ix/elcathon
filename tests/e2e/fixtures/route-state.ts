@@ -279,9 +279,9 @@ export async function installRouteApi(page: Page, options: RouteApiOptions = {})
   const unhandled: string[] = [];
   let failureMatches = 0;
   let delayMatches = 0;
-  let releaseDelay = () => undefined;
+  let releaseDelay: () => void = () => {};
   const delayGate = new Promise<void>((resolve) => {
-    releaseDelay = resolve;
+    releaseDelay = () => resolve();
   });
 
   await page.route('**/api/v1/**', async (route) => {
@@ -439,7 +439,7 @@ function responseFor(method: string, path: string, actorSubject: string, view: R
       offerId: OFFER_ID,
       mode: 'REPLAY',
       status: 'SUCCEEDED',
-      generationPolicyVersionId: STREAM_VERSION.generationPolicyVersionId,
+      generationPolicyVersionId: STREAM_VERSION.generationPolicyVersionId!,
       replayPackageVersionId: STREAM_VERSION.replayPackageVersionId,
       inputHash: SHA,
       outputHash: SHA,
