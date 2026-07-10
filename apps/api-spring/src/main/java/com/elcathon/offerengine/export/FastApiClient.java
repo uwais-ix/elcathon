@@ -30,24 +30,13 @@ public class FastApiClient {
                 .body(ExportResponse.class);
 
             if (response == null) {
-                log.warn("FastAPI returned null response for run {}", runId);
-                return fallbackExport(runId);
+                throw new IllegalStateException("FastAPI returned no export response for run " + runId);
             }
 
             log.info("FastAPI produce succeeded for run {}", runId);
             return response;
         } catch (Exception e) {
-            log.warn("FastAPI call failed for run {}: {}. Using fallback export.", runId, e.getMessage());
-            return fallbackExport(runId);
+            throw new IllegalStateException("FastAPI export failed for run " + runId, e);
         }
-    }
-
-    private ExportResponse fallbackExport(UUID runId) {
-        log.info("Returning fallback export for run {}", runId);
-        return new ExportResponse(
-            "http://localhost:9000/elcathon-local/exports/fallback-%s.docx".formatted(runId),
-            "sha256-fallback-" + runId.toString().replace("-", ""),
-            Map.of("status", "fallback", "runId", runId.toString())
-        );
     }
 }

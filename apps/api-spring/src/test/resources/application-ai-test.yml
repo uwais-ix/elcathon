@@ -1,4 +1,0 @@
-spring:
-  ai:
-    provider: fixture
-    fallback-to-fixture: true
