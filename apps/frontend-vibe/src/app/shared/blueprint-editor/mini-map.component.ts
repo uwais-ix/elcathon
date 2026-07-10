@@ -14,7 +14,7 @@ import { BlueprintNode } from './blueprint.models';
             [attr.x]="toMapX(node.x)"
             [attr.y]="toMapY(node.y)"
             width="8" height="5"
-            [attr.fill]="node.color || '#585b70'"
+            [attr.fill]="node.color || '#8c8fa1'"
             rx="1.5" ry="1.5"
             class="mini-node"
             [class.selected]="node.id === selectedNodeId()"
@@ -27,7 +27,7 @@ import { BlueprintNode } from './blueprint.models';
           [attr.height]="viewBoxH()"
           class="mini-viewport"
           fill="none"
-          stroke="#89b4fa"
+          stroke="#1e66f5"
           stroke-width="1.5"
           rx="2" ry="2"
         />
@@ -40,8 +40,8 @@ import { BlueprintNode } from './blueprint.models';
       bottom: 12px;
       right: 12px;
       z-index: 50;
-      background: #181825;
-      border: 1px solid #313244;
+      background: #e6e9ef;
+      border: 1px solid #ccd0da;
       border-radius: 8px;
       padding: 6px;
       cursor: pointer;

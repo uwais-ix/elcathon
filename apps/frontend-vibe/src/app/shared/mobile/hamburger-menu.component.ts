@@ -65,7 +65,7 @@ export interface HamburgerItem {
       display: block;
       width: 20px;
       height: 2px;
-      background: #cdd6f4;
+      background: #4c4f69;
       border-radius: 2px;
       transition: all 0.2s ease;
     }
@@ -90,8 +90,8 @@ export interface HamburgerItem {
       left: -280px;
       width: 260px;
       height: 100vh;
-      background: #181825;
-      border-right: 1px solid #313244;
+      background: #e6e9ef;
+      border-right: 1px solid #ccd0da;
       z-index: 1000;
       transition: left 0.25s ease;
       display: flex;
@@ -101,19 +101,19 @@ export interface HamburgerItem {
     .hamburger-panel.open { left: 0; }
     .panel-header {
       padding: 1rem 1.25rem;
-      border-bottom: 1px solid #313244;
+      border-bottom: 1px solid #ccd0da;
       font-size: 0.85rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: #6c7086;
+      color: #9ca0b0;
     }
     .panel-item {
       display: flex;
       align-items: center;
       gap: 0.75rem;
       padding: 0.75rem 1.25rem;
-      color: #a6adc8;
+      color: #9ca0b0;
       text-decoration: none;
       font-size: 0.875rem;
       transition: all 0.15s;
@@ -121,11 +121,11 @@ export interface HamburgerItem {
     }
     .panel-item:hover {
       background: rgba(137, 180, 250, 0.1);
-      color: #cdd6f4;
+      color: #4c4f69;
     }
     .panel-active {
       background: rgba(137, 180, 250, 0.15);
-      color: #89b4fa;
+      color: #1e66f5;
       font-weight: 600;
     }
     .panel-item i {

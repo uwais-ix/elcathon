@@ -137,7 +137,7 @@ const SYSTEM_ARCHITECTURE_FLOW: FlowDiagram = {
       align-items: center;
       gap: 0.4rem;
       font-size: 0.85rem;
-      color: #89b4fa;
+      color: #1e66f5;
       text-decoration: none;
       padding: 0.35rem 0.6rem;
       border-radius: 6px;
@@ -145,10 +145,10 @@ const SYSTEM_ARCHITECTURE_FLOW: FlowDiagram = {
     }
     .back-link:hover { background: rgba(137, 180, 250, 0.1); }
     .header-info { flex: 1; }
-    .header-info h3 { margin: 0; font-size: 1.1rem; font-weight: 700; color: #cdd6f4; }
+    .header-info h3 { margin: 0; font-size: 1.1rem; font-weight: 700; color: #4c4f69; }
     .component-count {
       font-size: 0.8rem;
-      color: #6c7086;
+      color: #9ca0b0;
     }
     .legend-bar {
       display: flex;
@@ -156,8 +156,8 @@ const SYSTEM_ARCHITECTURE_FLOW: FlowDiagram = {
       gap: 1rem;
       margin-bottom: 0.5rem;
       padding: 0.4rem 0.75rem;
-      background: #181825;
-      border: 1px solid #313244;
+      background: #e6e9ef;
+      border: 1px solid #ccd0da;
       border-radius: 6px;
       flex-shrink: 0;
     }
@@ -166,16 +166,16 @@ const SYSTEM_ARCHITECTURE_FLOW: FlowDiagram = {
       align-items: center;
       gap: 0.4rem;
       font-size: 0.75rem;
-      color: #6c7086;
+      color: #9ca0b0;
     }
     .legend-swatch {
       width: 16px;
       height: 3px;
       border-radius: 2px;
     }
-    .legend-swatch.data { background: #89b4fa; }
-    .legend-swatch.control { background: #fab387; }
-    .legend-swatch.reference { background: #6c7086; }
+    .legend-swatch.data { background: #1e66f5; }
+    .legend-swatch.control { background: #fe640b; }
+    .legend-swatch.reference { background: #9ca0b0; }
     .flow-container { flex: 1; min-height: 400px; border-radius: 8px; overflow: hidden; }
   `],
 })

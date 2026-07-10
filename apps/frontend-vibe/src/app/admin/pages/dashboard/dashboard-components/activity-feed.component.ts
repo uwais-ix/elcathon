@@ -25,8 +25,8 @@ import { RecentActivity } from '../dashboard.models';
   `,
   styles: [`
     .activity-feed {
-      background: #181825;
-      border: 1px solid #313244;
+      background: #e6e9ef;
+      border: 1px solid #ccd0da;
       border-radius: 12px;
       padding: 1.25rem;
       height: 100%;
@@ -35,7 +35,7 @@ import { RecentActivity } from '../dashboard.models';
       margin: 0 0 1rem;
       font-size: 0.9rem;
       font-weight: 600;
-      color: #cdd6f4;
+      color: #4c4f69;
     }
     .feed-list {
       display: flex;
@@ -55,7 +55,7 @@ import { RecentActivity } from '../dashboard.models';
     .feed-item:hover { background: rgba(69,71,90,0.3); }
     .feed-item.new {
       background: rgba(137,180,250,0.08);
-      border-left: 2px solid #89b4fa;
+      border-left: 2px solid #1e66f5;
     }
     .feed-dot {
       width: 8px;
@@ -64,12 +64,12 @@ import { RecentActivity } from '../dashboard.models';
       margin-top: 6px;
       flex-shrink: 0;
     }
-    .feed-dot.create { background: #a6e3a1; }
-    .feed-dot.update { background: #89b4fa; }
-    .feed-dot.delete { background: #f38ba8; }
-    .feed-dot.export { background: #fab387; }
-    .feed-dot.login, .feed-dot.logout { background: #cba6f7; }
-    .feed-dot.default { background: #6c7086; }
+    .feed-dot.create { background: #40a02b; }
+    .feed-dot.update { background: #1e66f5; }
+    .feed-dot.delete { background: #d20f39; }
+    .feed-dot.export { background: #fe640b; }
+    .feed-dot.login, .feed-dot.logout { background: #8839ef; }
+    .feed-dot.default { background: #9ca0b0; }
     .feed-content {
       flex: 1;
       min-width: 0;
@@ -80,29 +80,29 @@ import { RecentActivity } from '../dashboard.models';
     .feed-action {
       font-size: 0.8rem;
       font-weight: 600;
-      color: #cdd6f4;
+      color: #4c4f69;
       text-transform: uppercase;
       letter-spacing: 0.03em;
     }
     .feed-entity {
       font-size: 0.75rem;
-      color: #6c7086;
+      color: #9ca0b0;
     }
     .feed-summary {
       font-size: 0.8rem;
-      color: #a6adc8;
+      color: #9ca0b0;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .feed-time {
       font-size: 0.7rem;
-      color: #585b70;
+      color: #8c8fa1;
       white-space: nowrap;
       flex-shrink: 0;
     }
     .feed-empty {
-      color: #585b70;
+      color: #8c8fa1;
       text-align: center;
       padding: 2rem 0;
       font-size: 0.85rem;

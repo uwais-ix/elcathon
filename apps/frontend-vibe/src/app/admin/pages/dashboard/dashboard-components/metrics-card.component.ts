@@ -23,8 +23,8 @@ import { CommonModule } from '@angular/common';
   `,
   styles: [`
     .metrics-card {
-      background: #181825;
-      border: 1px solid #313244;
+      background: #e6e9ef;
+      border: 1px solid #ccd0da;
       border-radius: 12px;
       padding: 1.25rem;
       display: flex;
@@ -33,7 +33,7 @@ import { CommonModule } from '@angular/common';
       transition: border-color 0.2s, box-shadow 0.2s;
     }
     .metrics-card:hover {
-      border-color: #45475a;
+      border-color: #bcc0cc;
       box-shadow: 0 4px 12px rgba(0,0,0,0.3);
     }
     .card-icon {
@@ -46,23 +46,23 @@ import { CommonModule } from '@angular/common';
       font-size: 1.25rem;
       flex-shrink: 0;
     }
-    .blue .card-icon { background: rgba(137,180,250,0.15); color: #89b4fa; }
-    .green .card-icon { background: rgba(166,227,161,0.15); color: #a6e3a1; }
-    .peach .card-icon { background: rgba(250,179,135,0.15); color: #fab387; }
-    .red .card-icon { background: rgba(243,139,168,0.15); color: #f38ba8; }
-    .mauve .card-icon { background: rgba(203,166,247,0.15); color: #cba6f7; }
-    .teal .card-icon { background: rgba(148,226,213,0.15); color: #94e2d5; }
+    .blue .card-icon { background: rgba(137,180,250,0.15); color: #1e66f5; }
+    .green .card-icon { background: rgba(166,227,161,0.15); color: #40a02b; }
+    .peach .card-icon { background: rgba(250,179,135,0.15); color: #fe640b; }
+    .red .card-icon { background: rgba(243,139,168,0.15); color: #d20f39; }
+    .mauve .card-icon { background: rgba(203,166,247,0.15); color: #8839ef; }
+    .teal .card-icon { background: rgba(148,226,213,0.15); color: #179299; }
     .card-body { flex: 1; min-width: 0; }
     .card-value {
       font-size: 1.75rem;
       font-weight: 700;
-      color: #cdd6f4;
+      color: #4c4f69;
       line-height: 1.2;
       font-variant-numeric: tabular-nums;
     }
     .card-label {
       font-size: 0.8rem;
-      color: #6c7086;
+      color: #9ca0b0;
       margin-top: 0.15rem;
       text-transform: uppercase;
       letter-spacing: 0.04em;
@@ -72,8 +72,8 @@ import { CommonModule } from '@angular/common';
       font-size: 0.8rem;
       font-weight: 600;
     }
-    .card-trend .up { color: #a6e3a1; }
-    .card-trend .down { color: #f38ba8; }
+    .card-trend .up { color: #40a02b; }
+    .card-trend .down { color: #d20f39; }
   `]
 })
 export class MetricsCardComponent implements OnChanges {

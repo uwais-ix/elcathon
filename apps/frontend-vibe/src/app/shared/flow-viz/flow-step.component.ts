@@ -97,11 +97,11 @@ export class FlowStepComponent {
 
   statusColor(status: string): string {
     const colors: Record<string, string> = {
-      pending: '#585b70', running: '#89b4fa', completed: '#a6e3a1',
-      failed: '#f38ba8', skipped: '#585b70', warning: '#f9e2af',
-      approved: '#a6e3a1', rejected: '#f38ba8',
+      pending: '#8c8fa1', running: '#1e66f5', completed: '#40a02b',
+      failed: '#d20f39', skipped: '#8c8fa1', warning: '#df8e1d',
+      approved: '#40a02b', rejected: '#d20f39',
     };
-    return colors[status] || '#585b70';
+    return colors[status] || '#8c8fa1';
   }
 
   formatDuration(ms: number): string {

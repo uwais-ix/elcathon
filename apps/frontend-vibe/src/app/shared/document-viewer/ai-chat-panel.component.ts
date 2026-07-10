@@ -167,8 +167,8 @@ import { DocumentViewerService } from './document-viewer.service';
   styles: [`
     :host ::ng-deep {
       .p-drawer {
-        background: #1e1e2e;
-        border-left: 1px solid #313244;
+        background: #eff1f5;
+        border-left: 1px solid #ccd0da;
       }
       .p-drawer-content {
         padding: 0;
@@ -178,29 +178,29 @@ import { DocumentViewerService } from './document-viewer.service';
         flex-direction: column;
       }
       [pTextarea] {
-        background: #181825;
-        border-color: #313244;
-        color: #cdd6f4;
+        background: #e6e9ef;
+        border-color: #ccd0da;
+        color: #4c4f69;
         font-size: 0.8rem;
         width: 100%;
         border-radius: 6px;
         padding: 0.5rem;
       }
       [pTextarea]:focus {
-        border-color: #89b4fa;
+        border-color: #1e66f5;
         outline: none;
       }
 
       .p-button.p-button-text {
-        color: #a6adc8;
+        color: #9ca0b0;
       }
       .p-button.p-button-text:hover {
-        color: #cdd6f4;
+        color: #4c4f69;
         background: rgba(137, 180, 250, 0.1);
       }
 
       .feedback-given {
-        color: #89b4fa !important;
+        color: #1e66f5 !important;
       }
     }
 
@@ -215,19 +215,19 @@ import { DocumentViewerService } from './document-viewer.service';
       align-items: center;
       gap: 0.5rem;
       padding: 0.75rem;
-      border-bottom: 1px solid #313244;
+      border-bottom: 1px solid #ccd0da;
       flex-shrink: 0;
 
       .ai-avatar {
         width: 28px;
         height: 28px;
         border-radius: 50%;
-        background: linear-gradient(135deg, #89b4fa, #cba6f7);
+        background: linear-gradient(135deg, #1e66f5, #8839ef);
         display: flex;
         align-items: center;
         justify-content: center;
         font-size: 0.75rem;
-        color: #1e1e2e;
+        color: #eff1f5;
         font-weight: 700;
         flex-shrink: 0;
       }
@@ -236,7 +236,7 @@ import { DocumentViewerService } from './document-viewer.service';
         margin: 0;
         font-size: 0.9rem;
         font-weight: 600;
-        color: #cdd6f4;
+        color: #4c4f69;
       }
 
       .ai-panel-close {
@@ -247,14 +247,14 @@ import { DocumentViewerService } from './document-viewer.service';
     .ai-context-bar {
       padding: 0.5rem 0.75rem;
       background: rgba(137, 180, 250, 0.08);
-      border-bottom: 1px solid #313244;
+      border-bottom: 1px solid #ccd0da;
       font-size: 0.78rem;
-      color: #a6adc8;
+      color: #9ca0b0;
       flex-shrink: 0;
 
       .context-label {
         font-weight: 600;
-        color: #89b4fa;
+        color: #1e66f5;
       }
     }
 
@@ -287,13 +287,13 @@ import { DocumentViewerService } from './document-viewer.service';
         font-weight: 700;
 
         &.user-avatar {
-          background: #313244;
-          color: #cdd6f4;
+          background: #ccd0da;
+          color: #4c4f69;
         }
 
         &.ai-avatar {
-          background: linear-gradient(135deg, #89b4fa, #cba6f7);
-          color: #1e1e2e;
+          background: linear-gradient(135deg, #1e66f5, #8839ef);
+          color: #eff1f5;
         }
       }
 
@@ -305,15 +305,15 @@ import { DocumentViewerService } from './document-viewer.service';
         line-height: 1.45;
 
         &.user-bubble {
-          background: #89b4fa;
-          color: #1e1e2e;
+          background: #1e66f5;
+          color: #eff1f5;
           border-bottom-right-radius: 2px;
         }
 
         &.ai-bubble {
-          background: #181825;
-          color: #cdd6f4;
-          border: 1px solid #313244;
+          background: #e6e9ef;
+          color: #4c4f69;
+          border: 1px solid #ccd0da;
           border-bottom-left-radius: 2px;
         }
 
@@ -357,12 +357,12 @@ import { DocumentViewerService } from './document-viewer.service';
       .sug-title {
         font-weight: 600;
         font-size: 0.78rem;
-        color: #cdd6f4;
+        color: #4c4f69;
       }
 
       .sug-desc {
         font-size: 0.72rem;
-        color: #6c7086;
+        color: #9ca0b0;
         margin-top: 1px;
       }
 
@@ -375,7 +375,7 @@ import { DocumentViewerService } from './document-viewer.service';
 
     .ai-input-area {
       padding: 0.75rem;
-      border-top: 1px solid #313244;
+      border-top: 1px solid #ccd0da;
       flex-shrink: 0;
 
       .input-row {
@@ -393,14 +393,14 @@ import { DocumentViewerService } from './document-viewer.service';
     .ai-welcome {
       text-align: center;
       padding: 1.5rem 1rem;
-      color: #6c7086;
+      color: #9ca0b0;
       font-size: 0.8rem;
       line-height: 1.5;
 
       .welcome-icon {
         font-size: 2rem;
         margin-bottom: 0.75rem;
-        color: #89b4fa;
+        color: #1e66f5;
         opacity: 0.5;
       }
 
@@ -413,7 +413,7 @@ import { DocumentViewerService } from './document-viewer.service';
 
         span {
           font-size: 0.72rem;
-          color: #6c7086;
+          color: #9ca0b0;
           margin-bottom: 0.25rem;
         }
       }
@@ -428,7 +428,7 @@ import { DocumentViewerService } from './document-viewer.service';
         width: 6px;
         height: 6px;
         border-radius: 50%;
-        background: #6c7086;
+        background: #9ca0b0;
         animation: typing 1.4s infinite;
 
         &:nth-child(2) { animation-delay: 0.2s; }

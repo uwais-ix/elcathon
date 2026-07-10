@@ -87,20 +87,20 @@ import { ErrorService } from '../../../shared/error-handling/error.service';
       .page-header h2 { font-size: 1.25rem; }
     }
     .domain-card {
-      background: #1e1e2e; border: 1px solid #313244; border-radius: 8px;
+      background: #eff1f5; border: 1px solid #ccd0da; border-radius: 8px;
       padding: 0.875rem 1rem; display: flex; flex-direction: column; gap: 0.375rem;
     }
     .domain-card__header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-    .domain-card__desc { font-size: 0.8125rem; color: #6c7086; }
-    .domain-card__footer { display: flex; align-items: center; justify-content: space-between; font-size: 0.75rem; color: #6c7086; padding-top: 0.375rem; border-top: 1px solid #313244; }
-    .empty-mobile { text-align: center; padding: 2rem; color: #6c7086; }
+    .domain-card__desc { font-size: 0.8125rem; color: #9ca0b0; }
+    .domain-card__footer { display: flex; align-items: center; justify-content: space-between; font-size: 0.75rem; color: #9ca0b0; padding-top: 0.375rem; border-top: 1px solid #ccd0da; }
+    .empty-mobile { text-align: center; padding: 2rem; color: #9ca0b0; }
     .dialog-form { display: flex; flex-direction: column; gap: 1rem; }
     .field { display: flex; flex-direction: column; gap: 0.35rem; }
-    .field label { font-weight: 600; font-size: 0.85rem; color: #a6adc8; }
+    .field label { font-weight: 600; font-size: 0.85rem; color: #9ca0b0; }
     .w-full { width: 100%; }
     .text-center { text-align: center; }
     .p-4 { padding: 1rem; }
-    code { background: #313244; padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
+    code { background: #ccd0da; padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
   `],
 })
 export class AdminDomainListComponent implements OnInit, OnDestroy {

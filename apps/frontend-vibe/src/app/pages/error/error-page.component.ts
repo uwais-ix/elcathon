@@ -38,18 +38,18 @@ import { RetryButtonComponent } from '../../shared/error-handling/retry-button.c
       margin: 0 0 0.5rem;
       font-size: 1.5rem;
       font-weight: 700;
-      color: #cdd6f4;
+      color: #4c4f69;
     }
     .error-page__message {
       margin: 0 0 0.5rem;
-      color: #a6adc8;
+      color: #9ca0b0;
       font-size: 1rem;
       max-width: 400px;
     }
     .error-page__ref {
       margin: 0 0 1.5rem;
       font-size: 0.8rem;
-      color: #6c7086;
+      color: #9ca0b0;
       font-family: monospace;
     }
     .error-page__actions {
@@ -69,8 +69,8 @@ import { RetryButtonComponent } from '../../shared/error-handling/retry-button.c
       transition: all 0.15s;
     }
     .btn--primary {
-      background: #89b4fa;
-      color: #1e1e2e;
+      background: #1e66f5;
+      color: #eff1f5;
     }
     .btn--primary:hover {
       background: #74c7ec;

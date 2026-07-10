@@ -80,7 +80,7 @@ import { FlowDiagram, FlowStep } from '../../../shared/flow-viz/flow-viz.models'
       align-items: center;
       gap: 0.4rem;
       font-size: 0.85rem;
-      color: #89b4fa;
+      color: #1e66f5;
       text-decoration: none;
       padding: 0.35rem 0.6rem;
       border-radius: 6px;
@@ -88,18 +88,18 @@ import { FlowDiagram, FlowStep } from '../../../shared/flow-viz/flow-viz.models'
     }
     .back-link:hover { background: rgba(137, 180, 250, 0.1); }
     .header-info { flex: 1; display: flex; align-items: center; gap: 0.75rem; }
-    .header-info h3 { margin: 0; font-size: 1.1rem; font-weight: 700; color: #cdd6f4; }
+    .header-info h3 { margin: 0; font-size: 1.1rem; font-weight: 700; color: #4c4f69; }
     .stream-badge {
       font-size: 0.72rem;
       padding: 0.2rem 0.5rem;
       background: rgba(137, 180, 250, 0.15);
-      color: #89b4fa;
+      color: #1e66f5;
       border-radius: 4px;
       font-weight: 600;
     }
     .flow-step-indicator {
       font-size: 0.8rem;
-      color: #6c7086;
+      color: #9ca0b0;
     }
     .flow-container {
       flex: 1;
@@ -113,8 +113,8 @@ import { FlowDiagram, FlowStep } from '../../../shared/flow-viz/flow-viz.models'
       top: 0;
       width: 320px;
       height: 100%;
-      background: #181825;
-      border-left: 1px solid #313244;
+      background: #e6e9ef;
+      border-left: 1px solid #ccd0da;
       display: flex;
       flex-direction: column;
       z-index: 10;
@@ -129,19 +129,19 @@ import { FlowDiagram, FlowStep } from '../../../shared/flow-viz/flow-viz.models'
       align-items: center;
       justify-content: space-between;
       padding: 1rem;
-      border-bottom: 1px solid #313244;
+      border-bottom: 1px solid #ccd0da;
     }
-    .detail-header h4 { margin: 0; font-size: 0.95rem; font-weight: 600; color: #cdd6f4; }
+    .detail-header h4 { margin: 0; font-size: 0.95rem; font-weight: 600; color: #4c4f69; }
     .detail-close {
       background: none;
       border: none;
-      color: #6c7086;
+      color: #9ca0b0;
       font-size: 1.2rem;
       cursor: pointer;
       padding: 0;
       line-height: 1;
     }
-    .detail-close:hover { color: #cdd6f4; }
+    .detail-close:hover { color: #4c4f69; }
     .detail-body { flex: 1; padding: 1rem; overflow-y: auto; }
     .detail-row {
       display: flex;
@@ -151,14 +151,14 @@ import { FlowDiagram, FlowStep } from '../../../shared/flow-viz/flow-viz.models'
     }
     .detail-label {
       font-size: 0.7rem;
-      color: #6c7086;
+      color: #9ca0b0;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       font-weight: 600;
     }
     .detail-value {
       font-size: 0.85rem;
-      color: #cdd6f4;
+      color: #4c4f69;
     }
     .detail-section {
       margin-top: 1rem;
@@ -175,7 +175,7 @@ import { FlowDiagram, FlowStep } from '../../../shared/flow-viz/flow-viz.models'
       background: rgba(137, 180, 250, 0.1);
       border: 1px solid rgba(137, 180, 250, 0.2);
       border-radius: 4px;
-      color: #a6adc8;
+      color: #9ca0b0;
     }
   `],
 })
@@ -213,9 +213,9 @@ export class StreamExecutionFlowComponent implements OnInit {
 
   statusColor(status: string): string {
     const colors: Record<string, string> = {
-      pending: '#585b70', running: '#89b4fa', completed: '#a6e3a1',
-      failed: '#f38ba8', approved: '#a6e3a1', rejected: '#f38ba8',
+      pending: '#8c8fa1', running: '#1e66f5', completed: '#40a02b',
+      failed: '#d20f39', approved: '#40a02b', rejected: '#d20f39',
     };
-    return colors[status] || '#585b70';
+    return colors[status] || '#8c8fa1';
   }
 }

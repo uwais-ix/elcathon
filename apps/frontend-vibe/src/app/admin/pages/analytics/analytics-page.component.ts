@@ -29,26 +29,26 @@ interface FeedbackTrend {
             <svg *ngIf="feedbackTrends.length > 0" [attr.viewBox]="'0 0 ' + svgW + ' ' + svgH" class="chart-svg">
               <defs>
                 <linearGradient id="lineFill" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stop-color="#89b4fa" stop-opacity="0.25"/>
-                  <stop offset="100%" stop-color="#89b4fa" stop-opacity="0"/>
+                  <stop offset="0%" stop-color="#1e66f5" stop-opacity="0.25"/>
+                  <stop offset="100%" stop-color="#1e66f5" stop-opacity="0"/>
                 </linearGradient>
               </defs>
               <!-- grid -->
               <line *ngFor="let gy of gridY" [attr.x1]="padL" [attr.y1]="gy"
-                [attr.x2]="svgW - padR" [attr.y2]="gy" stroke="#313244" stroke-width="0.5"/>
+                [attr.x2]="svgW - padR" [attr.y2]="gy" stroke="#ccd0da" stroke-width="0.5"/>
               <!-- area -->
               <path [attr.d]="areaPath" fill="url(#lineFill)"/>
               <!-- line -->
-              <path [attr.d]="linePath" fill="none" stroke="#89b4fa" stroke-width="2"/>
+              <path [attr.d]="linePath" fill="none" stroke="#1e66f5" stroke-width="2"/>
               <!-- dots -->
               <circle *ngFor="let pt of linePoints" [attr.cx]="pt.x" [attr.cy]="pt.y"
-                r="3" fill="#89b4fa" stroke="#181825" stroke-width="1.5"/>
+                r="3" fill="#1e66f5" stroke="#e6e9ef" stroke-width="1.5"/>
               <!-- y labels -->
               <text *ngFor="let ly of labelY" [attr.x]="padL - 6" [attr.y]="ly.y"
-                text-anchor="end" fill="#585b70" font-size="8">{{ ly.label }}</text>
+                text-anchor="end" fill="#8c8fa1" font-size="8">{{ ly.label }}</text>
               <!-- x labels -->
               <text *ngFor="let lx of labelX" [attr.x]="lx.x" [attr.y]="svgH - 4"
-                text-anchor="middle" fill="#585b70" font-size="7">{{ lx.label }}</text>
+                text-anchor="middle" fill="#8c8fa1" font-size="7">{{ lx.label }}</text>
             </svg>
             <div *ngIf="feedbackTrends.length === 0" class="empty-chart">No feedback data</div>
           </div>
@@ -71,12 +71,12 @@ interface FeedbackTrend {
         <h3>Suggestion Effectiveness</h3>
         <div class="chart-box">
           <svg [attr.viewBox]="'0 0 400 80'" class="chart-svg">
-            <rect x="0" y="10" width="400" height="20" rx="10" fill="#313244"/>
+            <rect x="0" y="10" width="400" height="20" rx="10" fill="#ccd0da"/>
             <rect x="0" y="10" [attr.width]="acceptanceBar" height="20" rx="10"
-              fill="#a6e3a1" opacity="0.8">
+              fill="#40a02b" opacity="0.8">
               <animate attributeName="width" [attr.from]="0" [attr.to]="acceptanceBar" dur="1s" fill="freeze"/>
             </rect>
-            <text x="200" y="24" text-anchor="middle" fill="#1e1e2e" font-size="11" font-weight="700">
+            <text x="200" y="24" text-anchor="middle" fill="#eff1f5" font-size="11" font-weight="700">
               {{ acceptancePercent }}% Acceptance Rate
             </text>
           </svg>
@@ -94,31 +94,31 @@ interface FeedbackTrend {
     .grid-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
     @media (max-width: 800px) { .grid-2col { grid-template-columns: 1fr; } }
     .analytics-card {
-      background: #181825; border: 1px solid #313244; border-radius: 12px;
+      background: #e6e9ef; border: 1px solid #ccd0da; border-radius: 12px;
       padding: 1.25rem;
     }
     .analytics-card h3 {
-      margin: 0 0 1rem; font-size: 0.9rem; font-weight: 600; color: #cdd6f4;
+      margin: 0 0 1rem; font-size: 0.9rem; font-weight: 600; color: #4c4f69;
     }
     .chart-box { width: 100%; }
     .chart-svg { width: 100%; height: auto; }
-    .empty-chart { color: #585b70; text-align: center; padding: 3rem 0; }
+    .empty-chart { color: #8c8fa1; text-align: center; padding: 3rem 0; }
     .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
     .stat-item {
       background: rgba(69,71,90,0.3); border-radius: 8px; padding: 1rem;
       text-align: center;
     }
     .stat-value {
-      display: block; font-size: 1.5rem; font-weight: 700; color: #cdd6f4;
+      display: block; font-size: 1.5rem; font-weight: 700; color: #4c4f69;
       font-variant-numeric: tabular-nums;
     }
     .stat-label {
-      display: block; font-size: 0.75rem; color: #6c7086; margin-top: 0.25rem;
+      display: block; font-size: 0.75rem; color: #9ca0b0; margin-top: 0.25rem;
       text-transform: uppercase; letter-spacing: 0.03em;
     }
     .acceptance-labels {
       display: flex; justify-content: space-between; margin-top: 0.5rem;
-      font-size: 0.75rem; color: #6c7086;
+      font-size: 0.75rem; color: #9ca0b0;
     }
   `],
 })

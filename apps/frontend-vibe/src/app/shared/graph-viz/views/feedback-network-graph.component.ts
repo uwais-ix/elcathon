@@ -14,18 +14,18 @@ import { GraphData, GraphNode, GraphEdge } from '../graph-viz.models';
       display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem;
     }
     .graph-page-header h3 { margin: 0; font-size: 1.1rem; font-weight: 600; }
-    .graph-subtitle { font-size: 0.8rem; color: #6c7086; }
+    .graph-subtitle { font-size: 0.8rem; color: #9ca0b0; }
     .graph-control-bar {
       display: flex; align-items: center; gap: 0.75rem;
       margin-bottom: 0.75rem; padding: 0.5rem 0.75rem;
-      background: #181825; border-radius: 6px; border: 1px solid #313244;
+      background: #e6e9ef; border-radius: 6px; border: 1px solid #ccd0da;
     }
-    .filter-label { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: #6c7086; }
+    .filter-label { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: #9ca0b0; }
     .filter-select {
-      background: transparent; border: 1px solid #313244; color: #cdd6f4;
+      background: transparent; border: 1px solid #ccd0da; color: #4c4f69;
       border-radius: 4px; padding: 0.25rem 0.5rem; font-size: 0.8rem;
     }
-    .feedback-stats { margin-left: auto; font-size: 0.75rem; color: #6c7086; }
+    .feedback-stats { margin-left: auto; font-size: 0.75rem; color: #9ca0b0; }
     .graph-container { flex: 1; min-height: 500px; border-radius: 8px; overflow: hidden; }
   `],
 })

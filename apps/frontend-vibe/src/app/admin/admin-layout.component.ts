@@ -60,15 +60,15 @@ interface NavItem {
     }
     .admin-sidebar {
       width: 220px;
-      background: #181825;
-      border-right: 1px solid #313244;
+      background: #e6e9ef;
+      border-right: 1px solid #ccd0da;
       display: flex;
       flex-direction: column;
       flex-shrink: 0;
     }
     .sidebar-header {
       padding: 1rem 1.25rem;
-      border-bottom: 1px solid #313244;
+      border-bottom: 1px solid #ccd0da;
     }
     .sidebar-header h3 {
       margin: 0;
@@ -76,7 +76,7 @@ interface NavItem {
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: #6c7086;
+      color: #9ca0b0;
     }
     .sidebar-nav {
       flex: 1;
@@ -87,7 +87,7 @@ interface NavItem {
     }
     .sidebar-footer {
       padding: 0.5rem;
-      border-top: 1px solid #313244;
+      border-top: 1px solid #ccd0da;
     }
     .nav-item {
       display: flex;
@@ -95,18 +95,18 @@ interface NavItem {
       gap: 0.75rem;
       padding: 0.6rem 0.75rem;
       border-radius: 6px;
-      color: #a6adc8;
+      color: #9ca0b0;
       text-decoration: none;
       font-size: 0.875rem;
       transition: all 0.15s ease;
     }
     .nav-item:hover {
       background: rgba(137, 180, 250, 0.1);
-      color: #cdd6f4;
+      color: #4c4f69;
     }
     .nav-active {
       background: rgba(137, 180, 250, 0.15);
-      color: #89b4fa;
+      color: #1e66f5;
       font-weight: 600;
     }
     .nav-item i {
@@ -126,8 +126,8 @@ interface NavItem {
       gap: 0.5rem;
       padding: 0 0.75rem;
       height: 48px;
-      border-bottom: 1px solid #313244;
-      background: #181825;
+      border-bottom: 1px solid #ccd0da;
+      background: #e6e9ef;
     }
     .admin-mobile-header h3 {
       margin: 0;
@@ -135,7 +135,7 @@ interface NavItem {
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: #6c7086;
+      color: #9ca0b0;
     }
     @media (max-width: 768px) {
       .admin-sidebar { display: none; }

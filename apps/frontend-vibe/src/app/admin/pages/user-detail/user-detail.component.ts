@@ -74,7 +74,7 @@ import { ErrorService } from '../../../shared/error-handling/error.service';
     @media (max-width: 768px) { .detail-grid { grid-template-columns: 1fr; } }
     .detail-form { display: flex; flex-direction: column; gap: 1rem; }
     .field { display: flex; flex-direction: column; gap: 0.35rem; }
-    .field label { font-weight: 600; font-size: 0.85rem; color: #a6adc8; }
+    .field label { font-weight: 600; font-size: 0.85rem; color: #9ca0b0; }
     .w-full { width: 100%; }
     .form-actions { display: flex; gap: 0.75rem; padding-top: 0.5rem; flex-wrap: wrap; }
     .mb-3 { margin-bottom: 1rem; }

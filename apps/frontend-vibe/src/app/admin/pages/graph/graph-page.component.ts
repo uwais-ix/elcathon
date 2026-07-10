@@ -33,12 +33,12 @@ import { FeedbackNetworkGraphComponent } from '../../../shared/graph-viz/views/f
     .graph-tabs { display: flex; gap: 0.25rem; flex-wrap: wrap; }
     .tab-btn {
       display: flex; align-items: center; gap: 0.4rem;
-      padding: 0.5rem 1rem; border: 1px solid #313244;
-      background: transparent; color: #a6adc8; border-radius: 6px;
+      padding: 0.5rem 1rem; border: 1px solid #ccd0da;
+      background: transparent; color: #9ca0b0; border-radius: 6px;
       font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease;
     }
-    .tab-btn:hover { background: rgba(137, 180, 250, 0.1); color: #cdd6f4; }
-    .tab-btn.active { background: rgba(137, 180, 250, 0.15); border-color: #89b4fa; color: #89b4fa; }
+    .tab-btn:hover { background: rgba(137, 180, 250, 0.1); color: #4c4f69; }
+    .tab-btn.active { background: rgba(137, 180, 250, 0.15); border-color: #1e66f5; color: #1e66f5; }
     @media (max-width: 480px) { .tab-label { display: none; } }
     .graph-viewport { flex: 1; min-height: 0; border-radius: 8px; overflow: hidden; }
   `],

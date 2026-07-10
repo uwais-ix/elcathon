@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject, Observable, timer } from 'rxjs';
 
 export interface AppError {
   message: string;
@@ -11,12 +11,12 @@ export interface AppError {
 @Injectable({ providedIn: 'root' })
 export class ErrorService {
   private errorSubject = new BehaviorSubject<AppError | null>(null);
-  error$: Observable<AppError | null> = this.errorSubject.asObservable();
+  error$ = this.errorSubject.asObservable();
 
   private loadingSubject = new BehaviorSubject<boolean>(false);
-  loading$: Observable<boolean> = this.loadingSubject.asObservable();
+  loading$ = this.loadingSubject.asObservable();
 
-  private loadingTimeout: ReturnType<typeof setTimeout> | null = null;
+  private pendingRequests = 0;
 
   showError(message: string, status?: number, correlationId?: string): void {
     this.errorSubject.next({ message, status, correlationId, timestamp: new Date() });
@@ -26,17 +26,26 @@ export class ErrorService {
     this.errorSubject.next(null);
   }
 
-  setLoading(loading: boolean): void {
-    if (this.loadingTimeout) {
-      clearTimeout(this.loadingTimeout);
-      this.loadingTimeout = null;
+  requestStarted(): void {
+    this.pendingRequests++;
+    if (this.pendingRequests > 0) {
+      this.loadingSubject.next(true);
     }
-    if (loading) {
-      this.loadingTimeout = setTimeout(() => {
-        this.loadingSubject.next(true);
-      }, 500);
-    } else {
+  }
+
+  requestFinished(): void {
+    this.pendingRequests = Math.max(0, this.pendingRequests - 1);
+    if (this.pendingRequests === 0) {
       this.loadingSubject.next(false);
+    }
+  }
+
+  // Legacy alias for component compatibility
+  setLoading(state: boolean): void {
+    if (state) {
+      this.requestStarted();
+    } else {
+      this.requestFinished();
     }
   }
 }

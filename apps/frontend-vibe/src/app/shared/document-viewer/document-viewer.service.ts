@@ -141,7 +141,7 @@ export class DocumentViewerService {
         style: {
           bold: rIdx === 0,
           fontSize: rIdx === 0 ? 13 : 12,
-          color: '#cdd6f4',
+          color: '#4c4f69',
         },
       })),
     );

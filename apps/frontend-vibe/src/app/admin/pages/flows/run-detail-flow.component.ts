@@ -45,7 +45,7 @@ import { FlowDiagram, FlowStep } from '../../../shared/flow-viz/flow-viz.models'
       align-items: center;
       gap: 0.4rem;
       font-size: 0.85rem;
-      color: #89b4fa;
+      color: #1e66f5;
       text-decoration: none;
       padding: 0.35rem 0.6rem;
       border-radius: 6px;
@@ -53,12 +53,12 @@ import { FlowDiagram, FlowStep } from '../../../shared/flow-viz/flow-viz.models'
     }
     .back-link:hover { background: rgba(137, 180, 250, 0.1); }
     .header-info { flex: 1; display: flex; align-items: center; gap: 0.75rem; }
-    .header-info h3 { margin: 0; font-size: 1.1rem; font-weight: 700; color: #cdd6f4; }
+    .header-info h3 { margin: 0; font-size: 1.1rem; font-weight: 700; color: #4c4f69; }
     .run-badge {
       font-size: 0.72rem;
       padding: 0.2rem 0.5rem;
       background: rgba(166, 227, 161, 0.15);
-      color: #a6e3a1;
+      color: #40a02b;
       border-radius: 4px;
       font-weight: 600;
     }
@@ -70,12 +70,12 @@ import { FlowDiagram, FlowStep } from '../../../shared/flow-viz/flow-viz.models'
     }
     .status-badge.running {
       background: rgba(137, 180, 250, 0.15);
-      color: #89b4fa;
+      color: #1e66f5;
       animation: pulse-badge 1.5s ease-in-out infinite;
     }
     .status-badge.completed {
       background: rgba(166, 227, 161, 0.15);
-      color: #a6e3a1;
+      color: #40a02b;
     }
     @keyframes pulse-badge {
       0%, 100% { opacity: 1; }

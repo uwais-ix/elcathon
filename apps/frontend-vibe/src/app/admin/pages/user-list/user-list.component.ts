@@ -108,20 +108,20 @@ import { ErrorService } from '../../../shared/error-handling/error.service';
       .page-header h2 { font-size: 1.25rem; }
     }
     .user-card {
-      background: #1e1e2e; border: 1px solid #313244; border-radius: 8px;
+      background: #eff1f5; border: 1px solid #ccd0da; border-radius: 8px;
       padding: 0.875rem 1rem; cursor: pointer; transition: border-color 0.15s;
       display: flex; flex-direction: column; gap: 0.375rem;
     }
-    .user-card:hover { border-color: #89b4fa; }
+    .user-card:hover { border-color: #1e66f5; }
     .user-card__header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-    .user-card__header strong { font-size: 0.9375rem; color: #cdd6f4; }
-    .user-card__email { font-size: 0.8125rem; color: #6c7086; }
-    .user-card__footer { display: flex; align-items: center; gap: 0.75rem; font-size: 0.75rem; color: #6c7086; padding-top: 0.375rem; border-top: 1px solid #313244; }
-    .empty-mobile { text-align: center; padding: 2rem; color: #6c7086; }
+    .user-card__header strong { font-size: 0.9375rem; color: #4c4f69; }
+    .user-card__email { font-size: 0.8125rem; color: #9ca0b0; }
+    .user-card__footer { display: flex; align-items: center; gap: 0.75rem; font-size: 0.75rem; color: #9ca0b0; padding-top: 0.375rem; border-top: 1px solid #ccd0da; }
+    .empty-mobile { text-align: center; padding: 2rem; color: #9ca0b0; }
     .cursor-pointer { cursor: pointer; }
     .dialog-form { display: flex; flex-direction: column; gap: 1rem; }
     .field { display: flex; flex-direction: column; gap: 0.35rem; }
-    .field label { font-weight: 600; font-size: 0.85rem; color: #a6adc8; }
+    .field label { font-weight: 600; font-size: 0.85rem; color: #9ca0b0; }
     .w-full { width: 100%; }
     .text-center { text-align: center; }
     .p-4 { padding: 1rem; }

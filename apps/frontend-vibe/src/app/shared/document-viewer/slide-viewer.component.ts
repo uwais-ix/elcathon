@@ -124,7 +124,7 @@ interface TableData {
 
       .slide-counter {
         font-size: 0.85rem;
-        color: #a6adc8;
+        color: #9ca0b0;
         font-weight: 500;
         min-width: 60px;
         text-align: center;
@@ -144,8 +144,8 @@ interface TableData {
       width: 100%;
       max-width: 720px;
       min-height: 400px;
-      background: #181825;
-      border: 1px solid #313244;
+      background: #e6e9ef;
+      border: 1px solid #ccd0da;
       border-radius: 8px;
       padding: 2rem;
       display: flex;
@@ -156,15 +156,15 @@ interface TableData {
     .slide-title {
       font-size: 1.4rem;
       font-weight: 700;
-      color: #cdd6f4;
+      color: #4c4f69;
       margin-bottom: 0.75rem;
       padding-bottom: 0.5rem;
-      border-bottom: 2px solid #313244;
+      border-bottom: 2px solid #ccd0da;
     }
 
     .slide-text {
       font-size: 0.95rem;
-      color: #cdd6f4;
+      color: #4c4f69;
       line-height: 1.5;
       padding: 0.375rem 0.5rem;
       border-radius: 4px;
@@ -177,7 +177,7 @@ interface TableData {
 
       &.slide-selected {
         background: rgba(137, 180, 250, 0.1);
-        outline: 1px solid #89b4fa;
+        outline: 1px solid #1e66f5;
         outline-offset: -1px;
       }
     }
@@ -187,10 +187,10 @@ interface TableData {
       align-items: center;
       gap: 0.5rem;
       padding: 1rem;
-      background: #1e1e2e;
-      border: 1px dashed #313244;
+      background: #eff1f5;
+      border: 1px dashed #ccd0da;
       border-radius: 6px;
-      color: #6c7086;
+      color: #9ca0b0;
       font-size: 0.85rem;
 
       i {
@@ -208,19 +208,19 @@ interface TableData {
       font-size: 0.8rem;
 
       th, td {
-        border: 1px solid #313244;
+        border: 1px solid #ccd0da;
         padding: 0.35rem 0.5rem;
         text-align: left;
       }
 
       th {
-        background: #45475a;
-        color: #cdd6f4;
+        background: #bcc0cc;
+        color: #4c4f69;
         font-weight: 600;
       }
 
       td {
-        color: #a6adc8;
+        color: #9ca0b0;
       }
     }
 
@@ -236,31 +236,31 @@ interface TableData {
 
     .slide-thumb {
       padding: 0.5rem;
-      background: #181825;
-      border: 1px solid #313244;
+      background: #e6e9ef;
+      border: 1px solid #ccd0da;
       border-radius: 6px;
       cursor: pointer;
       transition: all 0.12s;
 
       &:hover {
-        background: #1e1e2e;
+        background: #eff1f5;
       }
 
       &.active {
-        border-color: #89b4fa;
+        border-color: #1e66f5;
         background: rgba(137, 180, 250, 0.08);
       }
 
       .thumb-number {
         font-size: 0.7rem;
-        color: #6c7086;
+        color: #9ca0b0;
         font-weight: 600;
         margin-bottom: 0.15rem;
       }
 
       .thumb-title {
         font-size: 0.78rem;
-        color: #cdd6f4;
+        color: #4c4f69;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;

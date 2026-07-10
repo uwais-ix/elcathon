@@ -40,12 +40,12 @@ import { ErrorService, AppError } from './error.service';
       to { transform: translateY(0); opacity: 1; }
     }
     .error-banner--error {
-      background: #f38ba8;
-      color: #1e1e2e;
+      background: #d20f39;
+      color: #eff1f5;
     }
     .error-banner--warn {
-      background: #f9e2af;
-      color: #1e1e2e;
+      background: #df8e1d;
+      color: #eff1f5;
     }
     .error-banner--error small { color: rgba(30,30,46,0.7); }
     .error-banner--warn small { color: rgba(30,30,46,0.7); }

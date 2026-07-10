@@ -100,49 +100,49 @@ import { DocumentViewerConfigService } from './config/document-viewer-config.ser
     .sheet-viewer { display: flex; flex-direction: column; height: 100%; }
     .sheet-tabs {
       display: flex; gap: 0.125rem; padding: 0 0.5rem;
-      background: #11111b; border-bottom: 1px solid #313244;
+      background: #dce0e8; border-bottom: 1px solid #ccd0da;
       flex-shrink: 0; overflow-x: auto;
     }
     .sheet-tab {
-      padding: 0.4rem 0.75rem; font-size: 0.8rem; color: #6c7086;
+      padding: 0.4rem 0.75rem; font-size: 0.8rem; color: #9ca0b0;
       cursor: pointer; border-bottom: 2px solid transparent;
       white-space: nowrap; transition: all 0.15s; user-select: none;
     }
-    .sheet-tab:hover { color: #a6adc8; background: rgba(137, 180, 250, 0.05); }
-    .sheet-tab.active { color: #89b4fa; border-bottom-color: #89b4fa; }
+    .sheet-tab:hover { color: #9ca0b0; background: rgba(137, 180, 250, 0.05); }
+    .sheet-tab.active { color: #1e66f5; border-bottom-color: #1e66f5; }
     .sheet-grid-wrapper { flex: 1; overflow: auto; padding: 0.5rem; }
     .sheet-grid {
       border-collapse: collapse; font-size: 0.8125rem; min-width: 100%;
     }
     .sheet-grid th, .sheet-grid td {
-      border: 1px solid #313244; padding: 0.3rem 0.5rem;
+      border: 1px solid #ccd0da; padding: 0.3rem 0.5rem;
       text-align: left; white-space: nowrap; min-width: 80px;
       max-width: 300px; overflow: hidden; text-overflow: ellipsis; position: relative;
     }
     .sheet-grid th {
-      background: #181825; color: #6c7086; font-weight: 600;
+      background: #e6e9ef; color: #9ca0b0; font-weight: 600;
       font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.3px;
       position: sticky; top: 0; z-index: 2;
     }
     .sheet-grid .row-header {
-      background: #181825; color: #6c7086; font-weight: 600;
+      background: #e6e9ef; color: #9ca0b0; font-weight: 600;
       font-size: 0.75rem; text-align: center; min-width: 32px; width: 32px;
       position: sticky; left: 0; z-index: 1;
     }
-    .sheet-grid td.cell-highlighted { background: rgba(137, 180, 250, 0.12); outline: 2px solid #89b4fa; outline-offset: -2px; }
-    .sheet-grid td.cell-selected { background: rgba(137, 180, 250, 0.2); outline: 2px solid #89b4fa; outline-offset: -2px; }
+    .sheet-grid td.cell-highlighted { background: rgba(137, 180, 250, 0.12); outline: 2px solid #1e66f5; outline-offset: -2px; }
+    .sheet-grid td.cell-selected { background: rgba(137, 180, 250, 0.2); outline: 2px solid #1e66f5; outline-offset: -2px; }
     .sheet-grid td.cell-formula { background: rgba(250, 179, 135, 0.06); }
     .sheet-grid td:hover { background: rgba(137, 180, 250, 0.06); }
     .sheet-grid .cell-editing { padding: 0; }
     .sheet-grid .cell-editing input {
       width: 100%; height: 100%; border: none; outline: none;
-      background: #11111b; color: #cdd6f4; font-size: inherit;
+      background: #dce0e8; color: #4c4f69; font-size: inherit;
       font-family: inherit; padding: 0.3rem 0.5rem;
     }
     .calc-btn {
       position: absolute; top: 1px; right: 1px; width: 16px; height: 16px;
       padding: 0; border: none; border-radius: 2px;
-      background: rgba(137, 180, 250, 0.2); color: #89b4fa;
+      background: rgba(137, 180, 250, 0.2); color: #1e66f5;
       cursor: pointer; display: flex; align-items: center; justify-content: center;
       font-size: 0.6rem; opacity: 0; transition: opacity 0.15s;
     }
@@ -150,7 +150,7 @@ import { DocumentViewerConfigService } from './config/document-viewer-config.ser
     .calc-btn:hover { background: rgba(137, 180, 250, 0.35); }
     .suggestion-dot {
       position: absolute; top: 1px; right: 1px; width: 6px; height: 6px;
-      border-radius: 50%; background: #89b4fa; opacity: 0.7; cursor: pointer;
+      border-radius: 50%; background: #1e66f5; opacity: 0.7; cursor: pointer;
     }
     .calc-result {
       display: flex; align-items: center; gap: 0.5rem;
@@ -158,8 +158,8 @@ import { DocumentViewerConfigService } from './config/document-viewer-config.ser
       background: rgba(166, 227, 161, 0.1); border: 1px solid rgba(166, 227, 161, 0.3);
       border-radius: 6px; font-size: 0.8125rem;
     }
-    .calc-label { color: #a6e3a1; font-weight: 600; }
-    .calc-value { color: #cdd6f4; font-family: monospace; }
+    .calc-label { color: #40a02b; font-weight: 600; }
+    .calc-value { color: #4c4f69; font-family: monospace; }
   `],
 })
 export class SheetViewerComponent {

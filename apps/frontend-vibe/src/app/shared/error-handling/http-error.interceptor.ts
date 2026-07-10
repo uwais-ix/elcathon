@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpInterceptor, HttpRequest, HttpHandler, HttpEvent, HttpErrorResponse } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { finalize, catchError } from 'rxjs/operators';
 import { ErrorService } from './error.service';
 
 @Injectable()
@@ -9,7 +9,10 @@ export class HttpErrorInterceptor implements HttpInterceptor {
   constructor(private errorService: ErrorService) {}
 
   intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
+    this.errorService.requestStarted();
+
     return next.handle(req).pipe(
+      finalize(() => this.errorService.requestFinished()),
       catchError((error: HttpErrorResponse) => {
         let message = 'An unexpected error occurred';
 

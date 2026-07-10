@@ -20,7 +20,7 @@ import { fromEvent, map } from 'rxjs';
       </div>
       <div class="debug-row">
         <span class="label">Touch targets</span>
-        <span class="value" [style.color]="allTouchTargetsValid ? '#a6e3a1' : '#f38ba8'">
+        <span class="value" [style.color]="allTouchTargetsValid ? '#40a02b' : '#d20f39'">
           {{ allTouchTargetsValid ? '✅ All ≥44px' : '⚠️ Some <44px' }}
         </span>
       </div>
@@ -31,8 +31,8 @@ import { fromEvent, map } from 'rxjs';
       position: fixed;
       bottom: 1rem;
       right: 1rem;
-      background: #181825;
-      border: 1px solid #313244;
+      background: #e6e9ef;
+      border: 1px solid #ccd0da;
       border-radius: 8px;
       padding: 0.75rem 1rem;
       z-index: 9999;
@@ -43,7 +43,7 @@ import { fromEvent, map } from 'rxjs';
     .debug-panel h3 {
       margin: 0 0 0.5rem;
       font-size: 0.7rem;
-      color: #6c7086;
+      color: #9ca0b0;
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
@@ -54,8 +54,8 @@ import { fromEvent, map } from 'rxjs';
       gap: 0.5rem;
       padding: 0.125rem 0;
     }
-    .label { color: #6c7086; }
-    .value { color: #cdd6f4; font-weight: 500; }
+    .label { color: #9ca0b0; }
+    .value { color: #4c4f69; font-weight: 500; }
     .badge {
       display: inline-flex;
       padding: 0.0625rem 0.375rem;

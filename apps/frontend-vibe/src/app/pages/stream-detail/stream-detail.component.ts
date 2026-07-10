@@ -77,8 +77,8 @@ import { ErrorService } from '../../shared/error-handling/error.service';
     @media (max-width: 480px) {
       .info-row { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
     }
-    .info-label { font-weight: 600; color: #a6adc8; min-width: 100px; }
-    .info-value { color: #cdd6f4; }
+    .info-label { font-weight: 600; color: #9ca0b0; min-width: 100px; }
+    .info-value { color: #4c4f69; }
     .mb-3 { margin-bottom: 1rem; }
   `],
 })

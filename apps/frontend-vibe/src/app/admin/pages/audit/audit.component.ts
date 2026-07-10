@@ -92,16 +92,16 @@ import { ErrorService } from '../../../shared/error-handling/error.service';
     .page-header h2 { margin: 0; font-weight: 600; font-size: 1.5rem; }
     .filter-bar {
       display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end;
-      margin-bottom: 1rem; padding: 1rem; background: #181825;
-      border-radius: 8px; border: 1px solid #313244;
+      margin-bottom: 1rem; padding: 1rem; background: #e6e9ef;
+      border-radius: 8px; border: 1px solid #ccd0da;
     }
     .filter-group { display: flex; flex-direction: column; gap: 0.25rem; }
-    .filter-group label { font-size: 0.75rem; font-weight: 600; color: #6c7086; text-transform: uppercase; letter-spacing: 0.03em; }
+    .filter-group label { font-size: 0.75rem; font-weight: 600; color: #9ca0b0; text-transform: uppercase; letter-spacing: 0.03em; }
     .filter-input { width: 160px; }
     .filter-select { width: 200px; max-width: 100%; }
     .date-picker { width: 260px; max-width: 100%; }
-    .expansion-detail { padding: 1rem; background: #11111b; }
-    .json-detail { margin: 0; font-size: 0.8rem; color: #a6adc8; white-space: pre-wrap; word-break: break-all; max-height: 300px; overflow-y: auto; }
+    .expansion-detail { padding: 1rem; background: #dce0e8; }
+    .json-detail { margin: 0; font-size: 0.8rem; color: #9ca0b0; white-space: pre-wrap; word-break: break-all; max-height: 300px; overflow-y: auto; }
 
     .desktop-table { display: block; }
     .mobile-cards { display: none; }
@@ -113,19 +113,19 @@ import { ErrorService } from '../../../shared/error-handling/error.service';
       .filter-input, .filter-select, .date-picker { width: 100%; }
     }
     .audit-card {
-      background: #1e1e2e; border: 1px solid #313244; border-radius: 8px;
+      background: #eff1f5; border: 1px solid #ccd0da; border-radius: 8px;
       padding: 0.75rem 1rem; cursor: pointer;
       display: flex; flex-direction: column; gap: 0.375rem;
     }
-    .audit-card:hover { border-color: #89b4fa; }
+    .audit-card:hover { border-color: #1e66f5; }
     .audit-card__header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-    .audit-card__time { font-size: 0.75rem; color: #6c7086; }
-    .audit-card__body { display: flex; align-items: center; gap: 0.75rem; font-size: 0.8125rem; color: #a6adc8; }
-    .audit-card__detail { margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px solid #313244; }
-    .empty-mobile { text-align: center; padding: 2rem; color: #6c7086; }
+    .audit-card__time { font-size: 0.75rem; color: #9ca0b0; }
+    .audit-card__body { display: flex; align-items: center; gap: 0.75rem; font-size: 0.8125rem; color: #9ca0b0; }
+    .audit-card__detail { margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px solid #ccd0da; }
+    .empty-mobile { text-align: center; padding: 2rem; color: #9ca0b0; }
     .text-center { text-align: center; }
     .p-4 { padding: 1rem; }
-    code { background: #313244; padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
+    code { background: #ccd0da; padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
   `],
 })
 export class AdminAuditLogComponent implements OnInit, OnDestroy {

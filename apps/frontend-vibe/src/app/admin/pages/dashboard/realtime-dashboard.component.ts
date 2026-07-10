@@ -111,16 +111,16 @@ import { ErrorService } from '../../../shared/error-handling/error.service';
       display: flex; align-items: center; gap: 0.4rem;
       font-size: 0.75rem; font-weight: 600;
       text-transform: uppercase; letter-spacing: 0.05em;
-      color: #6c7086;
+      color: #9ca0b0;
     }
     .live-indicator.active .live-dot {
-      background: #a6e3a1; box-shadow: 0 0 6px rgba(166,227,161,0.6);
+      background: #40a02b; box-shadow: 0 0 6px rgba(166,227,161,0.6);
     }
     .live-dot {
       width: 8px; height: 8px; border-radius: 50%;
-      background: #585b70; transition: all 0.3s;
+      background: #8c8fa1; transition: all 0.3s;
     }
-    .uptime { font-size: 0.75rem; color: #585b70; }
+    .uptime { font-size: 0.75rem; color: #8c8fa1; }
     .metrics-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));

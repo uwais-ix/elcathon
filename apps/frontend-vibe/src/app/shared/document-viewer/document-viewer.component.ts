@@ -82,25 +82,25 @@ type ViewMode = 'sheet' | 'doc' | 'slide';
     .document-viewer { display: flex; flex-direction: column; height: calc(100vh - 3.25rem); }
     .viewer-toolbar {
       display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem;
-      background: #181825; border-bottom: 1px solid #313244; flex-shrink: 0;
+      background: #e6e9ef; border-bottom: 1px solid #ccd0da; flex-shrink: 0;
     }
-    .toolbar-divider { width: 1px; height: 24px; background: #313244; }
+    .toolbar-divider { width: 1px; height: 24px; background: #ccd0da; }
     .toolbar-spacer { flex: 1; }
     .doc-type-badge {
-      background: rgba(137, 180, 250, 0.15); color: #89b4fa;
+      background: rgba(137, 180, 250, 0.15); color: #1e66f5;
       padding: 0.125rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600;
       text-transform: uppercase;
     }
-    .doc-title { font-size: 0.875rem; font-weight: 500; color: #cdd6f4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 300px; }
+    .doc-title { font-size: 0.875rem; font-weight: 500; color: #4c4f69; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 300px; }
     .doc-title-desktop { display: block; }
     .doc-title-mobile { display: none; }
     @media (max-width: 768px) { .doc-title-desktop { display: none; } .doc-title-mobile { display: block; } .zoom-label { display: none; } }
-    .zoom-label { font-size: 0.75rem; color: #6c7086; min-width: 2.5rem; text-align: center; }
-    .ai-toggle-btn.active { background: rgba(137, 180, 250, 0.2); color: #89b4fa; }
+    .zoom-label { font-size: 0.75rem; color: #9ca0b0; min-width: 2.5rem; text-align: center; }
+    .ai-toggle-btn.active { background: rgba(137, 180, 250, 0.2); color: #1e66f5; }
     .viewer-body { flex: 1; display: flex; overflow: hidden; position: relative; }
     .viewer-content {
       flex: 1; overflow: auto; padding: 1.5rem;
-      background: #11111b;
+      background: #dce0e8;
     }
     @media (max-width: 768px) {
       .viewer-content { padding: 0.75rem; }
@@ -113,9 +113,9 @@ type ViewMode = 'sheet' | 'doc' | 'slide';
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       height: 300px; gap: 0.75rem;
     }
-    .viewer-loading { color: #6c7086; }
+    .viewer-loading { color: #9ca0b0; }
     .viewer-loading i { font-size: 2rem; }
-    .viewer-error { color: #f38ba8; }
+    .viewer-error { color: #d20f39; }
     .viewer-error i { font-size: 2rem; }
   `],
 })

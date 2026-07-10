@@ -61,20 +61,20 @@ export interface ValidationResult {
 }
 
 export const NODE_TYPE_META: Record<NodeType, { color: string; icon: string; label: string; category: string; description: string }> = {
-  INPUT:        { color: '#a6e3a1', icon: '←',     label: 'Input',         category: 'Data',  description: 'Data source (file, API, manual)' },
-  OUTPUT:       { color: '#89b4fa', icon: '→',     label: 'Output',        category: 'Data',  description: 'Result/output node' },
-  CALCULATION:  { color: '#fab387', icon: '∑',     label: 'Calculation',   category: 'Logic', description: 'Math operation (sum, avg, custom)' },
-  CONDITION:    { color: '#cba6f7', icon: '◇',     label: 'Condition',     category: 'Logic', description: 'If/else branching' },
-  TRANSFORM:    { color: '#94e2d5', icon: '⟳',     label: 'Transform',     category: 'Data',  description: 'Data transformation' },
-  FILTER:       { color: '#f5c2e7', icon: '⌧',     label: 'Filter',        category: 'Data',  description: 'Filter data by criteria' },
-  AGGREGATE:    { color: '#f9e2af', icon: '▤',     label: 'Aggregate',     category: 'Logic', description: 'Group and aggregate' },
-  LOOKUP:       { color: '#bac2de', icon: '🔍',    label: 'Lookup',        category: 'Data',  description: 'Reference data lookup' },
-  GATE:         { color: '#f38ba8', icon: '⊘',     label: 'Gate',          category: 'Logic', description: 'Approval gate' },
-  APPROVAL:     { color: '#f38ba8', icon: '✓',     label: 'Approval',      category: 'Logic', description: 'Multi-step approval' },
-  NOTIFICATION: { color: '#f9e2af', icon: '⚡',     label: 'Notification',  category: 'Output', description: 'Send notification' },
-  AI_SKILL:     { color: '#89dceb', icon: '✦',     label: 'AI Skill',      category: 'AI',    description: 'AI-powered analysis' },
-  TEMPLATE:     { color: '#a6adc8', icon: '📄',    label: 'Template',      category: 'Output', description: 'Document template' },
-  EXPORT:       { color: '#a6e3a1', icon: '⬇',     label: 'Export',        category: 'Output', description: 'Export to DOCX/XLSX' },
+  INPUT:        { color: '#40a02b', icon: '←',     label: 'Input',         category: 'Data',  description: 'Data source (file, API, manual)' },
+  OUTPUT:       { color: '#1e66f5', icon: '→',     label: 'Output',        category: 'Data',  description: 'Result/output node' },
+  CALCULATION:  { color: '#fe640b', icon: '∑',     label: 'Calculation',   category: 'Logic', description: 'Math operation (sum, avg, custom)' },
+  CONDITION:    { color: '#8839ef', icon: '◇',     label: 'Condition',     category: 'Logic', description: 'If/else branching' },
+  TRANSFORM:    { color: '#179299', icon: '⟳',     label: 'Transform',     category: 'Data',  description: 'Data transformation' },
+  FILTER:       { color: '#ea76cb', icon: '⌧',     label: 'Filter',        category: 'Data',  description: 'Filter data by criteria' },
+  AGGREGATE:    { color: '#df8e1d', icon: '▤',     label: 'Aggregate',     category: 'Logic', description: 'Group and aggregate' },
+  LOOKUP:       { color: '#5c5f77', icon: '🔍',    label: 'Lookup',        category: 'Data',  description: 'Reference data lookup' },
+  GATE:         { color: '#d20f39', icon: '⊘',     label: 'Gate',          category: 'Logic', description: 'Approval gate' },
+  APPROVAL:     { color: '#d20f39', icon: '✓',     label: 'Approval',      category: 'Logic', description: 'Multi-step approval' },
+  NOTIFICATION: { color: '#df8e1d', icon: '⚡',     label: 'Notification',  category: 'Output', description: 'Send notification' },
+  AI_SKILL:     { color: '#04a5e5', icon: '✦',     label: 'AI Skill',      category: 'AI',    description: 'AI-powered analysis' },
+  TEMPLATE:     { color: '#9ca0b0', icon: '📄',    label: 'Template',      category: 'Output', description: 'Document template' },
+  EXPORT:       { color: '#40a02b', icon: '⬇',     label: 'Export',        category: 'Output', description: 'Export to DOCX/XLSX' },
 };
 
 export const CATEGORIES = ['Data', 'Logic', 'AI', 'Output'] as const;

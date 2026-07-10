@@ -53,9 +53,9 @@ import { Suggestion } from './document-viewer.models';
       border-radius: 50%;
       flex-shrink: 0;
 
-      &.high { background: #a6e3a1; }
-      &.med { background: #f9e2af; }
-      &.low { background: #f38ba8; }
+      &.high { background: #40a02b; }
+      &.med { background: #df8e1d; }
+      &.low { background: #d20f39; }
     }
 
     .chip-label {

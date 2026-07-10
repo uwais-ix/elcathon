@@ -33,8 +33,8 @@ export interface MobileTab {
       bottom: 0;
       left: 0;
       right: 0;
-      background: #181825;
-      border-top: 1px solid #313244;
+      background: #e6e9ef;
+      border-top: 1px solid #ccd0da;
       z-index: 1000;
       padding: 0.375rem 0;
       padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
@@ -49,7 +49,7 @@ export interface MobileTab {
       align-items: center;
       gap: 0.125rem;
       padding: 0.375rem 0.25rem;
-      color: #6c7086;
+      color: #9ca0b0;
       text-decoration: none;
       font-size: 0.65rem;
       font-weight: 500;
@@ -61,10 +61,10 @@ export interface MobileTab {
       font-size: 1.125rem;
     }
     .mobile-nav__item.active {
-      color: #89b4fa;
+      color: #1e66f5;
     }
     .mobile-nav__item:hover {
-      color: #cdd6f4;
+      color: #4c4f69;
     }
   `],
 })

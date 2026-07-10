@@ -99,8 +99,8 @@ import { ErrorService } from '../../shared/error-handling/error.service';
     }
 
     .stream-card {
-      background: #1e1e2e;
-      border: 1px solid #313244;
+      background: #eff1f5;
+      border: 1px solid #ccd0da;
       border-radius: 8px;
       padding: 0.875rem 1rem;
       cursor: pointer;
@@ -111,7 +111,7 @@ import { ErrorService } from '../../shared/error-handling/error.service';
       gap: 0.5rem;
     }
     .stream-card:hover {
-      border-color: #89b4fa;
+      border-color: #1e66f5;
     }
     .stream-card__header {
       display: flex;
@@ -122,7 +122,7 @@ import { ErrorService } from '../../shared/error-handling/error.service';
     .stream-card__name {
       font-weight: 600;
       font-size: 0.9375rem;
-      color: #cdd6f4;
+      color: #4c4f69;
       flex: 1;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -133,11 +133,11 @@ import { ErrorService } from '../../shared/error-handling/error.service';
       align-items: center;
       gap: 0.75rem;
       font-size: 0.75rem;
-      color: #6c7086;
+      color: #9ca0b0;
     }
     .stream-card__domain {
       background: rgba(137, 180, 250, 0.1);
-      color: #89b4fa;
+      color: #1e66f5;
       padding: 0.125rem 0.5rem;
       border-radius: 4px;
       font-weight: 500;
@@ -148,7 +148,7 @@ import { ErrorService } from '../../shared/error-handling/error.service';
     .empty-mobile {
       text-align: center;
       padding: 2rem;
-      color: #6c7086;
+      color: #9ca0b0;
     }
   `],
 })

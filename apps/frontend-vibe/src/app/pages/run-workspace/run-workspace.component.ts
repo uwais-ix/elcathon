@@ -172,7 +172,7 @@ import { ErrorService } from '../../shared/error-handling/error.service';
     .run-workspace { max-width: 1200px; margin: 0 auto; }
     .run-workspace h2 { margin: 0 0 1rem; font-weight: 600; font-size: 1.25rem; }
     .run-meta { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-    .info-label { font-weight: 600; color: #a6adc8; }
+    .info-label { font-weight: 600; color: #9ca0b0; }
     .tab-content { padding: 1rem 0; }
     .table-scroll { overflow-x: auto; }
     .table-scroll table { min-width: 600px; }
@@ -184,13 +184,13 @@ import { ErrorService } from '../../shared/error-handling/error.service';
     }
     .gate-card {
       display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem;
-      background: #1e1e2e; border: 1px solid #313244; border-radius: 6px;
-      border-left: 4px solid #6c7086;
+      background: #eff1f5; border: 1px solid #ccd0da; border-radius: 6px;
+      border-left: 4px solid #9ca0b0;
     }
-    .gate-pass { border-left-color: #a6e3a1; }
-    .gate-fail { border-left-color: #f38ba8; }
-    .gate-name { font-weight: 600; color: #cdd6f4; }
-    .gate-message { color: #a6adc8; font-size: 0.875rem; }
+    .gate-pass { border-left-color: #40a02b; }
+    .gate-fail { border-left-color: #d20f39; }
+    .gate-name { font-weight: 600; color: #4c4f69; }
+    .gate-message { color: #9ca0b0; font-size: 0.875rem; }
     .export-ready { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
     .mb-3 { margin-bottom: 1rem; }
     .ml-3 { margin-left: 1rem; }

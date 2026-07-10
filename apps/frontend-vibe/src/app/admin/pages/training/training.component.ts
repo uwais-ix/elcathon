@@ -79,19 +79,19 @@ import { ErrorService } from '../../../shared/error-handling/error.service';
     .upload-section { margin-bottom: 1.5rem; max-width: 500px; }
     .stats-row { display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
     .stat-card { display: flex; flex-direction: column; gap: 0.25rem; }
-    .stat-value { font-size: 1.5rem; font-weight: 700; color: #cdd6f4; }
-    .stat-label { font-size: 0.8rem; color: #89b4fa; text-transform: uppercase; letter-spacing: 0.03em; }
-    .stat-sub { font-size: 0.75rem; color: #a6e3a1; }
+    .stat-value { font-size: 1.5rem; font-weight: 700; color: #4c4f69; }
+    .stat-label { font-size: 0.8rem; color: #1e66f5; text-transform: uppercase; letter-spacing: 0.03em; }
+    .stat-sub { font-size: 0.75rem; color: #40a02b; }
     .desktop-table { display: block; }
     .mobile-cards { display: none; }
     @media (max-width: 768px) { .desktop-table { display: none; } .mobile-cards { display: flex; flex-direction: column; gap: 0.5rem; } .page-header h2 { font-size: 1.25rem; } .stats-row { flex-direction: column; } }
-    .training-card { background: #1e1e2e; border: 1px solid #313244; border-radius: 8px; padding: 0.75rem 1rem; display: flex; flex-direction: column; gap: 0.375rem; }
+    .training-card { background: #eff1f5; border: 1px solid #ccd0da; border-radius: 8px; padding: 0.75rem 1rem; display: flex; flex-direction: column; gap: 0.375rem; }
     .training-card__header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-    .training-card__meta { display: flex; align-items: center; gap: 0.75rem; font-size: 0.75rem; color: #6c7086; }
-    .empty-mobile { text-align: center; padding: 2rem; color: #6c7086; }
+    .training-card__meta { display: flex; align-items: center; gap: 0.75rem; font-size: 0.75rem; color: #9ca0b0; }
+    .empty-mobile { text-align: center; padding: 2rem; color: #9ca0b0; }
     .text-center { text-align: center; }
     .p-4 { padding: 1rem; }
-    code { background: #313244; padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
+    code { background: #ccd0da; padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
   `],
 })
 export class AdminTrainingComponent implements OnInit, OnDestroy {

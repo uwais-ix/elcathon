@@ -61,43 +61,43 @@ import { ParagraphContent } from './document-viewer.models';
 
       &.doc-selected {
         background: rgba(137, 180, 250, 0.1);
-        border-left-color: #89b4fa;
+        border-left-color: #1e66f5;
       }
 
       &.doc-has-comment {
-        border-left-color: #f9e2af;
+        border-left-color: #df8e1d;
       }
 
       p {
         margin: 0;
         line-height: 1.65;
-        color: #cdd6f4;
+        color: #4c4f69;
       }
 
       &.doc-heading-1 p {
         font-size: 1.5rem;
         font-weight: 700;
-        color: #cdd6f4;
+        color: #4c4f69;
         margin: 1.25rem 0 0.5rem;
       }
 
       &.doc-heading-2 p {
         font-size: 1.2rem;
         font-weight: 600;
-        color: #cdd6f4;
+        color: #4c4f69;
         margin: 1rem 0 0.375rem;
       }
 
       &.doc-heading-3 p {
         font-size: 1.05rem;
         font-weight: 600;
-        color: #a6adc8;
+        color: #9ca0b0;
         margin: 0.75rem 0 0.25rem;
       }
 
       &.doc-subtitle p {
         font-size: 0.95rem;
-        color: #6c7086;
+        color: #9ca0b0;
         font-style: italic;
       }
 
@@ -122,7 +122,7 @@ import { ParagraphContent } from './document-viewer.models';
       border: 1px solid rgba(249, 226, 175, 0.15);
       border-radius: 4px;
       font-size: 0.78rem;
-      color: #f9e2af;
+      color: #df8e1d;
 
       i {
         font-size: 0.7rem;

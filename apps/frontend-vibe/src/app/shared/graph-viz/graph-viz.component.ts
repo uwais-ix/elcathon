@@ -571,12 +571,12 @@ export class GraphVizComponent implements AfterViewInit, OnDestroy, OnChanges {
 
   getNodeColor(node: GraphNode): string {
     const colors: Record<string, string> = {
-      domain: '#89b4fa', stream: '#a6e3a1', run: '#f9e2af', artifact: '#fab387',
-      user: '#cba6f7', feedback: '#f5c2e7', suggestion: '#b4befe', gate: '#f38ba8',
-      template: '#89dceb', skill: '#94e2d5', calculation: '#f9e2af', export: '#f38ba8',
-      entity: '#89b4fa', process: '#a6e3a1', data: '#fab387',
+      domain: '#1e66f5', stream: '#40a02b', run: '#df8e1d', artifact: '#fe640b',
+      user: '#8839ef', feedback: '#ea76cb', suggestion: '#b4befe', gate: '#d20f39',
+      template: '#04a5e5', skill: '#179299', calculation: '#df8e1d', export: '#d20f39',
+      entity: '#1e66f5', process: '#40a02b', data: '#fe640b',
     };
-    return colors[node.type] || '#6c7086';
+    return colors[node.type] || '#9ca0b0';
   }
 
   trackNode(_: number, node: GraphNode): string { return node.id; }

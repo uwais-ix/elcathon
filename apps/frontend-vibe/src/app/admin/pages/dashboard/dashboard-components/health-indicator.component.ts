@@ -19,8 +19,8 @@ import { CommonModule } from '@angular/common';
   `,
   styles: [`
     .health-card {
-      background: #181825;
-      border: 1px solid #313244;
+      background: #e6e9ef;
+      border: 1px solid #ccd0da;
       border-radius: 12px;
       padding: 1.25rem;
     }
@@ -28,7 +28,7 @@ import { CommonModule } from '@angular/common';
       margin: 0 0 1rem;
       font-size: 0.9rem;
       font-weight: 600;
-      color: #cdd6f4;
+      color: #4c4f69;
     }
     .health-list {
       display: flex;
@@ -46,21 +46,21 @@ import { CommonModule } from '@angular/common';
       border-radius: 50%;
       flex-shrink: 0;
     }
-    .health-dot.green { background: #a6e3a1; box-shadow: 0 0 6px rgba(166,227,161,0.5); }
-    .health-dot.yellow { background: #f9e2af; box-shadow: 0 0 6px rgba(249,226,175,0.5); }
-    .health-dot.red { background: #f38ba8; box-shadow: 0 0 6px rgba(243,139,168,0.5); }
+    .health-dot.green { background: #40a02b; box-shadow: 0 0 6px rgba(166,227,161,0.5); }
+    .health-dot.yellow { background: #df8e1d; box-shadow: 0 0 6px rgba(249,226,175,0.5); }
+    .health-dot.red { background: #d20f39; box-shadow: 0 0 6px rgba(243,139,168,0.5); }
     .health-name {
       flex: 1;
       font-size: 0.85rem;
-      color: #cdd6f4;
+      color: #4c4f69;
     }
     .health-status {
       font-size: 0.75rem;
       font-weight: 600;
     }
-    .health-status.green { color: #a6e3a1; }
-    .health-status.yellow { color: #f9e2af; }
-    .health-status.red { color: #f38ba8; }
+    .health-status.green { color: #40a02b; }
+    .health-status.yellow { color: #df8e1d; }
+    .health-status.red { color: #d20f39; }
   `]
 })
 export class HealthIndicatorComponent {

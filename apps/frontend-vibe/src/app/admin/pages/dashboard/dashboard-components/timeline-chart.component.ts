@@ -13,15 +13,15 @@ import { TimelineEntry } from '../dashboard.models';
         <svg [attr.viewBox]="'0 0 ' + svgWidth + ' ' + svgHeight" class="chart-svg">
           <defs>
             <linearGradient id="barGrad" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stop-color="#89b4fa" stop-opacity="0.9"/>
-              <stop offset="100%" stop-color="#89b4fa" stop-opacity="0.3"/>
+              <stop offset="0%" stop-color="#1e66f5" stop-opacity="0.9"/>
+              <stop offset="100%" stop-color="#1e66f5" stop-opacity="0.3"/>
             </linearGradient>
           </defs>
           <!-- grid lines -->
           <line *ngFor="let g of gridLines; let i = index"
             [attr.x1]="0" [attr.y1]="g"
             [attr.x2]="plotWidth" [attr.y2]="g"
-            stroke="#313244" stroke-width="0.5"/>
+            stroke="#ccd0da" stroke-width="0.5"/>
           <!-- bars -->
           <rect *ngFor="let b of bars; trackBy: trackBar"
             [attr.x]="b.x" [attr.y]="b.y"
@@ -34,7 +34,7 @@ import { TimelineEntry } from '../dashboard.models';
           <!-- x axis labels -->
           <text *ngFor="let l of xLabels; trackBy: trackLabel"
             [attr.x]="l.x" [attr.y]="l.y"
-            text-anchor="middle" fill="#585b70" font-size="8">
+            text-anchor="middle" fill="#8c8fa1" font-size="8">
             {{ l.label }}
           </text>
         </svg>
@@ -44,8 +44,8 @@ import { TimelineEntry } from '../dashboard.models';
   `,
   styles: [`
     .chart-card {
-      background: #181825;
-      border: 1px solid #313244;
+      background: #e6e9ef;
+      border: 1px solid #ccd0da;
       border-radius: 12px;
       padding: 1.25rem;
     }
@@ -53,7 +53,7 @@ import { TimelineEntry } from '../dashboard.models';
       margin: 0 0 1rem;
       font-size: 0.9rem;
       font-weight: 600;
-      color: #cdd6f4;
+      color: #4c4f69;
     }
     .chart-container {
       width: 100%;
@@ -63,7 +63,7 @@ import { TimelineEntry } from '../dashboard.models';
       height: auto;
     }
     .chart-empty {
-      color: #585b70;
+      color: #8c8fa1;
       text-align: center;
       padding: 3rem 0;
     }
@@ -99,7 +99,7 @@ export class TimelineChartComponent implements OnChanges {
     const groupW = (plotW - (this.data.length - 1) * groupGap) / this.data.length;
     const barW = (groupW - 2 * barGap) / 3;
     const scale = plotH / max;
-    const colors = ['#89b4fa', '#a6e3a1', '#fab387'];
+    const colors = ['#1e66f5', '#40a02b', '#fe640b'];
 
     this.bars = [];
     this.xLabels = [];

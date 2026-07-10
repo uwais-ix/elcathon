@@ -43,7 +43,7 @@ const allFlows: FlowDiagram[] = [OFFER_STREAM_FLOW, RUN_EXECUTION_FLOW, DATA_PIP
       <div class="arch-card-wrapper">
         <a routerLink="architecture" class="flow-card arch-card">
           <div class="card-header">
-            <div class="card-icon" style="background:linear-gradient(135deg,#89b4fa,#cba6f7)"><i class="pi pi-sitemap"></i></div>
+            <div class="card-icon" style="background:linear-gradient(135deg,#1e66f5,#8839ef)"><i class="pi pi-sitemap"></i></div>
             <div class="card-info"><h4>System Architecture</h4><span class="card-count">Full system overview</span></div>
             <i class="pi pi-chevron-right card-arrow"></i>
           </div>
@@ -55,32 +55,32 @@ const allFlows: FlowDiagram[] = [OFFER_STREAM_FLOW, RUN_EXECUTION_FLOW, DATA_PIP
   styles: [`
     .flow-dashboard { padding: 1rem 0; }
     .page-header { margin-bottom: 1.5rem; }
-    .page-header h2 { margin: 0 0 0.25rem; font-size: 1.3rem; font-weight: 700; color: #cdd6f4; }
-    .page-subtitle { margin: 0; font-size: 0.85rem; color: #6c7086; }
+    .page-header h2 { margin: 0 0 0.25rem; font-size: 1.3rem; font-weight: 700; color: #4c4f69; }
+    .page-subtitle { margin: 0; font-size: 0.85rem; color: #9ca0b0; }
     .flow-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
     @media (max-width: 768px) { .flow-cards { grid-template-columns: 1fr; } }
     .flow-card {
       display: flex; flex-direction: column; gap: 0.6rem; padding: 1.25rem;
-      background: #181825; border: 1px solid #313244; border-radius: 10px;
+      background: #e6e9ef; border: 1px solid #ccd0da; border-radius: 10px;
       text-decoration: none; color: inherit; transition: all 0.2s ease; cursor: pointer;
     }
-    .flow-card:hover { border-color: #89b4fa; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
+    .flow-card:hover { border-color: #1e66f5; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
     .card-header { display: flex; align-items: center; gap: 0.75rem; }
     .card-icon {
       width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center;
-      justify-content: center; font-size: 1.1rem; color: #1e1e2e; flex-shrink: 0;
+      justify-content: center; font-size: 1.1rem; color: #eff1f5; flex-shrink: 0;
     }
     .card-info { flex: 1; min-width: 0; }
-    .card-info h4 { margin: 0; font-size: 0.95rem; font-weight: 600; color: #cdd6f4; }
-    .card-count { font-size: 0.75rem; color: #6c7086; }
-    .card-arrow { font-size: 0.8rem; color: #585b70; transition: transform 0.2s ease; }
-    .flow-card:hover .card-arrow { transform: translateX(3px); color: #89b4fa; }
-    .card-desc { margin: 0; font-size: 0.8rem; color: #6c7086; line-height: 1.5; }
+    .card-info h4 { margin: 0; font-size: 0.95rem; font-weight: 600; color: #4c4f69; }
+    .card-count { font-size: 0.75rem; color: #9ca0b0; }
+    .card-arrow { font-size: 0.8rem; color: #8c8fa1; transition: transform 0.2s ease; }
+    .flow-card:hover .card-arrow { transform: translateX(3px); color: #1e66f5; }
+    .card-desc { margin: 0; font-size: 0.8rem; color: #9ca0b0; line-height: 1.5; }
     .card-preview { display: flex; align-items: center; gap: 0.75rem; }
     .preview-steps { display: flex; align-items: center; gap: 3px; }
     .preview-dot { width: 8px; height: 8px; border-radius: 50%; }
-    .preview-more { width: auto; border-radius: 4px; padding: 0 4px; font-size: 0.6rem; font-weight: 600; background: #313244; color: #6c7086; display: flex; align-items: center; }
-    .preview-conn-label { font-size: 0.7rem; color: #585b70; }
+    .preview-more { width: auto; border-radius: 4px; padding: 0 4px; font-size: 0.6rem; font-weight: 600; background: #ccd0da; color: #9ca0b0; display: flex; align-items: center; }
+    .preview-conn-label { font-size: 0.7rem; color: #8c8fa1; }
     .arch-card-wrapper { margin-top: 1rem; }
   `],
 })
@@ -93,12 +93,12 @@ export class FlowDashboardComponent {
   ];
 
   cardIconBg(id: string): string {
-    const bg: Record<string, string> = { 'offer-stream': '#89b4fa', 'run-execution': '#a6e3a1', 'data-pipeline': '#fab387', 'admin-system': '#cba6f7' };
-    return bg[id] || '#6c7086';
+    const bg: Record<string, string> = { 'offer-stream': '#1e66f5', 'run-execution': '#40a02b', 'data-pipeline': '#fe640b', 'admin-system': '#8839ef' };
+    return bg[id] || '#9ca0b0';
   }
 
   stepColor(status: string): string {
-    const colors: Record<string, string> = { pending: '#585b70', running: '#89b4fa', completed: '#a6e3a1', failed: '#f38ba8', approved: '#a6e3a1', rejected: '#f38ba8' };
-    return colors[status] || '#585b70';
+    const colors: Record<string, string> = { pending: '#8c8fa1', running: '#1e66f5', completed: '#40a02b', failed: '#d20f39', approved: '#40a02b', rejected: '#d20f39' };
+    return colors[status] || '#8c8fa1';
   }
 }

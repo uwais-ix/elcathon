@@ -27,8 +27,8 @@ import { PopularStream } from '../dashboard.models';
   `,
   styles: [`
     .popular-card {
-      background: #181825;
-      border: 1px solid #313244;
+      background: #e6e9ef;
+      border: 1px solid #ccd0da;
       border-radius: 12px;
       padding: 1.25rem;
       height: 100%;
@@ -37,7 +37,7 @@ import { PopularStream } from '../dashboard.models';
       margin: 0 0 1rem;
       font-size: 0.9rem;
       font-weight: 600;
-      color: #cdd6f4;
+      color: #4c4f69;
     }
     .popular-list {
       display: flex;
@@ -53,7 +53,7 @@ import { PopularStream } from '../dashboard.models';
       width: 20px;
       font-size: 0.75rem;
       font-weight: 700;
-      color: #585b70;
+      color: #8c8fa1;
       flex-shrink: 0;
     }
     .popular-info {
@@ -63,7 +63,7 @@ import { PopularStream } from '../dashboard.models';
     .popular-name {
       display: block;
       font-size: 0.8rem;
-      color: #cdd6f4;
+      color: #4c4f69;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -72,32 +72,32 @@ import { PopularStream } from '../dashboard.models';
     .popular-key {
       display: block;
       font-size: 0.7rem;
-      color: #585b70;
+      color: #8c8fa1;
     }
     .popular-bar-wrap {
       flex: 1;
       height: 6px;
-      background: #313244;
+      background: #ccd0da;
       border-radius: 3px;
       overflow: hidden;
     }
     .popular-bar {
       height: 100%;
-      background: linear-gradient(90deg, #89b4fa, #b4befe);
+      background: linear-gradient(90deg, #1e66f5, #b4befe);
       border-radius: 3px;
       transition: width 0.5s ease;
     }
     .popular-count {
       font-size: 0.8rem;
       font-weight: 700;
-      color: #a6adc8;
+      color: #9ca0b0;
       width: 30px;
       text-align: right;
       flex-shrink: 0;
       font-variant-numeric: tabular-nums;
     }
     .popular-empty {
-      color: #585b70;
+      color: #8c8fa1;
       text-align: center;
       padding: 2rem 0;
       font-size: 0.85rem;

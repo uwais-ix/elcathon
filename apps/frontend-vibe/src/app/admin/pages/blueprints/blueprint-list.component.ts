@@ -51,13 +51,13 @@ import { BlueprintGraph } from '../../../shared/blueprint-editor/blueprint.model
                       [attr.x]="10 + (i % 3) * 60"
                       [attr.y]="15 + Math.floor(i / 3) * 45"
                       width="50" height="30"
-                      [attr.fill]="node.color || '#585b70'"
+                      [attr.fill]="node.color || '#8c8fa1'"
                       rx="4" ry="4"
                       opacity="0.7"
                     />
                   }
                   @if (bp.nodes.length > 5) {
-                    <text x="180" y="110" fill="#6c7086" font-size="8" text-anchor="end">
+                    <text x="180" y="110" fill="#9ca0b0" font-size="8" text-anchor="end">
                       +{{ bp.nodes.length - 5 }} more
                     </text>
                   }
@@ -85,10 +85,10 @@ import { BlueprintGraph } from '../../../shared/blueprint-editor/blueprint.model
   styles: [`
     .page { padding: 1.5rem 2rem; max-width: 1200px; }
     .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 2rem; }
-    .page-header h2 { margin: 0 0 0.25rem; font-size: 1.5rem; font-weight: 700; color: #cdd6f4; }
-    .text-muted { color: #6c7086; font-size: 0.875rem; margin: 0; }
+    .page-header h2 { margin: 0 0 0.25rem; font-size: 1.5rem; font-weight: 700; color: #4c4f69; }
+    .text-muted { color: #9ca0b0; font-size: 0.875rem; margin: 0; }
     .btn-primary {
-      background: #89b4fa; color: #1e1e2e; border: none; padding: 0.6rem 1.2rem;
+      background: #1e66f5; color: #eff1f5; border: none; padding: 0.6rem 1.2rem;
       border-radius: 6px; font-weight: 600; font-size: 0.85rem; cursor: pointer;
       transition: background 0.15s;
     }
@@ -96,37 +96,37 @@ import { BlueprintGraph } from '../../../shared/blueprint-editor/blueprint.model
     .search-bar { margin-bottom: 1rem; }
     .search-input {
       width: 100%; max-width: 400px; padding: 0.5rem 0.75rem;
-      background: #1e1e2e; border: 1px solid #313244; border-radius: 6px;
-      color: #cdd6f4; font-size: 0.85rem; outline: none; box-sizing: border-box;
+      background: #eff1f5; border: 1px solid #ccd0da; border-radius: 6px;
+      color: #4c4f69; font-size: 0.85rem; outline: none; box-sizing: border-box;
     }
-    .search-input:focus { border-color: #89b4fa; }
+    .search-input:focus { border-color: #1e66f5; }
     .empty-state {
-      text-align: center; padding: 4rem 2rem; color: #6c7086;
+      text-align: center; padding: 4rem 2rem; color: #9ca0b0;
     }
     .empty-icon { font-size: 3rem; margin-bottom: 1rem; }
-    .empty-state h3 { color: #a6adc8; margin: 0 0 0.5rem; }
+    .empty-state h3 { color: #9ca0b0; margin: 0 0 0.5rem; }
     .empty-state p { max-width: 400px; margin: 0 auto 1.5rem; font-size: 0.9rem; }
     .blueprint-grid {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
       gap: 1rem;
     }
     .blueprint-card {
-      background: #1e1e2e; border: 1px solid #313244; border-radius: 10px;
+      background: #eff1f5; border: 1px solid #ccd0da; border-radius: 10px;
       overflow: hidden; cursor: pointer; transition: all 0.15s; position: relative;
     }
-    .blueprint-card:hover { border-color: #89b4fa; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+    .blueprint-card:hover { border-color: #1e66f5; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
     .card-preview {
-      height: 100px; background: #181825; border-bottom: 1px solid #313244;
+      height: 100px; background: #e6e9ef; border-bottom: 1px solid #ccd0da;
       display: flex; align-items: center; justify-content: center;
     }
     .preview-svg { width: 100%; height: 100%; }
     .card-body { padding: 0.75rem 1rem; }
-    .card-body h4 { margin: 0 0 0.4rem; font-size: 0.95rem; font-weight: 600; color: #cdd6f4; }
-    .card-meta { display: flex; gap: 1rem; font-size: 0.75rem; color: #6c7086; }
-    .card-date { font-size: 0.7rem; color: #585b70; margin-top: 0.3rem; }
+    .card-body h4 { margin: 0 0 0.4rem; font-size: 0.95rem; font-weight: 600; color: #4c4f69; }
+    .card-meta { display: flex; gap: 1rem; font-size: 0.75rem; color: #9ca0b0; }
+    .card-date { font-size: 0.7rem; color: #8c8fa1; margin-top: 0.3rem; }
     .card-delete {
       position: absolute; top: 0.5rem; right: 0.5rem;
-      background: rgba(243,139,168,0.1); border: none; color: #f38ba8;
+      background: rgba(243,139,168,0.1); border: none; color: #d20f39;
       width: 28px; height: 28px; border-radius: 6px; cursor: pointer;
       display: flex; align-items: center; justify-content: center;
       opacity: 0; transition: opacity 0.15s;

@@ -17,7 +17,7 @@ import { FlowDiagram, FlowMetrics } from './flow-viz.models';
       <div class="metric-divider"></div>
 
       <div class="metric-item">
-        <i class="metric-icon pi pi-check-circle" style="color: #a6e3a1"></i>
+        <i class="metric-icon pi pi-check-circle" style="color: #40a02b"></i>
         <span class="metric-value metric-value-green">{{ metrics.completedSteps }}</span>
         <span class="metric-label">Done</span>
       </div>
@@ -25,7 +25,7 @@ import { FlowDiagram, FlowMetrics } from './flow-viz.models';
       <div class="metric-divider"></div>
 
       <div class="metric-item" *ngIf="metrics.failedSteps > 0">
-        <i class="metric-icon pi pi-exclamation-circle" style="color: #f38ba8"></i>
+        <i class="metric-icon pi pi-exclamation-circle" style="color: #d20f39"></i>
         <span class="metric-value metric-value-red">{{ metrics.failedSteps }}</span>
         <span class="metric-label">Failed</span>
       </div>
@@ -33,7 +33,7 @@ import { FlowDiagram, FlowMetrics } from './flow-viz.models';
       <div class="metric-divider" *ngIf="metrics.failedSteps > 0"></div>
 
       <div class="metric-item">
-        <i class="metric-icon pi pi-clock" style="color: #f9e2af"></i>
+        <i class="metric-icon pi pi-clock" style="color: #df8e1d"></i>
         <span class="metric-value metric-value-yellow">{{ formatDuration(metrics.averageDuration) }}</span>
         <span class="metric-label">Avg</span>
       </div>

@@ -12,7 +12,7 @@ import { BlueprintNode, NODE_TYPE_META } from './blueprint.models';
       @let n = node();
       @if (n; as node) {
         @let meta = NODE_TYPE_META[node.type];
-        <div class="panel-header" [style.border-left]="'3px solid ' + (meta?.color || '#89b4fa')">
+        <div class="panel-header" [style.border-left]="'3px solid ' + (meta?.color || '#1e66f5')">
           <span class="panel-icon">{{ meta?.icon }}</span>
           <h4>{{ meta?.label || 'Node' }}</h4>
         </div>
@@ -185,8 +185,8 @@ import { BlueprintNode, NODE_TYPE_META } from './blueprint.models';
   styles: [`
     .properties-panel {
       width: 260px;
-      background: #181825;
-      border-left: 1px solid #313244;
+      background: #e6e9ef;
+      border-left: 1px solid #ccd0da;
       flex-shrink: 0;
       margin-top: 44px;
       overflow-y: auto;
@@ -198,13 +198,13 @@ import { BlueprintNode, NODE_TYPE_META } from './blueprint.models';
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      border-bottom: 1px solid #313244;
+      border-bottom: 1px solid #ccd0da;
       h4 { margin: 0; font-size: 0.85rem; font-weight: 600; }
       .panel-icon { font-size: 1rem; }
     }
     .panel-section {
       padding: 0.6rem 1rem;
-      border-bottom: 1px solid #313244;
+      border-bottom: 1px solid #ccd0da;
     }
     .prop-label {
       display: block;
@@ -212,35 +212,35 @@ import { BlueprintNode, NODE_TYPE_META } from './blueprint.models';
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: #6c7086;
+      color: #9ca0b0;
       margin-bottom: 0.3rem;
     }
     .prop-input {
       width: 100%;
       padding: 0.4rem 0.5rem;
-      background: #1e1e2e;
-      border: 1px solid #313244;
+      background: #eff1f5;
+      border: 1px solid #ccd0da;
       border-radius: 4px;
-      color: #cdd6f4;
+      color: #4c4f69;
       font-size: 0.8rem;
       outline: none;
       box-sizing: border-box;
-      &:focus { border-color: #89b4fa; }
+      &:focus { border-color: #1e66f5; }
     }
     .prop-textarea { resize: vertical; min-height: 50px; font-family: inherit; }
-    .prop-mono { font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 0.75rem; color: #6c7086; }
+    .prop-mono { font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 0.75rem; color: #9ca0b0; }
     .prop-value { font-size: 0.85rem; }
-    .prop-muted { color: #6c7086; font-size: 0.75rem; }
+    .prop-muted { color: #9ca0b0; font-size: 0.75rem; }
     .port-info { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; margin: 0.2rem 0; }
     .port-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-    .port-dot.input { background: #89b4fa; }
-    .port-dot.output { background: #a6e3a1; }
+    .port-dot.input { background: #1e66f5; }
+    .port-dot.output { background: #40a02b; }
     .config-area { display: flex; flex-direction: column; gap: 0.5rem; }
     .config-field { display: flex; flex-direction: column; gap: 0.25rem; }
-    .config-field-label { font-size: 0.75rem; color: #a6adc8; }
+    .config-field-label { font-size: 0.75rem; color: #9ca0b0; }
     .panel-empty {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      flex: 1; color: #6c7086; padding: 2rem; text-align: center;
+      flex: 1; color: #9ca0b0; padding: 2rem; text-align: center;
       .panel-empty-icon { font-size: 2rem; margin-bottom: 0.5rem; }
       p { font-size: 0.85rem; margin: 0; }
     }

@@ -50,7 +50,7 @@ import { IntegrationHubService, ActivityEvent } from './integration-hub.service'
     .integration-fab {
       position: fixed; bottom: 1.5rem; right: 1.5rem;
       width: 3.25rem; height: 3.25rem; border-radius: 50%;
-      background: #89b4fa; color: #1e1e2e;
+      background: #1e66f5; color: #eff1f5;
       display: flex; align-items: center; justify-content: center;
       cursor: pointer; z-index: 1000;
       box-shadow: 0 4px 12px rgba(137,180,250,0.4);
@@ -61,14 +61,14 @@ import { IntegrationHubService, ActivityEvent } from './integration-hub.service'
     .fab-badge {
       position: absolute; top: -4px; right: -4px;
       width: 1.25rem; height: 1.25rem; border-radius: 50%;
-      background: #f38ba8; color: #1e1e2e;
+      background: #d20f39; color: #eff1f5;
       font-size: 0.65rem; font-weight: 700;
       display: flex; align-items: center; justify-content: center;
     }
     .integration-panel {
       position: fixed; bottom: 5rem; right: 1.5rem;
       width: 360px; max-height: 500px;
-      background: #313244; border: 1px solid #45475a;
+      background: #ccd0da; border: 1px solid #bcc0cc;
       border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);
       display: flex; flex-direction: column; z-index: 999;
       overflow: hidden;
@@ -76,54 +76,54 @@ import { IntegrationHubService, ActivityEvent } from './integration-hub.service'
     .panel-header {
       display: flex; justify-content: space-between; align-items: center;
       padding: 0.85rem 1rem;
-      border-bottom: 1px solid #45475a;
+      border-bottom: 1px solid #bcc0cc;
     }
-    .panel-title { font-weight: 600; font-size: 0.9rem; color: #cdd6f4; }
+    .panel-title { font-weight: 600; font-size: 0.9rem; color: #4c4f69; }
     .panel-close {
-      background: none; border: none; color: #6c7086;
+      background: none; border: none; color: #9ca0b0;
       cursor: pointer; font-size: 1rem;
       padding: 0.2rem 0.4rem; border-radius: 4px;
     }
-    .panel-close:hover { background: #45475a; color: #cdd6f4; }
+    .panel-close:hover { background: #bcc0cc; color: #4c4f69; }
     .panel-content { overflow-y: auto; flex: 1; padding: 0.5rem 0; }
     .section-header {
       padding: 0.5rem 1rem; font-size: 0.7rem;
       font-weight: 600; text-transform: uppercase;
-      letter-spacing: 0.06em; color: #6c7086;
+      letter-spacing: 0.06em; color: #9ca0b0;
     }
-    .quick-header { margin-top: 0.5rem; border-top: 1px solid #45475a; padding-top: 0.75rem; }
+    .quick-header { margin-top: 0.5rem; border-top: 1px solid #bcc0cc; padding-top: 0.75rem; }
     .activity-list { display: flex; flex-direction: column; }
     .activity-item {
       display: flex; gap: 0.65rem;
       padding: 0.55rem 1rem; cursor: pointer;
       transition: background 0.15s;
     }
-    .activity-item:hover { background: #45475a; }
+    .activity-item:hover { background: #bcc0cc; }
     .activity-type {
       width: 1.6rem; height: 1.6rem; border-radius: 6px;
       display: flex; align-items: center; justify-content: center;
       font-size: 0.7rem; font-weight: 700; flex-shrink: 0;
     }
-    .type-audit { background: #45475a; color: #bac2de; }
-    .type-feedback { background: #f5c2e7; color: #1e1e2e; }
-    .type-calculation { background: #fab387; color: #1e1e2e; }
-    .type-suggestion { background: #89dceb; color: #1e1e2e; }
+    .type-audit { background: #bcc0cc; color: #5c5f77; }
+    .type-feedback { background: #ea76cb; color: #eff1f5; }
+    .type-calculation { background: #fe640b; color: #eff1f5; }
+    .type-suggestion { background: #04a5e5; color: #eff1f5; }
     .activity-body { min-width: 0; flex: 1; }
-    .activity-action { font-size: 0.8rem; font-weight: 500; color: #cdd6f4; }
-    .activity-summary { font-size: 0.72rem; color: #6c7086; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .activity-time { font-size: 0.6rem; color: #585b70; margin-top: 0.15rem; }
-    .empty-state { padding: 1.5rem; text-align: center; color: #6c7086; font-size: 0.8rem; }
+    .activity-action { font-size: 0.8rem; font-weight: 500; color: #4c4f69; }
+    .activity-summary { font-size: 0.72rem; color: #9ca0b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .activity-time { font-size: 0.6rem; color: #8c8fa1; margin-top: 0.15rem; }
+    .empty-state { padding: 1.5rem; text-align: center; color: #9ca0b0; font-size: 0.8rem; }
     .quick-actions {
       display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem;
       padding: 0.5rem 1rem 0.85rem;
     }
     .quick-btn {
-      background: #45475a; border: none; color: #cdd6f4;
+      background: #bcc0cc; border: none; color: #4c4f69;
       padding: 0.45rem 0.5rem; border-radius: 6px;
       font-size: 0.75rem; cursor: pointer;
       transition: background 0.15s;
     }
-    .quick-btn:hover { background: #585b70; }
+    .quick-btn:hover { background: #8c8fa1; }
   `],
 })
 export class CrossPanelLinkComponent implements OnInit, OnDestroy {

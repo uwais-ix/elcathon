@@ -30,7 +30,7 @@ import { GraphData, GraphNode, GraphEdge } from '../graph-viz.models';
       display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem;
     }
     .graph-page-header h3 { margin: 0; font-size: 1.1rem; font-weight: 600; }
-    .graph-subtitle { font-size: 0.8rem; color: #6c7086; }
+    .graph-subtitle { font-size: 0.8rem; color: #9ca0b0; }
     .graph-container { flex: 1; min-height: 500px; border-radius: 8px; overflow: hidden; }
   `],
 })

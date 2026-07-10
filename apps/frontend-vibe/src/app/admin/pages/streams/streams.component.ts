@@ -101,8 +101,8 @@ import { ErrorService } from '../../../shared/error-handling/error.service';
   styles: [`
     .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
     .page-header h2 { margin: 0; font-weight: 600; font-size: 1.5rem; }
-    .expansion-content { padding: 1rem; background: #181825; }
-    .expansion-content h4 { margin: 0 0 0.75rem; font-size: 0.9rem; color: #a6adc8; }
+    .expansion-content { padding: 1rem; background: #e6e9ef; }
+    .expansion-content h4 { margin: 0 0 0.75rem; font-size: 0.9rem; color: #9ca0b0; }
     .desktop-table { display: block; }
     .mobile-cards { display: none; }
     @media (max-width: 768px) {
@@ -110,22 +110,22 @@ import { ErrorService } from '../../../shared/error-handling/error.service';
       .mobile-cards { display: flex; flex-direction: column; gap: 0.5rem; }
       .page-header h2 { font-size: 1.25rem; }
     }
-    .stream-card { background: #1e1e2e; border: 1px solid #313244; border-radius: 8px; padding: 0.875rem 1rem; cursor: pointer; display: flex; flex-direction: column; gap: 0.375rem; }
-    .stream-card:hover { border-color: #89b4fa; }
+    .stream-card { background: #eff1f5; border: 1px solid #ccd0da; border-radius: 8px; padding: 0.875rem 1rem; cursor: pointer; display: flex; flex-direction: column; gap: 0.375rem; }
+    .stream-card:hover { border-color: #1e66f5; }
     .stream-card__header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-    .stream-card__name { font-weight: 600; font-size: 0.9375rem; color: #cdd6f4; }
-    .stream-card__meta { display: flex; align-items: center; gap: 0.75rem; font-size: 0.75rem; color: #6c7086; }
-    .stream-card__expand { margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px solid #313244; }
-    .version-row { display: flex; align-items: center; gap: 0.75rem; font-size: 0.75rem; padding: 0.25rem 0; color: #a6adc8; }
-    .empty-mobile { text-align: center; padding: 2rem; color: #6c7086; }
+    .stream-card__name { font-weight: 600; font-size: 0.9375rem; color: #4c4f69; }
+    .stream-card__meta { display: flex; align-items: center; gap: 0.75rem; font-size: 0.75rem; color: #9ca0b0; }
+    .stream-card__expand { margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px solid #ccd0da; }
+    .version-row { display: flex; align-items: center; gap: 0.75rem; font-size: 0.75rem; padding: 0.25rem 0; color: #9ca0b0; }
+    .empty-mobile { text-align: center; padding: 2rem; color: #9ca0b0; }
     .dialog-form { display: flex; flex-direction: column; gap: 1rem; }
     .field { display: flex; flex-direction: column; gap: 0.35rem; }
-    .field label { font-weight: 600; font-size: 0.85rem; color: #a6adc8; }
+    .field label { font-weight: 600; font-size: 0.85rem; color: #9ca0b0; }
     .w-full { width: 100%; }
     .text-center { text-align: center; }
     .p-4 { padding: 1rem; }
     .p-3 { padding: 0.75rem; }
-    code { background: #313244; padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
+    code { background: #ccd0da; padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
   `],
 })
 export class AdminStreamListComponent implements OnInit, OnDestroy {

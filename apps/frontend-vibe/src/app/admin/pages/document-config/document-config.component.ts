@@ -95,23 +95,23 @@ interface ToggleOption {
   `,
   styles: [`
     .doc-config-page { max-width: 800px; }
-    h2 { color: #cdd6f4; font-size: 1.25rem; margin: 0 0 0.25rem; }
-    .subtitle { color: #6c7086; font-size: 0.85rem; margin: 0 0 1.5rem; }
+    h2 { color: #4c4f69; font-size: 1.25rem; margin: 0 0 0.25rem; }
+    .subtitle { color: #9ca0b0; font-size: 0.85rem; margin: 0 0 1.5rem; }
     .config-section { margin-bottom: 1rem; }
     .config-row {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 0.5rem 0; border-bottom: 1px solid #313244;
+      padding: 0.5rem 0; border-bottom: 1px solid #ccd0da;
     }
     .config-row:last-child { border-bottom: none; }
-    .config-label { color: #cdd6f4; font-size: 0.875rem; }
+    .config-label { color: #4c4f69; font-size: 0.875rem; }
     .checkbox-group { display: flex; flex-direction: column; gap: 0.5rem; }
     .checkbox-item {
       display: flex; align-items: center; gap: 0.5rem;
     }
-    .checkbox-label { color: #cdd6f4; font-size: 0.875rem; cursor: pointer; }
+    .checkbox-label { color: #4c4f69; font-size: 0.875rem; cursor: pointer; }
     .config-actions {
       display: flex; gap: 0.75rem; margin-top: 1.5rem; padding-top: 1.5rem;
-      border-top: 1px solid #313244;
+      border-top: 1px solid #ccd0da;
     }
   `],
 })
