@@ -2,5 +2,65 @@
 <project version="4">
   <component name="VcsDirectoryMappings">
     <mapping directory="" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../copy/votelec" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../copy/votelec/preparation-fe" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../copy/votelec/preparation-fe-MODVOTELEC-325-affichage-d-un-scrutin-election-l-utilisateur-ayant-le-role-admin_canton-doit-fe-wt" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../copy/votelec/preparation-fe-MODVOTELEC-327-affichage-d-un-scrutin-election-les-cartes-affichees-pour-l-utilisateur-ayant-fe-wt" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../copy/votelec/votelec" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/candidate-assessment/candidate-assessment-backend" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/candidate-assessment/candidate-assessment-frontend" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/chrome" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/dotfiles" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/dotfiles-sync" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/jenkins-configuration" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/keycloakfordev" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/kvantum" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/magellan" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/magellan-legacy" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/magellan-phase4" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/obsidian-default" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/openpencil" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/rida/elca-meet-rida-backend" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/rida/elca-pot-meet-rida-frontend" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/rida/elca-pot-meet-rida-node" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/taskui" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/temp-dotfiles" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/votelec" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/votelec-ci-config" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/votelec/preparation-fe" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/votelec/preparation-fe-MODVOTELEC-325-affichage-d-un-scrutin-election-l-utilisateur-ayant-le-role-admin_canton-doit-fe-wt" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/votelec/preparation-fe-MODVOTELEC-327-affichage-d-un-scrutin-election-les-cartes-affichees-pour-l-utilisateur-ayant-fe-wt" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/votelec/votelec" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/votelec/votelec-eligible-fix" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/walls-catppuccin-mocha" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/wt/MODVOTELEC-312-be" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/wt/MODVOTELEC-325-be" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/wt/MODVOTELEC-349-fe-tooltip" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/wt/magellan-code-path-test" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/wt/magellan-phase3-fix" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../git/yay" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../projects/gpt-researcher" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../projects/gpt-researcher/gptr-mcp" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../projects/zellij-plugins/harpoon" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../projects/zellij-plugins/monocle" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../projects/zellij-plugins/zellaude" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../projects/zellij-plugins/zellij-autolock" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../projects/zellij-plugins/zellij-choose-tree" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../projects/zellij-plugins/zellij-favs" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../projects/zellij-plugins/zellij-jump-list" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../projects/zellij-plugins/zellij-load" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../projects/zellij-plugins/zellij-new-tab-next-to-current" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../projects/zellij-plugins/zellij-newtab-plus" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../projects/zellij-plugins/zellij-worktree" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../projects/zellij-plugins/zellij-zextract" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../projects/zellij-plugins/zjsh" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../projects/zellij-plugins/zjstatus-hints" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../spec-kit" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../specs" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../sync1/rida/tuesday/rida/elca-meet-rida-backend" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../sync1/rida/tuesday/rida/elca-meet-rida-frontend" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../themes/catppuccin-telegram" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../workspace" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../workspace/tools/tuiboard" vcs="Git" />
   </component>
 </project>
