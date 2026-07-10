@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Root: Git Status" type="ShConfigurationType">
+    <option name="SCRIPT_TEXT" value="git status &amp;&amp; echo &amp;&amp; git log --oneline -5" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="INTERPRETER_OPTIONS" value="" />
+    <option name="SHELL_PATH" value="/bin/bash" />
+    <method v="2" />
+  </configuration>
+</component>

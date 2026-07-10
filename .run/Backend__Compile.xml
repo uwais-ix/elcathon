@@ -1,0 +1,22 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Backend: Compile" type="MavenRunConfiguration" factoryName="Maven">
+    <MavenSettings>
+      <option name="myGeneralSettings" />
+      <option name="myRunnerSettings" />
+      <option name="myRunnerParameters">
+        <MavenRunnerParameters>
+          <option name="cmdOptions" />
+          <option name="commandLine" value="compile -q" />
+          <option name="goals" value="" />
+          <option name="projectPath" value="$PROJECT_DIR$/apps/api-spring/pom.xml" />
+          <option name="projectSettings">
+            <option name="myAltJvmArgs" />
+          </option>
+          <option name="vmOptions" value="" />
+          <option name="workingDirectoryPath" value="$PROJECT_DIR$/apps/api-spring" />
+        </MavenRunnerParameters>
+      </option>
+    </MavenSettings>
+    <method v="2" />
+  </configuration>
+</component>
