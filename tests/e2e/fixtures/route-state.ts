@@ -454,9 +454,14 @@ function responseFor(method: string, path: string, actorSubject: string, view: R
   if (method === 'GET' && /^\/api\/v1\/revisions\/[^/]+\/feedback$/.test(path)) return ok([]);
 
   if (method === 'GET' && path === '/api/v1/revision-comparisons') {
-    const comparison: Schemas['RevisionComparison'] = {
+    const comparison: Schemas['RevisionComparison'] & {
+      candidateGenerationAttemptId: null;
+      executionMode: null;
+    } = {
       baseRevisionId: REVISION_ID,
       candidateRevisionId: CANDIDATE_ID,
+      candidateGenerationAttemptId: null,
+      executionMode: null,
       candidateStale: false,
       contentChanges: view === 'empty' ? [] : [{ field: 'summary', outcome: 'changed' }],
       citationChanges: [],
@@ -489,8 +494,13 @@ function responseFor(method: string, path: string, actorSubject: string, view: R
   if (method === 'GET' && /^\/api\/v1\/export-attempts\/[^/]+$/.test(path)) return ok(PARTIAL_EXPORT);
 
   if (method === 'GET' && /^\/api\/v1\/offers\/[^/]+\/trace$/.test(path)) {
-    const trace: Schemas['OfferTrace'] = {
+    const trace: Schemas['OfferTrace'] & {
+      activeRevisionId: string;
+      currentExportAttempt: null;
+    } = {
       offerId: OFFER_ID,
+      activeRevisionId: REVISION_ID,
+      currentExportAttempt: null,
       streamVersion: STREAM_VERSION,
       sourceVersions: [],
       generationAttempts: [],
