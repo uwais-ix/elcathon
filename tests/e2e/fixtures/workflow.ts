@@ -23,14 +23,27 @@ export interface OfferRecord {
 export interface AttemptRecord {
   id: string;
   status: string;
+  offerId?: string;
+  revisionId?: string;
   mode?: 'LIVE' | 'REPLAY';
   baseRevisionId?: string | null;
+  generationPolicyVersionId?: string;
+  promptVersionId?: string;
+  skillVersionId?: string;
+  replayPackageVersionId?: string | null;
   inputHash?: string;
   outputHash?: string | null;
   provider?: string | null;
   model?: string | null;
+  promptTokens?: number | null;
+  completionTokens?: number | null;
   failureCode?: string | null;
   resultingRevisionId?: string | null;
+  approvalDecisionId?: string;
+  renderPayloadHash?: string;
+  initiatedBy?: string;
+  createdAt?: string;
+  completedAt?: string | null;
   assets?: Array<{ id: string; kind: string; status: string; sha256?: string | null }>;
 }
 

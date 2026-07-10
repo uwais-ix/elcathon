@@ -14,6 +14,23 @@ import {
   type ReviewOffer,
 } from '../fixtures/workflow';
 
+interface RevisionComparisonRecord {
+  contentChanges: Array<Record<string, unknown>>;
+  citationChanges: Array<Record<string, unknown>>;
+  unsupportedDelta: number;
+  gateImpactChanges: Array<Record<string, unknown>>;
+}
+
+function generationConfiguration(attempt: AttemptRecord): Record<string, unknown> {
+  return {
+    generationPolicyVersionId: attempt.generationPolicyVersionId,
+    promptVersionId: attempt.promptVersionId,
+    skillVersionId: attempt.skillVersionId,
+    replayPackageVersionId: attempt.replayPackageVersionId,
+    mode: attempt.mode,
+  };
+}
+
 test('Reviewer feedback creates comparable immutable candidates and explicit decisions', async ({
   page,
   request,
@@ -45,9 +62,33 @@ test('Reviewer feedback creates comparable immutable candidates and explicit dec
   ]);
   await resetPlatform(request);
   const review = await createOfferReadyForReview(requestAs, 'Feedback target response');
-  const unrelated = await createOfferReadyForReview(requestAs, 'Unrelated control response');
+  const cleanControl = await createOfferReadyForReview(requestAs, 'Unrelated control response');
   const reviewer = requestAs(actors.reviewer);
   const author = requestAs(actors.author);
+  const replacementAccepted = await expectJson<ReviewOffer['source'] & AttemptRecord>(
+    await author.post(`/api/v1/offers/${review.offer.id}/source-versions`, {
+      headers: commandHeaders('comparison-source-replacement'),
+      multipart: {
+        inputDefinitionKey: 'requirements',
+        sourceResourceId: review.source.sourceResourceId,
+        logicalName: 'comparison-requirements.txt',
+        file: {
+          name: 'comparison-requirements.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from(
+            'Critical incidents require a response within four hours.\n' +
+            'UNSUPPORTED_CLAIM: Guarantee a gold certification without supporting evidence.\n',
+          ),
+        },
+      },
+    }),
+    202,
+  );
+  const replacement = await waitForAttempt<ReviewOffer['source'] & AttemptRecord>(
+    author,
+    `/api/v1/source-versions/${replacementAccepted.id}`,
+  );
+  expect(replacement.status).toBe('SUCCEEDED');
   await asActor(actors.reviewer);
 
   await page.goto(`/offers/${review.offer.id}/workspace`);
@@ -56,9 +97,9 @@ test('Reviewer feedback creates comparable immutable candidates and explicit dec
   await page.getByLabel('Category').selectOption('ACCURACY');
   await page.getByLabel('Severity').selectOption('HIGH');
   await page.getByLabel('Content unit').selectOption({ label: 'executive_summary' });
-  await page.getByLabel('Requested change').fill('State the response window explicitly.');
+  await page.getByLabel('Requested change').fill('Separate the unsupported certification claim for review.');
   await page.getByLabel('Expected outcome').fill(
-    'The executive summary contains a four-hour response commitment.',
+    'The candidate exposes the unsupported claim and its blocking gate impact.',
   );
   await page.getByRole('button', { name: 'Submit feedback and regenerate' }).click();
 
@@ -88,6 +129,22 @@ test('Reviewer feedback creates comparable immutable candidates and explicit dec
   );
   expect(candidateBeforePromotion.parentRevisionId).toBe(review.revision.id);
   expect(candidateBeforePromotion.contentHash).not.toBe(review.revision.contentHash);
+  const comparison = await expectJson<RevisionComparisonRecord>(
+    await reviewer.get(
+      `/api/v1/revision-comparisons?baseRevisionId=${review.revision.id}&candidateRevisionId=${candidateId}`,
+    ),
+    200,
+  );
+  expect(comparison.contentChanges.length).toBeGreaterThan(0);
+  expect(comparison.citationChanges.length).toBeGreaterThan(0);
+  expect.soft(comparison.unsupportedDelta, 'comparison must expose an unsupported-unit delta').not.toBe(0);
+  expect.soft(comparison.gateImpactChanges.length, 'comparison must expose projected gate changes').toBeGreaterThan(0);
+  await expect(page.getByRole('article').filter({ hasText: 'Content changes' }).locator('pre.json')).toBeVisible();
+  await expect(page.getByRole('article').filter({ hasText: 'Citation changes' }).locator('pre.json')).toBeVisible();
+  await expect.soft(page.getByRole('article').filter({ hasText: 'Support changes' }).locator('.metric'))
+    .not.toHaveText('0');
+  await expect.soft(page.getByRole('article').filter({ hasText: 'Gate impact changes' }).locator('pre.json'))
+    .toBeVisible();
 
   await page.getByLabel('Decision reason').fill('The grounded candidate resolves the review request.');
   await page.getByRole('button', { name: 'Promote candidate' }).click();
@@ -107,8 +164,8 @@ test('Reviewer feedback creates comparable immutable candidates and explicit dec
     revisionId: review.revision.id,
     category: 'ACCURACY',
     severity: 'HIGH',
-    requestedChange: 'State the response window explicitly.',
-    expectedOutcome: 'The executive summary contains a four-hour response commitment.',
+    requestedChange: 'Separate the unsupported certification claim for review.',
+    expectedOutcome: 'The candidate exposes the unsupported claim and its blocking gate impact.',
   });
   const attempts = await expectJson<AttemptRecord[]>(
     await reviewer.get(`/api/v1/offers/${review.offer.id}/generation-attempts`),
@@ -117,11 +174,14 @@ test('Reviewer feedback creates comparable immutable candidates and explicit dec
   const candidateAttempt = attempts.find((attempt) => attempt.resultingRevisionId === candidateId);
   expect(candidateAttempt).toMatchObject({ baseRevisionId: review.revision.id, mode: 'REPLAY', status: 'SUCCEEDED' });
 
-  const unrelatedAfter = await expectJson<ReviewOffer['revision']>(
-    await author.get(`/api/v1/revisions/${unrelated.revision.id}`),
-    200,
+  const unrelatedAfterFeedback = await createOfferReadyForReview(requestAs, 'Unrelated control response');
+  expect(unrelatedAfterFeedback.source.sha256).toBe(cleanControl.source.sha256);
+  expect(unrelatedAfterFeedback.attempt.outputHash).toBe(cleanControl.attempt.outputHash);
+  expect(generationConfiguration(unrelatedAfterFeedback.attempt)).toEqual(
+    generationConfiguration(cleanControl.attempt),
   );
-  expect(unrelatedAfter.contentHash).toBe(unrelated.revision.contentHash);
+  expect(unrelatedAfterFeedback.revision.contentHash).toBe(cleanControl.revision.contentHash);
+  expect(unrelatedAfterFeedback.revision.normalizedContent).toEqual(cleanControl.revision.normalizedContent);
 
   const activeOffer = await expectJson<OfferRecord>(await reviewer.get(`/api/v1/offers/${review.offer.id}`), 200);
   const activeRevision = await expectJson<ReviewOffer['revision']>(

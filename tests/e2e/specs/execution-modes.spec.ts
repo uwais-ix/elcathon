@@ -3,13 +3,84 @@ import { actors } from '../fixtures/actors';
 import { expect, test } from '../fixtures/test';
 import {
   commandHeaders,
+  createFeedbackCandidate,
   createOfferWithProcessedSource,
   expectJson,
+  promoteCandidate,
   resetPlatform,
   waitForAttempt,
   type AttemptRecord,
   type OfferRecord,
+  type ReviewOffer,
 } from '../fixtures/workflow';
+
+const streamVersionId = '10000000-0000-0000-0000-000000000001';
+
+interface RevisionRecord {
+  id: string;
+  contentHash: string;
+  normalizedContent: Record<string, unknown>;
+  contentUnits: Array<{
+    id: string;
+    stableKey: string;
+    citations: Array<{
+      id: string;
+      sourceVersionId: string;
+      sourceChunkId: string;
+      sourceSha256: string;
+      locator: Record<string, unknown>;
+      excerpt: string;
+    }>;
+  }>;
+}
+
+interface GateAttemptRecord extends AttemptRecord {
+  results: Array<{ id: string; severity: string; outcome: string }>;
+}
+
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([key, entry]) => [key, canonicalize(entry)]),
+    );
+  }
+  return value;
+}
+
+function fingerprint(value: unknown): string {
+  return JSON.stringify(canonicalize(value));
+}
+
+function traceIdFingerprint(revision: RevisionRecord): string {
+  return fingerprint(revision.contentUnits.map((unit) => ({
+    stableKey: unit.stableKey,
+    contentUnitId: unit.id,
+    citationIds: unit.citations.map((citation) => citation.id),
+  })));
+}
+
+function retrievalFingerprint(revision: RevisionRecord): string {
+  return fingerprint(revision.contentUnits.flatMap((unit) => unit.citations.map((citation) => ({
+    stableKey: unit.stableKey,
+    sourceVersionId: citation.sourceVersionId,
+    sourceChunkId: citation.sourceChunkId,
+    sourceSha256: citation.sourceSha256,
+    locator: citation.locator,
+    excerpt: citation.excerpt,
+  }))));
+}
+
+function configurationFingerprint(attempt: AttemptRecord): string {
+  return fingerprint({
+    generationPolicyVersionId: attempt.generationPolicyVersionId,
+    promptVersionId: attempt.promptVersionId,
+    skillVersionId: attempt.skillVersionId,
+    replayPackageVersionId: attempt.replayPackageVersionId,
+  });
+}
 
 test('REPLAY is explicit, persisted before work, resumable, and deterministic for 100 executions', async ({
   page,
@@ -22,8 +93,6 @@ test('REPLAY is explicit, persisted before work, resumable, and deterministic fo
     'PW-FR-014',
     'PW-FR-016',
     'PW-FR-021',
-    'PW-FR-064',
-    'PW-FR-065',
     'PW-US5-AS1',
     'PW-US5-AS4',
     'PW-TR-03-S',
@@ -49,7 +118,15 @@ test('REPLAY is explicit, persisted before work, resumable, and deterministic fo
   expect(barrier.status()).toBe(204);
 
   await page.getByRole('radio', { name: 'Replay' }).check();
+  const generationRequestPromise = page.waitForRequest((candidate) =>
+    candidate.method() === 'POST' &&
+    new URL(candidate.url()).pathname === `/api/v1/offers/${ready.offer.id}/generation-attempts`,
+  );
   await generate.click();
+  const generationRequest = await generationRequestPromise;
+  const idempotencyKey = generationRequest.headers()['idempotency-key'];
+  expect(idempotencyKey).toBeTruthy();
+  const generationPayload = generationRequest.postDataJSON() as Record<string, unknown>;
   await expect(page.getByRole('heading', { name: 'Generation attempts' })).toBeVisible();
   await expect(page.getByText(/PENDING|RUNNING/, { exact: true })).toBeVisible();
 
@@ -61,6 +138,22 @@ test('REPLAY is explicit, persisted before work, resumable, and deterministic fo
   );
   expect(blockedAttempts).toHaveLength(1);
   expect(['PENDING', 'RUNNING']).toContain(blockedAttempts[0].status);
+  const duplicate = await expectJson<AttemptRecord>(
+    await author.post(`/api/v1/offers/${ready.offer.id}/generation-attempts`, {
+      headers: { 'Idempotency-Key': idempotencyKey! },
+      data: generationPayload,
+    }),
+    202,
+  );
+  expect(duplicate.id).toBe(blockedAttempts[0].id);
+  expect(await expectJson<AttemptRecord[]>(
+    await author.get(`/api/v1/offers/${ready.offer.id}/generation-attempts`),
+    200,
+  )).toHaveLength(1);
+  expect((await expectJson<Record<string, number>>(
+    await request.get('/api/test-support/counters'),
+    200,
+  )).REPLAY_AI).toBe(1);
 
   const released = await request.post('/api/test-support/barriers/REPLAY_AI/release');
   expect(released.status()).toBe(204);
@@ -71,12 +164,25 @@ test('REPLAY is explicit, persisted before work, resumable, and deterministic fo
   expect(first.status).toBe('SUCCEEDED');
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Active web offer' })).toBeVisible();
-  await expect(page.getByText('REPLAY', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('details').filter({ hasText: 'REPLAY' }).filter({ hasText: 'SUCCEEDED' }).first())
+    .toBeVisible();
 
   const outputHashes = new Set<string>();
   const inputHashes = new Set<string>();
+  const normalizedOutputs = new Set<string>();
+  const traceIds = new Set<string>();
+  const retrievalInputs = new Set<string>();
+  const configurations = new Set<string>();
   outputHashes.add(String(first.outputHash));
   inputHashes.add(String(first.inputHash));
+  const firstRevision = await expectJson<RevisionRecord>(
+    await author.get(`/api/v1/revisions/${first.resultingRevisionId}`),
+    200,
+  );
+  normalizedOutputs.add(fingerprint(firstRevision.normalizedContent));
+  traceIds.add(traceIdFingerprint(firstRevision));
+  retrievalInputs.add(retrievalFingerprint(firstRevision));
+  configurations.add(configurationFingerprint(first));
   for (let iteration = 1; iteration < 100; iteration += 1) {
     const accepted = await expectJson<AttemptRecord>(
       await author.post(`/api/v1/offers/${ready.offer.id}/generation-attempts`, {
@@ -92,9 +198,22 @@ test('REPLAY is explicit, persisted before work, resumable, and deterministic fo
     expect(terminal.status).toBe('SUCCEEDED');
     outputHashes.add(String(terminal.outputHash));
     inputHashes.add(String(terminal.inputHash));
+    configurations.add(configurationFingerprint(terminal));
+    const revision = await expectJson<RevisionRecord>(
+      await author.get(`/api/v1/revisions/${terminal.resultingRevisionId}`),
+      200,
+    );
+    expect(revision.contentHash).toBe(terminal.outputHash);
+    normalizedOutputs.add(fingerprint(revision.normalizedContent));
+    traceIds.add(traceIdFingerprint(revision));
+    retrievalInputs.add(retrievalFingerprint(revision));
   }
   expect(outputHashes.size).toBe(1);
   expect(inputHashes.size).toBe(1);
+  expect(normalizedOutputs.size).toBe(1);
+  expect(configurations.size).toBe(1);
+  expect(retrievalInputs.size).toBe(1);
+  expect(traceIds.size).toBe(1);
   const attempts = await expectJson<AttemptRecord[]>(
     await author.get(`/api/v1/offers/${ready.offer.id}/generation-attempts`),
     200,
@@ -103,6 +222,225 @@ test('REPLAY is explicit, persisted before work, resumable, and deterministic fo
   const counters = await expectJson<Record<string, number>>(await request.get('/api/test-support/counters'), 200);
   expect(counters.REPLAY_AI).toBe(100);
   expect(counters.LIVE_AI ?? 0).toBe(0);
+});
+
+test('Persisted source, generation, gate, and export commands resume without duplicate work', async ({
+  page,
+  request,
+  requestAs,
+  asActor,
+  switchActor,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  recordEvidence(testInfo, ['PW-FR-064', 'PW-FR-065']);
+  await resetPlatform(request);
+  const author = requestAs(actors.author);
+  const reviewer = requestAs(actors.reviewer);
+  const approver = requestAs(actors.approver);
+  const offer = await expectJson<OfferRecord>(
+    await author.post('/api/v1/offers', {
+      headers: commandHeaders('resume-offer'),
+      data: { streamVersionId, title: 'Persisted operation response' },
+    }),
+    201,
+  );
+
+  expect((await request.put('/api/test-support/barriers/SOURCE_STORE')).status()).toBe(204);
+  const sourceHeaders = { 'Idempotency-Key': 'resume-source-command' };
+  const sourceMultipart = {
+    inputDefinitionKey: 'requirements',
+    logicalName: 'resume-requirements.txt',
+    file: {
+      name: 'resume-requirements.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Critical incidents require a response within four hours.'),
+    },
+  };
+  const sourceAccepted = await expectJson<ReviewOffer['source'] & AttemptRecord>(
+    await author.post(`/api/v1/offers/${offer.id}/source-versions`, {
+      headers: sourceHeaders,
+      multipart: sourceMultipart,
+    }),
+    202,
+  );
+  await expect.poll(async () => (await expectJson<Record<string, number>>(
+    await request.get('/api/test-support/counters'),
+    200,
+  )).SOURCE_STORE ?? 0).toBe(1);
+  await asActor(actors.author);
+  await page.goto(`/offers/${offer.id}/sources`);
+  await expect(page.getByText('PROCESSING', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('PROCESSING', { exact: true })).toBeVisible();
+  const duplicateSource = await expectJson<ReviewOffer['source']>(
+    await author.post(`/api/v1/offers/${offer.id}/source-versions`, {
+      headers: sourceHeaders,
+      multipart: sourceMultipart,
+    }),
+    202,
+  );
+  expect(duplicateSource.id).toBe(sourceAccepted.id);
+  expect(await expectJson<ReviewOffer['source'][]>(
+    await author.get(`/api/v1/offers/${offer.id}/source-versions`),
+    200,
+  )).toHaveLength(1);
+  expect((await request.post('/api/test-support/barriers/SOURCE_STORE/release')).status()).toBe(204);
+  const source = await waitForAttempt<ReviewOffer['source'] & AttemptRecord>(
+    author,
+    `/api/v1/source-versions/${sourceAccepted.id}`,
+  );
+  expect(source.status).toBe('SUCCEEDED');
+  await page.reload();
+  await expect(page.getByText('SUCCEEDED', { exact: true })).toBeVisible();
+
+  expect((await request.put('/api/test-support/barriers/REPLAY_AI')).status()).toBe(204);
+  const generationHeaders = { 'Idempotency-Key': 'resume-generation-command' };
+  const generationPayload = { mode: 'REPLAY' };
+  const generationAccepted = await expectJson<AttemptRecord>(
+    await author.post(`/api/v1/offers/${offer.id}/generation-attempts`, {
+      headers: generationHeaders,
+      data: generationPayload,
+    }),
+    202,
+  );
+  await expect.poll(async () => (await expectJson<Record<string, number>>(
+    await request.get('/api/test-support/counters'),
+    200,
+  )).REPLAY_AI ?? 0).toBe(1);
+  await page.goto(`/offers/${offer.id}/workspace`);
+  await expect(page.getByText('RUNNING', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('RUNNING', { exact: true })).toBeVisible();
+  const duplicateGeneration = await expectJson<AttemptRecord>(
+    await author.post(`/api/v1/offers/${offer.id}/generation-attempts`, {
+      headers: generationHeaders,
+      data: generationPayload,
+    }),
+    202,
+  );
+  expect(duplicateGeneration.id).toBe(generationAccepted.id);
+  expect(await expectJson<AttemptRecord[]>(
+    await author.get(`/api/v1/offers/${offer.id}/generation-attempts`),
+    200,
+  )).toHaveLength(1);
+  expect((await request.post('/api/test-support/barriers/REPLAY_AI/release')).status()).toBe(204);
+  const generation = await waitForAttempt<AttemptRecord>(
+    author,
+    `/api/v1/generation-attempts/${generationAccepted.id}`,
+  );
+  expect(generation.status).toBe('SUCCEEDED');
+  const generatedOffer = await expectJson<OfferRecord>(await author.get(`/api/v1/offers/${offer.id}`), 200);
+  const revision = await expectJson<ReviewOffer['revision']>(
+    await author.get(`/api/v1/revisions/${generation.resultingRevisionId}`),
+    200,
+  );
+  const review: ReviewOffer = { offer: generatedOffer, source, attempt: generation, revision };
+  const promoted = await promoteCandidate(requestAs, await createFeedbackCandidate(requestAs, review));
+
+  expect((await request.put('/api/test-support/barriers/GATE_EVALUATION')).status()).toBe(204);
+  const gateHeaders = { 'Idempotency-Key': 'resume-gate-command' };
+  const gateAccepted = await expectJson<GateAttemptRecord>(
+    await reviewer.post(`/api/v1/revisions/${promoted.candidate.id}/gate-evaluations`, {
+      headers: gateHeaders,
+    }),
+    202,
+  );
+  await expect.poll(async () => (await expectJson<Record<string, number>>(
+    await request.get('/api/test-support/counters'),
+    200,
+  )).GATE_EVALUATION ?? 0).toBe(1);
+  await switchActor(actors.reviewer);
+  await page.goto(`/offers/${offer.id}/governance`);
+  await expect(page.getByText('RUNNING', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('RUNNING', { exact: true })).toBeVisible();
+  const duplicateGate = await expectJson<GateAttemptRecord>(
+    await reviewer.post(`/api/v1/revisions/${promoted.candidate.id}/gate-evaluations`, {
+      headers: gateHeaders,
+    }),
+    202,
+  );
+  expect(duplicateGate.id).toBe(gateAccepted.id);
+  expect(await expectJson<GateAttemptRecord[]>(
+    await reviewer.get(`/api/v1/revisions/${promoted.candidate.id}/gate-evaluations`),
+    200,
+  )).toHaveLength(1);
+  expect((await request.post('/api/test-support/barriers/GATE_EVALUATION/release')).status()).toBe(204);
+  const gate = await waitForAttempt<GateAttemptRecord>(
+    reviewer,
+    `/api/v1/gate-evaluation-attempts/${gateAccepted.id}`,
+  );
+  expect(gate.status).toBe('SUCCEEDED');
+  const warning = gate.results.find((result) => result.severity === 'ADVISORY' && result.outcome === 'WARNING');
+  expect(warning).toBeTruthy();
+  await expectJson<unknown>(
+    await reviewer.post(`/api/v1/gate-results/${warning!.id}/acknowledgements`, {
+      headers: commandHeaders('resume-gate-acknowledgement'),
+      data: { reason: 'Persisted gate evidence was reviewed after reload.' },
+    }),
+    201,
+  );
+  const approval = await expectJson<{ id: string }>(
+    await approver.post(`/api/v1/revisions/${promoted.candidate.id}/approval-decisions`, {
+      headers: commandHeaders('resume-approval'),
+      data: {
+        outcome: 'APPROVED',
+        reason: 'The resumed gate attempt remains valid for this revision.',
+        gateEvaluationAttemptId: gate.id,
+        expectedActiveRevisionId: promoted.candidate.id,
+      },
+    }),
+    201,
+  );
+
+  expect((await request.put('/api/test-support/barriers/RENDER_DOCX')).status()).toBe(204);
+  const exportHeaders = { 'Idempotency-Key': 'resume-export-command' };
+  const exportPayload = {
+    approvalDecisionId: approval.id,
+    expectedActiveRevisionId: promoted.candidate.id,
+  };
+  const exportAccepted = await expectJson<AttemptRecord>(
+    await approver.post(`/api/v1/revisions/${promoted.candidate.id}/export-attempts`, {
+      headers: exportHeaders,
+      data: exportPayload,
+    }),
+    202,
+  );
+  await expect.poll(async () => (await expectJson<Record<string, number>>(
+    await request.get('/api/test-support/counters'),
+    200,
+  )).RENDER_DOCX ?? 0).toBe(1);
+  await switchActor(actors.approver);
+  await page.goto(`/offers/${offer.id}/exports`);
+  await expect(page.getByText('RUNNING', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('RUNNING', { exact: true })).toBeVisible();
+  const duplicateExport = await expectJson<AttemptRecord>(
+    await approver.post(`/api/v1/revisions/${promoted.candidate.id}/export-attempts`, {
+      headers: exportHeaders,
+      data: exportPayload,
+    }),
+    202,
+  );
+  expect(duplicateExport.id).toBe(exportAccepted.id);
+  expect(await expectJson<AttemptRecord[]>(
+    await approver.get(`/api/v1/revisions/${promoted.candidate.id}/export-attempts`),
+    200,
+  )).toHaveLength(1);
+  expect((await request.post('/api/test-support/barriers/RENDER_DOCX/release')).status()).toBe(204);
+  const exported = await waitForAttempt<AttemptRecord>(
+    approver,
+    `/api/v1/export-attempts/${exportAccepted.id}`,
+  );
+  expect(exported.status).toBe('SUCCEEDED');
+  await page.reload();
+  await expect(page.getByText('SUCCEEDED', { exact: true })).toBeVisible();
+
+  const counters = await expectJson<Record<string, number>>(await request.get('/api/test-support/counters'), 200);
+  expect(counters.SOURCE_STORE).toBe(1);
+  expect(counters.REPLAY_AI).toBe(2);
+  expect(counters.GATE_EVALUATION).toBe(1);
+  expect(counters.RENDER_DOCX).toBe(1);
 });
 
 test('LIVE records provenance, never falls back, and failed retries remain distinct', async ({
@@ -154,7 +492,7 @@ test('LIVE records provenance, never falls back, and failed retries remain disti
   await page.getByRole('button', { name: 'Generate revision' }).click();
   await expect(page.getByText('SUCCEEDED', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Active web offer' })).toBeVisible();
-  const liveSummary = page.locator('details').filter({ hasText: 'LIVE' }).first();
+  const liveSummary = page.locator('details').filter({ hasText: 'LIVE' }).filter({ hasText: 'SUCCEEDED' }).first();
   await liveSummary.locator('summary').click();
   await expect(liveSummary.getByText('test-live', { exact: true })).toBeVisible();
   await expect(liveSummary.getByText('test-model', { exact: true })).toBeVisible();
