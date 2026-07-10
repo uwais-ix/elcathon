@@ -115,7 +115,7 @@ interface GovernanceData {
                               <td><app-status-badge [value]="result.outcome" /></td>
                               <td><pre class="json">{{ result.detail | json }}</pre></td>
                               <td>
-                                @if (result.severity === 'ADVISORY' && result.outcome === 'WARNING' && !result.acknowledged && auth.hasRole('REVIEWER')) {
+                                @if (result.severity === 'ADVISORY' && result.outcome === 'WARNING' && !result.acknowledged && (auth.hasRole('REVIEWER') || auth.hasRole('APPROVER'))) {
                                   <button
                                     type="button"
                                     class="button secondary"
@@ -136,7 +136,7 @@ interface GovernanceData {
                 </article>
               }
             </div>
-            @if (auth.hasRole('REVIEWER') && hasUnacknowledgedWarning(data.gates)) {
+            @if ((auth.hasRole('REVIEWER') || auth.hasRole('APPROVER')) && hasUnacknowledgedWarning(data.gates)) {
               <div class="field panel">
                 <label for="acknowledgement-reason">Advisory acknowledgement reason</label>
                 <textarea id="acknowledgement-reason" [formControl]="acknowledgementReason"></textarea>
