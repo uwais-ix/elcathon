@@ -70,7 +70,7 @@ import { RetryButtonComponent } from '../../shared/error-handling/retry-button.c
     }
     .btn--primary {
       background: #1e66f5;
-      color: #eff1f5;
+      color: #ffffff;
     }
     .btn--primary:hover {
       background: #74c7ec;

@@ -2,6 +2,7 @@ import { Injectable, Inject, PLATFORM_ID } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { isPlatformBrowser } from '@angular/common';
 import { AppTheme, THEMES } from './themes';
+import { applyThemeToDOM } from './theme-init';
 
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
@@ -28,20 +29,7 @@ export class ThemeService {
   applyTheme(theme: AppTheme, persist = true): void {
     if (!isPlatformBrowser(this.platformId)) return;
 
-    const root = document.documentElement;
-    Object.entries(theme.variables).forEach(([key, value]) => {
-      root.style.setProperty(key, value);
-    });
-    root.setAttribute('data-theme', theme.id);
-
-    if (theme.type === 'dark') {
-      root.classList.add('app-dark');
-    } else {
-      root.classList.remove('app-dark');
-    }
-
-    document.body.style.backgroundColor = theme.variables['--app-bg'];
-    document.body.style.color = theme.variables['--app-text'];
+    applyThemeToDOM(theme);
 
     this.themeSubject.next(theme);
 

@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Root: Clean Install Backends" type="ShConfigurationType">
+    <option name="SCRIPT_TEXT" value="(cd apps/api-spring &amp;&amp; ./mvnw clean install -DskipTests -q) &amp;&amp; (cd apps/docgen-fastapi &amp;&amp; rm -rf app/docgen_fastapi.egg-info .pytest_cache &amp;&amp; find . -type d -name __pycache__ -prune -exec rm -rf {} + 2&gt;/dev/null || true &amp;&amp; uv sync --all-extras)" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="INTERPRETER_OPTIONS" value="" />
+    <option name="SHELL_PATH" value="/bin/bash" />
+    <method v="2" />
+  </configuration>
+</component>

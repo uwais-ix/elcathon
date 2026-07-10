@@ -66,12 +66,13 @@ Each backend runner also sets `SPRING_AI_PROVIDER` to match `AI_PROVIDER`, becau
 | `Infra: Docker Full Stack` | `docker compose -f docker-compose.full.yml up -d` |
 | `Infra: Docker Logs` | `docker compose logs -f` |
 
-## Root: Shell (5)
+## Root: Shell (6)
 
 | Configuration | What it does |
 |---------------|--------------|
 | `Root: Start All` | Docker up + Spring Boot + Docgen + both frontends |
 | `Root: Clean All` | Cleans backend target, frontend dist folders, and Docgen Python caches |
+| `Root: Clean Install Backends` | Spring `clean install -DskipTests -q` + Docgen clean dependency sync |
 | `Root: Build All` | Backend package + Docgen compile + both frontend builds |
 | `Root: Test All` | Backend Maven tests + Docgen pytest |
 | `Root: Git Status` | `git status` + `git log --oneline -5` |

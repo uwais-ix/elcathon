@@ -4,8 +4,6 @@ import { CommonModule } from '@angular/common';
 import { Subscription } from 'rxjs';
 import { MobileNavComponent } from './shared/mobile/mobile-nav.component';
 import { HamburgerMenuComponent } from './shared/mobile/hamburger-menu.component';
-import { ResponsiveTestComponent } from './shared/responsive/responsive-test.component';
-import { environment } from '../environments/environment';
 import { ErrorBannerComponent } from './shared/error-handling/error-banner.component';
 import { LoadingOverlayComponent } from './shared/error-handling/loading-overlay.component';
 import { ConnectionStatusService } from './shared/error-handling/connection-status.service';
@@ -23,7 +21,6 @@ import { ThemeSwitcherComponent } from './shared/theme/theme-switcher.component'
     ErrorBannerComponent,
     LoadingOverlayComponent,
     ThemeSwitcherComponent,
-    ...(environment.production ? [] : [ResponsiveTestComponent]),
   ],
   template: `
     <div class="app-layout">
@@ -49,9 +46,6 @@ import { ThemeSwitcherComponent } from './shared/theme/theme-switcher.component'
         <router-outlet />
       </main>
       <app-mobile-nav [tabs]="mobileTabs" />
-      @if (!environment.production) {
-        <app-responsive-test />
-      }
     </div>
   `,
   styles: [`
@@ -150,7 +144,6 @@ import { ThemeSwitcherComponent } from './shared/theme/theme-switcher.component'
   `],
 })
 export class AppComponent implements OnInit, OnDestroy {
-  protected environment = environment;
   online = true;
   private connSub: Subscription | null = null;
 
