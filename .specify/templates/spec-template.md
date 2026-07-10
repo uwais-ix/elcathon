@@ -30,8 +30,8 @@
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
-2. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **US1-AS1**: **Given** [initial state], **When** [action], **Then** [expected outcome]
+2. **US1-AS2**: **Given** [initial state], **When** [action], **Then** [expected outcome]
 
 ---
 
@@ -45,7 +45,7 @@
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **US2-AS1**: **Given** [initial state], **When** [action], **Then** [expected outcome]
 
 ---
 
@@ -59,7 +59,7 @@
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **US3-AS1**: **Given** [initial state], **When** [action], **Then** [expected outcome]
 
 ---
 
@@ -94,6 +94,29 @@
 
 - **FR-006**: System MUST authenticate users via [NEEDS CLARIFICATION: auth method not specified - email/password, SSO, OAuth?]
 - **FR-007**: System MUST retain user data for [NEEDS CLARIFICATION: retention period not specified]
+
+Each requirement MUST name its actor where relevant, observable outcome, failure behavior,
+and associated acceptance scenario identifiers.
+
+### Roles And State Transitions *(mandatory when workflow state changes)*
+
+| Current state | Action | Allowed role | Next state | Failure behavior | Audit evidence |
+|---------------|--------|--------------|------------|------------------|----------------|
+| [state] | [action] | [role] | [state] | [observable rejection] | [required evidence] |
+
+### Requirement Traceability *(mandatory)*
+
+| Requirement | Acceptance scenarios | Required lineage evidence |
+|-------------|----------------------|---------------------------|
+| [FR-001] | [US1-AS1] | [evidence retained by the product] |
+
+### Automated Evidence *(mandatory)*
+
+- Every acceptance scenario MUST have a stable identifier.
+- Every functional requirement and scenario MUST map to automated evidence.
+- Every active route and role-specific critical journey MUST define success and failure evidence.
+- Negative cases MUST prove prohibited state changes did not occur.
+- Source-code coverage MUST be reported separately from requirement and journey completeness.
 
 ### Key Entities *(include if feature involves data)*
 

@@ -1,7 +1,7 @@
 # ADR-0012: Interactive Graph Visualization
 
 Date: 2026-07-08
-Status: Accepted
+Status: Superseded by ADR-0015
 
 ## Context
 

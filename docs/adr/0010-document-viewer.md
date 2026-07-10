@@ -1,7 +1,7 @@
 # ADR-0010: Document Viewer Architecture
 
 Date: 2026-07-08
-Status: Accepted
+Status: Amended by ADR-0016 and ADR-0017
 
 ## Context
 

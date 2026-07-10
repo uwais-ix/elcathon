@@ -1,7 +1,7 @@
 # ADR-0013: Playwright E2E Testing
 
 Date: 2026-07-08
-Status: Accepted
+Status: Superseded by ADR-0019
 
 ## Context
 

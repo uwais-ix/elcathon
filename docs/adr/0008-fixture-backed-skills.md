@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted.
+Superseded by ADR 0009 and ADR 0017.
 
 ## Context
 

@@ -1,324 +1,175 @@
 # Component Map
 
-## `apps/api-spring` — Spring Boot Offer Engine
+## Legend
 
-```
-apps/api-spring/
-├── pom.xml                                                # Maven: Spring Boot 3.3.5, Spring AI 1.0.0-M6, AWS SDK S3, Lombok, MapStruct
-├── Dockerfile                                             # Multi-stage: maven build → temurin:21-jre
-├── src/main/java/com/elcathon/offerengine/
-│   ├── OfferEngineApplication.java                        # @SpringBootApplication entry point
-│   ├── admin/
-│   │   ├── controller/
-│   │   │   ├── AdminDomainController.java                 # CRUD + archive/restore domains
-│   │   │   ├── AdminStreamController.java                 # CRUD streams + version history
-│   │   │   ├── AdminUserController.java                   # CRUD users (admin/stream_admin/viewer)
-│   │   │   ├── AuditController.java                       # GET audit logs with filters
-│   │   │   ├── FeedbackController.java                    # GET/POST feedback + stats
-│   │   │   ├── SuggestionController.java                  # Generate + rate suggestions
-│   │   │   └── TrainingController.java                    # CRUD training data + approve/reject
-│   │   ├── dto/
-│   │   │   ├── AuditLogDto.java                           # Audit log response DTO
-│   │   │   ├── BatchTrainingRequest.java                  # Batch upload training data
-│   │   │   ├── CreateFeedbackRequest.java                 # Feedback creation payload
-│   │   │   ├── CreateUserRequest.java                     # User creation payload
-│   │   │   ├── FeedbackDto.java                           # Feedback response DTO
-│   │   │   ├── FeedbackStats.java                         # Aggregated rating stats
-│   │   │   ├── SkillStats.java                            # Skill performance stats
-│   │   │   ├── StatusUpdateRequest.java                   # Approve/reject request
-│   │   │   ├── StreamVersionDto.java                      # Stream version response
-│   │   │   ├── SuggestionDto.java                         # Suggestion response DTO
-│   │   │   ├── TrainingDataDto.java                       # Training data response
-│   │   │   ├── UpdateUserRequest.java                     # User update payload
-│   │   │   └── UserDto.java                               # User response DTO
-│   │   ├── model/
-│   │   │   ├── AuditLog.java                              # @Entity: append-only audit trail
-│   │   │   ├── Feedback.java                              # @Entity: user ratings (1-5)
-│   │   │   ├── StreamVersion.java                         # @Entity: stream versioning
-│   │   │   ├── Suggestion.java                            # @Entity: AI-generated suggestions
-│   │   │   ├── TrainingData.java                          # @Entity: training records
-│   │   │   ├── User.java                                  # @Entity: users with roles
-│   │   │   ├── UserRole.java                              # Enum: ADMIN, STREAM_ADMIN, VIEWER
-│   │   │   └── UserStatus.java                            # Enum: ACTIVE, INACTIVE
-│   │   ├── repository/
-│   │   │   ├── AuditLogRepository.java                    # JPA: find by date/action/entity/user
-│   │   │   ├── FeedbackRepository.java                    # JPA: find by run/artifact/user, avg rating
-│   │   │   ├── StreamVersionRepository.java               # JPA: find by stream ID
-│   │   │   ├── SuggestionRepository.java                  # JPA: find by run/user
-│   │   │   ├── TrainingDataRepository.java                # JPA: find by skill/status
-│   │   │   └── UserRepository.java                        # JPA: find by username/email, search
-│   │   └── service/
-│   │       ├── AuditService.java                          # Append-only audit logging (detail JSON)
-│   │       ├── FeedbackAggregator.java                    # Average rating, distribution stats
-│   │       └── SuggestionEngine.java                      # AI suggestion generation + acceptance
-│   ├── common/
-│   │   ├── SeedDataLoader.java                            # Startup seed: domains, streams, users
-│   │   └── dto/
-│   │       ├── AnalyzeRequest.java                        # Skill analysis request
-│   │       ├── ArtifactDto.java                           # Artifact response DTO
-│   │       ├── CreateRunRequest.java                      # Run creation payload
-│   │       ├── DomainDto.java                             # Domain response DTO
-│   │       ├── ExportRequest.java                         # Export request payload
-│   │       ├── ExportResponse.java                        # Export response DTO
-│   │       ├── GateDto.java                               # Gate response DTO
-│   │       ├── RegisterResourceRequest.java               # Resource upload payload
-│   │       ├── RunDto.java                                # Run response DTO
-│   │       └── StreamDto.java                             # Stream response DTO
-│   ├── config/
-│   │   ├── CorsConfig.java                                # CORS: localhost:4200,4201
-│   │   ├── FastApiClientConfig.java                       # HTTP client for docgen :8090
-│   │   ├── ObjectStorageConfig.java                       # S3 client for MinIO
-│   │   └── OpenApiConfig.java                             # Swagger UI config
-│   ├── domain/
-│   │   ├── controller/
-│   │   │   ├── DomainController.java                      # GET/POST/PUT/DELETE domains
-│   │   │   └── StreamController.java                      # GET/POST/PUT/DELETE streams
-│   │   ├── model/
-│   │   │   ├── Domain.java                                # @Entity: offer domains
-│   │   │   └── Stream.java                                # @Entity: configurable streams
-│   │   └── repository/
-│   │       ├── DomainRepository.java                      # JPA: find by key
-│   │       └── StreamRepository.java                      # JPA: find by key/domain
-│   ├── export/
-│   │   ├── FastApiClient.java                             # HTTP POST /produce → docgen
-│   │   └── controller/
-│   │       └── ExportController.java                      # POST /runs/{id}/export
-│   ├── run/
-│   │   ├── controller/
-│   │   │   └── RunController.java                         # CRUD runs + artifacts + gates
-│   │   ├── model/
-│   │   │   ├── Artifact.java                              # @Entity: skill output artifacts
-│   │   │   ├── Gate.java                                  # @Entity: approval gates
-│   │   │   ├── Resource.java                              # @Entity: uploaded resources
-│   │   │   └── StreamRun.java                             # @Entity: stream run instances
-│   │   └── repository/
-│   │       ├── ArtifactRepository.java                    # JPA: find by run/type
-│   │       ├── GateRepository.java                        # JPA: find by run
-│   │       ├── ResourceRepository.java                    # JPA: find by run
-│   │       └── StreamRunRepository.java                   # JPA: find by stream key
-│   └── skill/
-│       ├── AiPromptTemplates.java                         # Prompt templates for each skill
-│       ├── AiSkillService.java                            # Spring AI Ollama/OpenAI implementation
-│       ├── FixtureSkillService.java                       # Canned fixture response fallback
-│       ├── SkillService.java                              # Interface: analyze/calculate/evaluateGates
-│       └── SkillServiceFactory.java                       # Provider selection by AI_PROVIDER
-├── src/main/resources/
-│   ├── application.yml                                    # Server, datasource, JPA, AI, OpenAPI config
-│   ├── db/migration/
-│   │   ├── V1__init_schema.sql                            # domains, streams, stream_runs, resources, artifacts, gates
-│   │   └── V2__admin_schema.sql                           # users, stream_versions, audit_logs, feedback, suggestions, training_data
-└── src/test/java/com/elcathon/offerengine/
-    ├── OfferEngineApplicationTests.java                   # Context load test
-    ├── admin/
-    │   ├── AdminUserControllerTest.java                   # User CRUD + validation
-    │   ├── AuditControllerTest.java                       # Audit log queries
-    │   └── FeedbackControllerTest.java                    # Feedback CRUD + stats
-    ├── domain/
-    │   ├── controller/
-    │   │   ├── DomainControllerTest.java                  # Domain CRUD
-    │   │   └── StreamControllerTest.java                  # Stream CRUD
-    │   └── model/
-    │       └── DomainTest.java                            # Domain entity validation
-    ├── run/controller/
-    │   └── RunControllerTest.java                         # Run lifecycle + artifacts + gates
-    └── skill/
-        └── FixtureSkillServiceTest.java                   # Fixture skill service
+| Label | Meaning |
+| --- | --- |
+| Current | Path exists in the prototype on 2026-07-10 |
+| Target | Required by `003-offer-generation`, but may not exist yet |
+| Retire | Existing prototype path is outside the approved product architecture |
+
+## Repository Map
+
+```text
+apps/
+  api-spring/          Current; migrate to target bounded contexts
+  docgen-fastapi/      Current; narrow to deterministic renderer contract
+  frontend-vibe/       Current; canonical product frontend
+  frontend-crafted/    Retire after presentation migration
+packages/
+  theme-catppuccin/    Current; canonical frontend theme tokens
+  api-client/          Target; generated from Spring OpenAPI, not yet present
+infra/
+  compose/             Current; remove crafted and Neo4j from target profiles
+  k8s/                 Current deployment scaffolding; reconcile after runtime contract
+tests/
+  e2e/                 Current smoke suite; replace with ADR-0019 evidence matrix
+specs/
+  003-offer-generation/ Target feature contract and implementation plan
+docs/
+  architecture.md      Target architecture plus current gaps
+  adr/                 Decision history and superseding decisions
+  wiki/                Canonical wiki source
 ```
 
-## `apps/docgen-fastapi` — FastAPI Document Producer
+## `apps/api-spring`
 
-```
-apps/docgen-fastapi/
-├── pyproject.toml                                          # Python 3.12, FastAPI, openpyxl, ruff, pytest
-├── Dockerfile                                              # python:3.12-slim → uvicorn
-├── app/
-│   ├── __init__.py
-│   ├── main.py                                             # FastAPI app: /health, /produce (XLSX)
-│   ├── models.py                                           # Pydantic: ProduceRequest, Manifest, ProduceResponse
-│   └── renderers/
-│       ├── __init__.py
-│       ├── docx_renderer.py                                # DOCX generation stub
-│       └── xlsx_renderer.py                                # XLSX generation via openpyxl
-└── tests/
-    ├── test_health.py                                      # GET /health returns ok
-    ├── test_models.py                                      # Pydantic model validation
-    ├── test_produce.py                                     # POST /produce returns rendered XLSX
-    └── test_renderers.py                                   # XLSX renderer produces valid workbook
-```
+### Target Logical Boundaries
 
-## `apps/frontend-vibe` — Angular PrimeNG Vibe
+The following are bounded contexts, not a claim that matching Java package directories
+already exist.
 
-```
-apps/frontend-vibe/
-├── angular.json                                             # Angular 21, PrimeNG preset
-├── package.json
-├── Dockerfile                                               # Multi-stage: node:22 → nginx
-├── nginx.conf                                               # SPA fallback routing
-├── src/
-│   ├── index.html
-│   ├── main.ts
-│   ├── styles.scss                                          # Global Catppuccin theme import
-│   ├── environments/
-│   │   ├── environment.ts                                   # Dev API URL
-│   │   └── environment.prod.ts                              # Prod API URL
-│   └── app/
-│       ├── app.component.ts                                 # Root component
-│       ├── app.config.ts                                    # App config (providers)
-│       ├── app.routes.ts                                    # Routes: streams, admin, document-viewer
-│       ├── pages/
-│       │   ├── stream-list/stream-list.component.ts         # Browse domains and streams
-│       │   ├── stream-detail/stream-detail.component.ts     # Stream config, skills, gates, versions
-│       │   └── run-workspace/run-workspace.component.ts     # Interactive run workspace
-│       ├── admin/
-│       │   ├── admin-layout.component.ts                    # Admin layout with sidebar nav
-│       │   ├── admin.routes.ts                              # Admin child routes
-│       │   ├── models.ts                                    # Admin types: User, Domain, Stream, etc.
-│       │   ├── services/admin.service.ts                    # HTTP client for admin API
-│       │   └── pages/
-│       │       ├── user-list/user-list.component.ts         # User admin table
-│       │       ├── user-detail/user-detail.component.ts     # User edit form
-│       │       ├── domains/domains.component.ts             # Domain CRUD
-│       │       ├── streams/streams.component.ts             # Stream admin with versioning
-│       │       ├── audit/audit.component.ts                 # Audit trail viewer
-│       │       ├── feedback/feedback.component.ts           # Feedback + rating stats
-│       │       ├── training/training.component.ts           # Training data management
-│       │       ├── blueprints/
-│       │       │   ├── blueprint-list.component.ts          # Blueprint list
-│       │       │   └── blueprint-editor-page.component.ts   # Blueprint editor wrapper
-│       │       └── graph/graph-page.component.ts            # Graph visualization wrapper
-│       ├── services/api.service.ts                          # HTTP client for stream/run API
-│       └── shared/
-│           ├── blueprint-editor/
-│           │   ├── blueprint-editor.component.ts            # SVG canvas with connections
-│           │   ├── blueprint-editor.template.html           # Canvas HTML template
-│           │   ├── blueprint.models.ts                      # 14 node types, link types
-│           │   ├── blueprint.service.ts                     # Blueprint CRUD API
-│           │   ├── mini-map.component.ts                    # Navigator mini-map
-│           │   ├── node-palette.component.ts                # Draggable node palette
-│           │   ├── properties-panel.component.ts            # Node property editor
-│           │   └── styles/
-│           │       ├── _blueprint-canvas.scss               # Canvas layout + zoom
-│           │       ├── _blueprint-connections.scss          # Connection lines + arrows
-│           │       ├── _blueprint-node.scss                 # Node styling (14 types)
-│           │       └── _blueprint-palette.scss              # Palette panel styling
-│           ├── document-viewer/
-│           │   ├── document-viewer.component.ts             # Main viewer (file-type router)
-│           │   ├── doc-viewer.component.ts                  # Generic doc rendering
-│           │   ├── sheet-viewer.component.ts                # Excel grid with sheet tabs
-│           │   ├── slide-viewer.component.ts                # PPTX slide viewer
-│           │   ├── ai-chat-panel.component.ts               # AI analysis chat sidebar
-│           │   ├── suggestion-chip.component.ts             # Feedback rating UI
-│           │   ├── document-viewer.models.ts                # Viewer type definitions
-│           │   ├── document-viewer.service.ts               # Document data API
-│           │   └── styles/
-│           │       ├── _index.scss                          # Viewer SCSS entry
-│           │       ├── _document-viewer-theme.scss          # Viewer theme vars
-│           │       ├── _excel-grid.scss                     # Sheet grid styling
-│           │       └── _ai-panel.scss                       # AI chat panel styling
-│           └── graph-viz/
-│               ├── graph-viz.component.ts                   # D3/Canvas graph renderer
-│               ├── graph-viz.models.ts                      # Node/link/layout types
-│               ├── graph-layout.service.ts                  # 4 layouts: force/dagre/circular/radial
-│               ├── graph-context-menu.component.ts          # Right-click context menu
-│               ├── graph-controls.component.ts              # Zoom/layout/filter controls
-│               ├── graph-info-panel.component.ts            # Selected-node detail panel
-│               ├── index.ts                                 # Barrel export
-│               ├── views/
-│               │   ├── stream-deps-graph.component.ts       # Stream dependency view
-│               │   ├── run-trace-graph.component.ts         # Run traceability view
-│               │   └── feedback-network-graph.component.ts  # Feedback network view
-│               └── styles/
-│                   ├── _graph-theme.scss                    # Graph color theme
-│                   ├── _graph-canvas.scss                   # Canvas layout
-│                   ├── _graph-node.scss                     # Node styling
-│                   ├── _graph-edge.scss                     # Edge/link styling
-│                   └── _graph-controls.scss                 # Controls panel
-```
+| Context | Target responsibility | Principal records |
+| --- | --- | --- |
+| Offer Definition | Validate, publish, supersede, and retire stream definitions | Domain, Stream, StreamVersion, SourceRequirement, DeliverableDefinition, GateDefinition |
+| Source Intake And Retrieval | Register versioned bytes, extract/index, retrieve within pinned scope | SourceResource, SourceVersion, ExtractionAttempt, Chunk, CitationLocator |
+| Offer Execution | Create pinned offers and explicit live/replay attempts; create revisions | Offer, GenerationAttempt, OfferRevision, ContentUnit, Citation |
+| Governance | Feedback candidates, comparison, promotion/rejection, gates, approval | Feedback, CandidateDecision, GateEvaluation, ApprovalDecision |
+| Governed Learning | Explicitly review versioned datasets or configuration changes | DatasetRevision, ConfigurationRevision |
+| Export | Authorize and orchestrate deterministic approved-revision packages | ExportAttempt, ExportAsset, TraceabilityManifest |
+| Identity And Audit | Enforce four roles, separation of duties, actor/correlation evidence | RoleAssignment, AuditEvent |
 
-## `apps/frontend-crafted` — Angular SCSS Crafted
+### Current Package Disposition
 
-```
-apps/frontend-crafted/
-├── angular.json                                             # Angular 21, no PrimeNG
-├── package.json
-├── Dockerfile                                               # Multi-stage: node:22 → nginx
-├── nginx.conf                                               # SPA fallback routing
-├── src/
-│   ├── index.html
-│   ├── main.ts
-│   ├── styles.scss                                          # Custom Catppuccin SCSS
-│   └── app/
-│       ├── app.component.ts
-│       ├── app.config.ts
-│       ├── app.routes.ts
-│       ├── pages/
-│       │   ├── stream-list/stream-list.component.ts         # Browse streams with cards
-│       │   ├── stream-detail/stream-detail.component.ts     # Stream detail
-│       │   └── run-workspace/run-workspace.component.ts     # Run workspace
-│       ├── admin/
-│       │   ├── admin.routes.ts                              # Admin routes
-│       │   ├── models.ts                                    # Admin types
-│       │   ├── services/admin.service.ts                    # Admin API client
-│       │   ├── styles/
-│       │   │   ├── _admin-variables.scss                    # Admin SCSS vars (Catppuccin)
-│       │   │   └── _admin-components.scss                   # Admin component styles
-│       │   └── pages/
-│       │       ├── dashboard/admin-dashboard.component.ts   # Admin dashboard
-│       │       ├── user-list/admin-user-list.component.ts   # User table
-│       │       ├── user-detail/admin-user-detail.component.ts # User edit
-│       │       ├── audit/admin-audit-log.component.ts       # Audit log
-│       │       └── feedback/admin-feedback.component.ts     # Feedback view
-│       └── services/api.service.ts                          # Stream API client
-```
+| Current package | Migration disposition |
+| --- | --- |
+| `domain/` | Seed for Offer Definition; current mutable stream model is not the target `StreamVersion` contract |
+| `admin/` | Split responsibilities into Offer Definition, Governed Learning, and Identity/Audit; replace prototype roles |
+| `run/` | Replace run/artifact bookkeeping with pinned Offer, attempts, immutable revisions, citations, gates, and legal transitions |
+| `skill/` | Retain provider-neutral adapter; remove implicit fixture fallback and add explicit `LIVE`/`REPLAY` provenance |
+| `export/` | Align with versioned FastAPI contract; remove fabricated fallback output; persist attempts and assets |
+| `document/` | Resolve real SourceVersion or ExportAsset identifiers; no local fabricated document data |
+| `calculation/` | Retain only stream-defined, versioned calculation behavior linked to revisions and gates |
+| `integration/` | Decompose central orchestration into bounded application services; events follow committed state |
+| `websocket/` | Optional status transport only; PostgreSQL remains authoritative and reconnects restore durable state |
+| `common/` and `config/` | Keep cross-cutting code narrow; map errors to stable status/code/recovery contracts |
+
+### Target Public Contract
+
+Spring OpenAPI is authoritative. The concrete routes and schemas are produced in
+`specs/003-offer-generation/contracts/` during planning. They must cover:
+
+- stream draft validation, publication, successor creation, retirement, and lookup;
+- offer creation and persisted lifecycle state;
+- source registration/upload, versioning, processing status, and citation evidence;
+- live/replay generation attempts, retries, revision history, and comparison;
+- feedback, promotion/rejection, gates, approval/rejection, and authorization denial;
+- deterministic export attempts, asset status/download, and manifest inspection;
+- role assignments and append-only audit search.
+
+The current controller list is prototype surface area, not the target contract.
+
+## `apps/docgen-fastapi`
+
+| Path | Current purpose | Target requirement |
+| --- | --- | --- |
+| `app/main.py` | FastAPI health and produce endpoint | Versioned renderer contract with explicit validation/failure |
+| `app/models.py` | Pydantic request/response models | Match the Spring-owned resolved payload exactly |
+| `app/renderers/docx_renderer.py` | DOCX renderer | Deterministic required DOCX output, no stub behavior |
+| `app/renderers/xlsx_renderer.py` | XLSX renderer | Deterministic required XLSX output |
+| `tests/` | Health/model/produce/renderer tests | Add contract, normalization, checksum, partial-failure, and repeatability evidence |
+
+FastAPI receives a fully resolved payload and returns bytes plus manifest metadata. It does
+not select an offer revision, call AI, authorize export, own gates, or persist current
+business state.
+
+## `apps/frontend-vibe`
+
+`frontend-vibe` is the target canonical interface. Existing standalone Angular components
+and PrimeNG theme integration are retained where they support the approved workflows.
+
+### Target Route Capabilities
+
+| Area | Required behavior |
+| --- | --- |
+| Streams | Admin validates/publishes immutable versions; users select only published, non-retired versions |
+| Offer workspace | Author sees pinned stream, sources, persisted lifecycle state, attempt mode, revisions, and recovery |
+| Source evidence | Content navigates to structured citations and exact source-version locators |
+| Review | Reviewer records structured feedback and compares base/candidate content and citations |
+| Governance | Reviewer promotes/rejects; Approver sees revision-specific gates and separation-of-duties result |
+| Export | Eligible actor starts export and inspects DOCX/XLSX/manifest status and integrity evidence |
+| Administration | Admin manages roles and definitions without bypassing review, gates, or approval |
+| Audit | Authorized user reconstructs actor, correlation, attempt, revision, decision, and asset lineage |
+
+Every route must render durable loading, empty, error, denial, stale, and retry states as
+applicable. Success is shown only after backend evidence confirms it.
+
+### Current Shared UI Disposition
+
+| Prototype area | Disposition |
+| --- | --- |
+| `shared/document-viewer/` | May be adapted for real source/deliverable evidence; remove fabricated fallback content |
+| `shared/blueprint-editor/` | Retire from active routes under ADR-0015 |
+| `shared/graph-viz/` | Retire generic/fabricated views under ADR-0015; lineage can return later through an authoritative contract |
+| flow/integration panels | Retire or rebuild only for a specified workflow backed by persisted state |
+| local API/admin models | Replace with generated `packages/api-client` types |
+
+## `apps/frontend-crafted`
+
+Status: **Retire** under ADR-0015.
+
+The application may be read as a source of useful layout or visual treatment during the
+canonical-frontend migration. It receives no new product behavior. After migration it is
+removed from the repository, Compose, nginx/runtime configuration, CORS, CI, Playwright,
+and documentation.
 
 ## Packages
 
-```
-packages/
-├── theme-catppuccin/
-│   ├── package.json                                         # @primeuix/themes peer dep
-│   └── src/preset.ts                                        # Catppuccin Mocha PrimeNG token preset (1186 lines)
-└── shared-fixtures/
-    └── ...                                                  # JSON contract fixtures
-```
+| Package | Status | Responsibility |
+| --- | --- | --- |
+| `packages/theme-catppuccin` | Current, retained | PrimeNG design tokens for the canonical frontend |
+| `packages/api-client` | Target, absent | Generated TypeScript client and models from Spring OpenAPI |
+
+Any deterministic replay or contract fixture location is selected in the feature plan.
+Old documentation references to `packages/shared-fixtures` do not describe a current path.
 
 ## Infrastructure
 
-```
-infra/compose/
-├── docker-compose.yml               # Core: postgres+pgvector, minio, minio-init. Optional: ollama, neo4j
-├── docker-compose.full.yml          # Full stack: adds api-spring, docgen, frontend-vibe, frontend-crafted
-├── init-db.sql                      # CREATE EXTENSION vector
-├── init-storage.sh                  # mc alias + mb bucket + policy
-└── README.md                        # Compose usage docs
-```
+| Path | Current state | Target change |
+| --- | --- | --- |
+| `infra/compose/docker-compose.yml` | PostgreSQL, MinIO, optional Ollama and Neo4j | Keep PostgreSQL/MinIO; explicit live profile; remove Neo4j from active product profiles |
+| `infra/compose/docker-compose.full.yml` | Four app services including two frontends | Run Spring, FastAPI, and one canonical frontend only |
+| `infra/k8s/` | Deployment scaffolding | Reconcile images, health, secrets, storage, and explicit AI mode after contracts stabilize |
 
-## CI/CD
+## Playwright Evidence
 
-```
-.github/
-├── dependabot.yml                   # Weekly updates: npm (x2), maven, pip, github-actions
-└── workflows/
-    ├── ci.yml                       # Path-filtered CI: backend, docgen, frontend-vibe, frontend-crafted, compose, docs
-    └── wiki-sync.yml                # Push docs/wiki → GitHub Wiki on main
-```
+Current files under `tests/e2e/specs/` are smoke tests for the prototype and two frontends.
+They do not meet the target coverage contract.
 
-## E2E Tests
+The target suite has:
 
-```
-tests/e2e/
-├── playwright.config.ts             # Playwright config (3 projects)
-└── specs/
-    ├── api-smoke.spec.ts            # 8 API smoke tests: domains, streams, runs, users, audit, feedback, suggestions
-    ├── frontend-vibe-smoke.spec.ts  # 4 UI smoke tests: stream list, navigation, admin pages
-    └── frontend-crafted-smoke.spec.ts # 3 UI smoke tests: streams, admin, users
-```
+- one canonical UI project;
+- one public API project with nonduplicated matching;
+- stable IDs mapped to every acceptance obligation, role branch, route, operation,
+  transition, failure, and regression;
+- deterministic replay and live-failure injection;
+- no skips, focus, quarantine, unexpected browser console errors, or unhandled requests;
+- a generated 100 percent behavioral-coverage report separate from JavaScript line/branch
+  coverage.
 
-## Scripts
+## Architecture References
 
-```
-scripts/
-├── doctor.sh                        # Check prerequisites (Java, Node, Python, Docker, Task)
-├── env-init.sh                      # Copy .env.example → .env if not exists
-└── sync_wiki.py                     # Push docs/wiki → GitHub Wiki repo
-```
+- `specs/003-offer-generation/spec.md`
+- `docs/architecture.md`
+- `docs/runtime-topology.md`
+- ADR-0015 through ADR-0019 in `docs/adr/`

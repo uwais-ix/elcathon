@@ -1,6 +1,6 @@
 <!-- SPECKIT START -->
-For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
+For the current architecture, project structure, contracts, runtime commands, and
+verification gates, read `specs/003-offer-generation/plan.md`.
 <!-- SPECKIT END -->
 
 # Elcathon Agent Rules
