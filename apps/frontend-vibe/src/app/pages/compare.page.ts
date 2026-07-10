@@ -76,7 +76,7 @@ interface CompareData { offer: Offer; comparison: RevisionComparison }
           </article>
         </section>
 
-        <form class="panel stack" (ngSubmit)="decide('PROMOTED')">
+        <form class="panel stack" (submit)="$event.preventDefault()">
           <h2>Revision decision</h2>
           <div class="field">
             <label for="decision-reason">Decision reason</label>
@@ -86,7 +86,12 @@ interface CompareData { offer: Offer; comparison: RevisionComparison }
             <button class="button danger" type="button" [disabled]="reason.invalid || deciding()" (click)="decide('REJECTED')">
               <i class="pi pi-times" aria-hidden="true"></i> Reject candidate
             </button>
-            <button class="button" type="submit" [disabled]="reason.invalid || deciding() || data.comparison.candidateStale">
+            <button
+              class="button"
+              type="button"
+              [disabled]="reason.invalid || deciding() || data.comparison.candidateStale"
+              (click)="decide('PROMOTED')"
+            >
               @if (deciding()) { <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Recording }
               @else { <i class="pi pi-check" aria-hidden="true"></i> Promote candidate }
             </button>

@@ -166,7 +166,7 @@ interface WorkspaceData {
               @if (data.attempts.length) {
                 <div class="stack">
                   @for (attempt of orderedAttempts(data.attempts); track attempt.id) {
-                    <details>
+                    <details [open]="attempt.status === 'FAILED'">
                       <summary>
                         {{ attempt.mode }} · {{ attempt.createdAt | date:'short' }}
                         <app-status-badge [value]="attempt.status" />
@@ -175,9 +175,19 @@ interface WorkspaceData {
                         <dl class="meta-list">
                           <dt>Attempt</dt><dd class="technical">{{ attempt.id }}</dd>
                           <dt>Policy</dt><dd class="technical">{{ attempt.generationPolicyVersionId }}</dd>
+                          <dt>Prompt</dt><dd class="technical">{{ attempt.promptVersionId || 'Not recorded' }}</dd>
+                          <dt>Skill</dt><dd class="technical">{{ attempt.skillVersionId || 'Not recorded' }}</dd>
+                          <dt>Replay package</dt><dd class="technical">{{ attempt.replayPackageVersionId || 'Not applicable' }}</dd>
                           <dt>Provider</dt><dd>{{ attempt.provider || 'Replay package' }}</dd>
                           <dt>Model</dt><dd>{{ attempt.model || 'Not applicable' }}</dd>
                           <dt>Input hash</dt><dd class="technical">{{ attempt.inputHash }}</dd>
+                          <dt>Output hash</dt><dd class="technical">{{ attempt.outputHash || 'Not available' }}</dd>
+                          <dt>Prompt tokens</dt><dd>{{ attempt.promptTokens ?? 'Not applicable' }}</dd>
+                          <dt>Completion tokens</dt><dd>{{ attempt.completionTokens ?? 'Not applicable' }}</dd>
+                          <dt>Initiated by</dt><dd class="technical">{{ attempt.initiatedBy }}</dd>
+                          <dt>Resulting revision</dt><dd class="technical">{{ attempt.resultingRevisionId || 'None' }}</dd>
+                          <dt>Started</dt><dd>{{ attempt.createdAt | date:'medium' }}</dd>
+                          <dt>Completed</dt><dd>{{ attempt.completedAt ? (attempt.completedAt | date:'medium') : 'Not completed' }}</dd>
                         </dl>
                         @if (attempt.failureMessage) { <p class="notice danger">{{ attempt.failureMessage }}</p> }
                       </div>
