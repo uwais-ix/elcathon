@@ -76,7 +76,7 @@
 - [x] T045 Run the complete `npm run verify` release gate with no skip/focus/quarantine
 - [x] T046 Run desktop/mobile visual QA for registry, every studio step, proposal review, dashboard, web views, and help; record the inspected surfaces and findings in `specs/004-ai-stream-studio/verification.md`
 - [x] T047 Refresh GitNexus and record impact plus residual risks in `specs/004-ai-stream-studio/verification.md`
-- [ ] T048 Commit and push the verified `004-stream-studio` branch
+- [x] T048 Commit and push the verified `004-stream-studio` branch
 
 ## Dependencies
 
