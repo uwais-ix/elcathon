@@ -2,6 +2,8 @@ server:
   port: 8080
 
 spring:
+  autoconfigure:
+    exclude: org.springframework.ai.autoconfigure.openai.OpenAiAutoConfiguration
   datasource:
     url: ${JDBC_DATABASE_URL:jdbc:postgresql://localhost:55432/elcathon}
     username: ${POSTGRES_USER:elcathon}
@@ -33,18 +35,19 @@ app:
     ollama:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       chat:
+        enabled: false
         model: ${OLLAMA_CHAT_MODEL:llama3.2}
     openai:
-      base-url: ${OPENAI_BASE_URL:}
+      base-url: ${OPENAI_BASE_URL:https://openrouter.ai/api/v1}
       api-key: ${OPENAI_API_KEY:}
       chat:
         enabled: false
-        model: ${OPENAI_CHAT_MODEL:gpt-4o-mini}
+        model: ${OPENAI_CHAT_MODEL:openai/gpt-4o-mini}
       embedding:
         enabled: false
       image:
         enabled: false
-    provider: ${AI_PROVIDER:fixture}
+    provider: ${AI_PROVIDER:openai}
     fallback-to-fixture: true
 
   document-viewer:

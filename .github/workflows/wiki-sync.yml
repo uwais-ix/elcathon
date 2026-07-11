@@ -24,11 +24,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Resolve push token
+        id: token
+        run: |
+          if [ -n "${{ secrets.WIKI_PUSH_TOKEN }}" ]; then
+            echo "token=${{ secrets.WIKI_PUSH_TOKEN }}" >> "$GITHUB_OUTPUT"
+            echo "source=secret" >> "$GITHUB_OUTPUT"
+          else
+            echo "token=${{ github.token }}" >> "$GITHUB_OUTPUT"
+            echo "source=github.token" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Check wiki availability
         id: wiki
         run: echo "enabled=$(gh api repos/${GITHUB_REPOSITORY} --jq .has_wiki)" >> "$GITHUB_OUTPUT"
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.token.outputs.token }}
 
       - name: Check wiki Git repository
         id: wiki_git
@@ -41,16 +52,18 @@ jobs:
             echo "available=false" >> "$GITHUB_OUTPUT"
           fi
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
 
       - name: Sync wiki pages
         if: steps.wiki.outputs.enabled == 'true' && steps.wiki_git.outputs.available == 'true'
         run: python scripts/sync_wiki.py
         env:
-          GITHUB_TOKEN: ${{ secrets.WIKI_PUSH_TOKEN || github.token }}
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
 
       - name: Skip wiki sync
         if: steps.wiki.outputs.enabled != 'true' || steps.wiki_git.outputs.available != 'true'
         run: |
-          echo "GitHub Wiki is disabled or the wiki Git repository is unavailable."
+          echo "::warning::GitHub Wiki is disabled or the wiki Git repository is unavailable."
+          echo "The default github.token cannot access the .wiki.git repo."
+          echo "Create a WIKI_PUSH_TOKEN secret with a PAT (repo scope) to enable automated sync."
           echo "docs/wiki remains the canonical repo-owned wiki source."

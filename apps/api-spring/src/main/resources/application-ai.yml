@@ -1,6 +1,6 @@
 spring:
   ai:
-    provider: ollama
+    provider: openai
   jpa:
     show-sql: false
 logging:
