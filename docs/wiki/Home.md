@@ -23,8 +23,9 @@ Angular -> Spring Boot -> PostgreSQL/pgvector
                        -> deterministic DOCX/XLSX renderer
 ```
 
-Spring owns authorization, revisions, approval, export orchestration, checksums, and stored
-artifacts. FastAPI receives a fully resolved payload and renders it without business decisions
+Spring owns authorization, pgvector retrieval snapshots, revisions, approval, export orchestration,
+checksums, and stored artifacts. Each generation attempt freezes the ranked source chunks used by
+its citations. FastAPI receives a fully resolved payload and renders it without business decisions
 or fallback output.
 
 ## Components

@@ -93,6 +93,7 @@ test('Reviewer feedback creates comparable immutable candidates and explicit dec
 
   await page.goto(`/offers/${review.offer.id}/workspace`);
   await expect(page.getByRole('heading', { name: 'Request an AI revision' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Generate revision' })).toHaveCount(0);
   await page.getByRole('radio', { name: 'Replay' }).check();
   await page.getByLabel('Category').selectOption('ACCURACY');
   await page.getByLabel('Severity').selectOption('HIGH');

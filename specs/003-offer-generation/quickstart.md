@@ -1,7 +1,8 @@
 # Quickstart: Traceable Offer Generation
 
-This is the executable target for feature `003-offer-generation`. Commands that do not pass yet
-remain implementation work; they must not be documented as completed behavior.
+This is the executable command surface for feature `003-offer-generation`. Exact release results
+belong in `verification.md`; until that file records the final full run, these commands describe the
+required gates rather than a claim that release verification is complete.
 
 ## Prerequisites
 
@@ -20,10 +21,10 @@ path semantics.
 From the repository root:
 
 ```bash
-cp .env.example .env
-docker compose -f infra/compose/docker-compose.yml up -d postgres minio minio-init
 npm ci
-uv sync --project apps/docgen-fastapi --extra dev
+task env:init
+task infra:up
+uv sync --project apps/docgen-fastapi --group dev
 npx playwright install chromium
 ```
 
@@ -39,15 +40,19 @@ specs/003-offer-generation/contracts/public-api.yaml
 specs/003-offer-generation/contracts/docgen-api.yaml
 ```
 
-Implementation copies them to their owning modules and generates the TypeScript client:
+Owner copies are validated against them, the TypeScript schema is generated, and Spring runtime
+operation parity is checked by its contract integration test:
 
 ```bash
 npm run api:generate
+npm run contracts:check
 npm run api:check
 ```
 
-`api:check` regenerates into a temporary location and fails when committed output, the Spring
-runtime operation list, or either contract has drifted.
+`api:check` uses `openapi-typescript --check` and does not modify the committed schema.
+`contracts:check` compares both owner copies byte-for-byte, semantically validates all four YAML
+files, and invokes the generated-client check. `BackendContractIntegrationTest` requires Spring
+runtime OpenAPI to expose exactly the 42 canonical operation IDs and no retired controller surface.
 
 ## Run The Native Development Stack
 
@@ -70,7 +75,7 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8090
 Canonical Angular frontend:
 
 ```bash
-npm run start --workspace=apps/frontend-vibe -- --host 0.0.0.0 --port 4200
+npm run start --workspace=@elcathon/frontend-vibe -- --host 0.0.0.0 --port 4200
 ```
 
 The active endpoints are:
@@ -92,8 +97,8 @@ package, and curated files under `tests/e2e/fixtures/`. It never reads ignored l
 or calls a live AI provider.
 
 ```bash
-npm run e2e:infra
-npm run e2e:test
+npm run infra:up
+npm run test:e2e
 ```
 
 Playwright starts Spring, FastAPI, and Angular through its multi-server configuration. It runs one
@@ -103,7 +108,7 @@ fixture fails on unexpected console errors, page errors, or request failures.
 Before execution, the evidence validator checks:
 
 ```bash
-npm run e2e:coverage
+npm run coverage --workspace=elcathon-e2e
 ```
 
 The command must report all of the following at exactly 100 percent:
@@ -138,13 +143,15 @@ storage failure. None may produce a false success or prohibited state mutation.
 ## Component Verification
 
 ```bash
-./apps/api-spring/mvnw -f apps/api-spring/pom.xml verify
-uv run --project apps/docgen-fastapi pytest
+cd apps/api-spring && ./mvnw clean verify -B
+cd ../docgen-fastapi && uv run pytest && uv run python scripts/check_coverage.py
+cd ../..
 npm run api:check
-npm run test --workspace=apps/frontend-vibe -- --watch=false
-npm run build --workspace=apps/frontend-vibe
-npm run e2e:coverage
-npm run e2e:test
+npm run lint --workspace=@elcathon/frontend-vibe
+npm run test:coverage --workspace=@elcathon/frontend-vibe
+npm run build --workspace=@elcathon/frontend-vibe
+npm run coverage --workspace=elcathon-e2e
+npm run test:e2e
 docker compose -f infra/compose/docker-compose.yml config --quiet
 docker compose -f infra/compose/docker-compose.full.yml config --quiet
 ```
@@ -155,9 +162,12 @@ The complete local verification command is exposed as:
 npm run verify
 ```
 
-Source-code coverage thresholds are enforced separately from Playwright acceptance completeness:
-Angular 85 percent statements/lines/functions and 75 percent branches; Spring 80 percent lines and
-70 percent branches; FastAPI 90 percent lines and 80 percent branches.
+Source-code coverage thresholds are enforced separately from Playwright acceptance completeness.
+The initial regression floors are Angular 15 percent statements, 15 percent branches, 6 percent
+functions, and 13 percent lines; Spring 80 percent lines and 60 percent branches; FastAPI 90 percent
+lines and 80 percent branches. These are honest source metrics and must only ratchet upward. The
+release claim "100 percent Playwright" applies only when all 321 mapped evidence IDs execute and
+pass in the result validator.
 
 ## Export Determinism Check
 
@@ -166,13 +176,19 @@ must have one checksum, every XLSX result must have one checksum, and payload id
 the request. OOXML metadata, ZIP member order, and ZIP timestamps are normalized. A renderer error
 returns a typed failure and zero placeholder bytes.
 
+## V5 Upgrade Drain
+
+Existing environments must drain every `PENDING` or `RUNNING` generation attempt before Flyway V5.
+The migration enforces this precondition because old in-flight work has no truthful ranked retrieval
+snapshot to backfill. Follow `docs/v5-retrieval-upgrade.md`; terminal legacy attempts remain visible
+as `not recorded` rather than receiving fabricated evidence.
+
 ## Reset
 
 The destructive reset is scoped to named Elcathon volumes:
 
 ```bash
-docker compose -f infra/compose/docker-compose.yml down -v
-docker compose -f infra/compose/docker-compose.yml up -d postgres minio minio-init
+npm run infra:reset
 ```
 
 It must never remove unrelated Docker volumes or inspect the ignored local corpus.

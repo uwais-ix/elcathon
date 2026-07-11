@@ -2,9 +2,8 @@
 
 ## Status
 
-This page distinguishes the approved `003-offer-generation` target from the prototype
-services still present in the repository. Ports are local-development defaults, not public
-deployment contracts.
+This page describes the implemented `003-offer-generation` runtime. Ports are local-development
+defaults, not public deployment contracts.
 
 ## Target Local Runtime
 
@@ -29,12 +28,12 @@ flowchart LR
   Docgen -->|bytes and manifest metadata| API
 ```
 
-The browser calls Spring Boot only. Spring owns authorization and issues any temporary
-presigned object URL. FastAPI, PostgreSQL, object storage, replay packages, and AI providers
+The browser calls Spring Boot only. Spring owns authorization and streams authorized source/export
+bytes through its API. FastAPI, PostgreSQL, object storage, replay packages, and AI providers
 are internal dependencies from the browser's perspective.
 
-Neo4j and `frontend-crafted` are not part of the target topology. Their Compose entries and
-port `4201` remain prototype migration debt until the corresponding removal phase lands.
+Neo4j and the retired second frontend are absent from the active topology, Compose files, build,
+CI, CORS configuration, and release tests.
 
 ## Host Ports
 
@@ -47,8 +46,6 @@ port `4201` remain prototype migration debt until the corresponding removal phas
 | MinIO S3 API | 9000 | Active, internal | Local provider-neutral object-store implementation |
 | MinIO console | 9001 | Development only | Administrative access, never called by the UI |
 | Ollama | 11434 | Optional live adapter | Used only when the attempt explicitly selects `LIVE` |
-| Crafted Angular UI | 4201 | Deprecated | Remove from Compose, scripts, CORS, and CI |
-| Neo4j HTTP/Bolt | 7475/7688 | Deprecated | Remove from the active product profile |
 
 Other live providers can be remote endpoints. Replay mode does not require a provider or
 network call.
@@ -90,7 +87,7 @@ response records a failed attempt; it does not generate a successful-looking art
 
 ## Development Profiles
 
-The target command surface may expose these profiles after the migration is implemented:
+The command surface supports these deployment shapes:
 
 ```text
 local-replay:
@@ -103,8 +100,8 @@ local-full:
   containerized postgres, minio, Spring, FastAPI, canonical Angular
 ```
 
-These names describe the target. Existing Compose and `Taskfile.yml` commands must be
-validated and updated before they are documented as working release commands.
+Use the root npm scripts and `Taskfile.yml` commands documented in the quickstart for the concrete
+native and container commands.
 
 ## Storage And Renderer Flow
 
@@ -139,13 +136,11 @@ Target health checks must distinguish:
 Frontend health must not be inferred only from a successful HTML response. Browser smoke
 must also reject console errors, unhandled requests, and a blank route shell.
 
-## Migration Checks
+## Release Checks
 
-Before declaring the target topology complete:
+Before releasing this topology:
 
-1. Remove `frontend-crafted` from full Compose, CORS, scripts, CI, and release docs.
-2. Remove Neo4j from active profiles and application configuration.
-3. Align Spring and FastAPI ports, payloads, responses, health checks, and image checks.
-4. Prove `REPLAY` runs with no live provider and `LIVE` failures never switch mode.
-5. Prove native and container commands on Linux and WSL; keep paths and fixtures
+1. Validate Spring and FastAPI ports, payloads, responses, health checks, and image checks.
+2. Prove `REPLAY` runs with no live provider and `LIVE` failures never switch mode.
+3. Prove native and container commands on Linux and WSL; keep paths and fixtures
    Windows-safe.

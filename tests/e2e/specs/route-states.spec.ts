@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import type { Locator, Page } from '@playwright/test';
 
@@ -17,7 +18,7 @@ import {
 } from '../fixtures/route-state';
 import { expect, test } from '../fixtures/test';
 
-const root = resolve(process.cwd());
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 type RouteCase = {
   evidence: string;
@@ -208,7 +209,9 @@ const emptyCases: EmptyCase[] = [
     check: async (page) => {
       await expect(page.getByRole('heading', { name: 'Offer created' })).toBeVisible();
       await expect(page.getByText('No later source, generation, or decision evidence exists yet.')).toBeVisible();
-      await expect(page.getByText('No complete export package is recorded.')).toBeVisible();
+      await expect(page.getByText(
+        'No successful export package matches the active revision. Historical packages remain in the lineage.',
+      )).toBeVisible();
     },
   },
   {

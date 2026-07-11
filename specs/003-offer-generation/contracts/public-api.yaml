@@ -1005,8 +1005,7 @@ components:
         replayPackageVersionId: {type: string, format: uuid, nullable: true}
     GenerationAttempt:
       type: object
-      required: [id, offerId, mode, status, generationPolicyVersionId, inputHash, initiatedBy,
-        createdAt]
+      required: [id, offerId, mode, status, generationPolicyVersionId, inputHash, initiatedBy, createdAt]
       properties:
         id: {type: string, format: uuid}
         offerId: {type: string, format: uuid}
@@ -1014,6 +1013,13 @@ components:
         mode: {type: string, enum: [LIVE, REPLAY]}
         status: {$ref: '#/components/schemas/OperationStatus'}
         generationPolicyVersionId: {type: string, format: uuid}
+        retrievalSnapshotId:
+          type: string
+          format: uuid
+          description: Absent only for legacy attempts persisted before retrieval snapshots were introduced.
+        retrievalSnapshot:
+          allOf: [{$ref: '#/components/schemas/RetrievalSnapshot'}]
+          description: Absent only for legacy attempts; every new attempt pins this evidence before execution.
         promptVersionId: {type: string, format: uuid}
         skillVersionId: {type: string, format: uuid}
         replayPackageVersionId: {type: string, format: uuid, nullable: true}
@@ -1029,6 +1035,54 @@ components:
         initiatedBy: {type: string, format: uuid}
         createdAt: {$ref: '#/components/schemas/Instant'}
         completedAt: {allOf: [{$ref: '#/components/schemas/Instant'}], nullable: true}
+    RetrievalSnapshotItem:
+      type: object
+      required: [id, sourceChunkId, sourceVersionId, sourceSha256, ordinal, rank, similarity,
+        selectionReason, text, excerpt, locator, chunkHash]
+      properties:
+        id: {type: string, format: uuid}
+        sourceChunkId: {type: string, format: uuid}
+        sourceVersionId: {type: string, format: uuid}
+        sourceSha256: {$ref: '#/components/schemas/Sha256'}
+        ordinal: {type: integer, minimum: 0}
+        rank: {type: integer, minimum: 1}
+        similarity: {type: number, format: double, minimum: -1, maximum: 1}
+        selectionReason: {type: string, enum: [COSINE_SIMILARITY]}
+        text: {type: string}
+        excerpt: {type: string, maxLength: 500}
+        locator: {type: object, additionalProperties: true}
+        chunkHash: {$ref: '#/components/schemas/Sha256'}
+    RetrievalSnapshot:
+      type: object
+      required: [id, offerId, generationPolicyVersionId, queryHash, inputHash, snapshotHash,
+        embeddingModelKey, sourceVersionIds, configuration, items, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        offerId: {type: string, format: uuid}
+        generationPolicyVersionId: {type: string, format: uuid}
+        queryHash: {$ref: '#/components/schemas/Sha256'}
+        inputHash: {$ref: '#/components/schemas/Sha256'}
+        snapshotHash: {$ref: '#/components/schemas/Sha256'}
+        embeddingModelKey: {type: string}
+        sourceVersionIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {type: string, format: uuid}
+        configuration: {$ref: '#/components/schemas/RetrievalConfiguration'}
+        items: {type: array, minItems: 1, items: {$ref: '#/components/schemas/RetrievalSnapshotItem'}}
+        createdAt: {$ref: '#/components/schemas/Instant'}
+    RetrievalConfiguration:
+      type: object
+      additionalProperties: false
+      required: [algorithmKey, distanceMetric, searchMode, maxResults, embeddingModelKey, embeddingDimensions]
+      properties:
+        algorithmKey: {type: string, enum: [HASHED_TOKEN_COSINE_V1]}
+        distanceMetric: {type: string, enum: [COSINE]}
+        searchMode: {type: string, enum: [EXACT_SOURCE_SCOPE]}
+        maxResults: {type: integer, minimum: 1}
+        embeddingModelKey: {type: string}
+        embeddingDimensions: {type: integer, minimum: 1}
     RevisionSummary:
       type: object
       required: [id, offerId, revisionNumber, origin, status, contentHash, createdAt, createdBy]

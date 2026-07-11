@@ -4,7 +4,13 @@ import { fileURLToPath } from 'node:url';
 import { recordEvidence } from '../fixtures/evidence';
 import { actors } from '../fixtures/actors';
 import { expect, test } from '../fixtures/test';
-import { commandHeaders, expectJson, resetPlatform, type OfferRecord } from '../fixtures/workflow';
+import {
+  commandHeaders,
+  expectJson,
+  resetPlatform,
+  waitForAttempt,
+  type OfferRecord,
+} from '../fixtures/workflow';
 
 const sources = resolve(dirname(fileURLToPath(import.meta.url)), '../fixtures/sources');
 const streamVersionId = '10000000-0000-0000-0000-000000000001';
@@ -132,6 +138,13 @@ test('Author creates a pinned, cited offer and retains history through source re
   const replayAttempt = page.locator('details').filter({ hasText: 'REPLAY' }).first();
   await expect(replayAttempt.locator('summary')).toContainText('REPLAY');
   await expect(replayAttempt.locator('summary')).toContainText('SUCCEEDED');
+  await replayAttempt.locator('summary').click();
+  await expect(replayAttempt.getByText('Retrieval snapshot', { exact: true })).toBeVisible();
+  await expect(replayAttempt.getByText('Retrieval integrity', { exact: true })).toBeVisible();
+  await expect(replayAttempt.getByText('Embedding model', { exact: true })).toBeVisible();
+  await expect(replayAttempt.getByText('Selected evidence', { exact: true })).toBeVisible();
+  await expect(replayAttempt).toContainText('elcathon-hash-embedding-v1');
+  await expect(replayAttempt).toContainText('Rank 1');
 
   const revisionLink = page.getByRole('link', { name: 'Open revision' });
   const revisionHref = await revisionLink.getAttribute('href');
@@ -276,4 +289,39 @@ test('Author sees missing and failed source evidence and can recover without a f
     expect.objectContaining({ versionNumber: 1, status: 'FAILED' }),
     expect.objectContaining({ versionNumber: 2, status: 'SUCCEEDED' }),
   ]));
+
+  const concurrentOffer = await expectJson<OfferRecord>(await author.post('/api/v1/offers', {
+    headers: commandHeaders('concurrent-source-offer'),
+    data: { streamVersionId, title: 'Concurrent source readiness response' },
+  }), 201);
+  expect((await request.put('/api/test-support/barriers/SOURCE_STORE')).status()).toBe(204);
+  const sourceFile = {
+    name: 'requirements.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Concurrent source evidence must reach a stable ready state.'),
+  };
+  const acceptedSources = await Promise.all(['A', 'B'].map((suffix) =>
+    author.post(`/api/v1/offers/${concurrentOffer.id}/source-versions`, {
+      headers: commandHeaders(`concurrent-source-${suffix}`),
+      multipart: {
+        inputDefinitionKey: 'requirements',
+        logicalName: `Concurrent requirements ${suffix}`,
+        file: sourceFile,
+      },
+    }).then((response) => expectJson<SourceVersionRecord>(response, 202))));
+  await Promise.all(acceptedSources.map((source) => waitForAttempt<SourceVersionRecord>(
+    author,
+    `/api/v1/source-versions/${source.id}`,
+    ['PROCESSING'],
+  )));
+  expect((await request.post('/api/test-support/barriers/SOURCE_STORE/release')).status()).toBe(204);
+  const completedSources = await Promise.all(acceptedSources.map((source) => waitForAttempt<SourceVersionRecord>(
+    author,
+    `/api/v1/source-versions/${source.id}`,
+  )));
+  expect(completedSources.every((source) => source.status === 'SUCCEEDED')).toBe(true);
+  expect((await expectJson<OfferRecord>(
+    await author.get(`/api/v1/offers/${concurrentOffer.id}`),
+    200,
+  )).state).toBe('READY_TO_GENERATE');
 });

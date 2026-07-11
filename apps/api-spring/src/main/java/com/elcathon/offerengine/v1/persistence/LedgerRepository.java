@@ -22,7 +22,8 @@ import org.springframework.stereotype.Repository;
 public class LedgerRepository {
     private static final Set<String> TABLES = Set.of(
         "og_users", "og_role_assignments", "og_stream_versions", "og_offers",
-        "og_source_versions", "og_generation_attempts", "og_revisions", "og_feedback",
+        "og_source_versions", "og_source_chunks", "og_retrieval_snapshots",
+        "og_retrieval_snapshot_items", "og_generation_attempts", "og_revisions", "og_feedback",
         "og_revision_decisions", "og_gate_attempts", "og_gate_results",
         "og_gate_acknowledgements", "og_approval_decisions", "og_export_attempts",
         "og_export_assets", "og_command_receipts", "og_audit_events");
@@ -135,7 +136,8 @@ public class LedgerRepository {
         String tables = String.join(",", List.of("og_audit_events", "og_command_receipts", "og_export_assets",
             "og_export_attempts", "og_approval_decisions", "og_gate_acknowledgements", "og_gate_results",
             "og_gate_attempts", "og_revision_decisions", "og_feedback", "og_revisions",
-            "og_generation_attempts", "og_source_versions", "og_offers", "og_role_assignments", "og_users",
+            "og_generation_attempts", "og_retrieval_snapshot_items", "og_retrieval_snapshots",
+            "og_source_chunks", "og_source_versions", "og_offers", "og_role_assignments", "og_users",
             "og_stream_versions"));
         if (product.toLowerCase().contains("postgres")) {
             jdbc.getJdbcTemplate().execute("TRUNCATE TABLE " + tables + " CASCADE");

@@ -7,10 +7,10 @@ run executes the same independent checks so a shared contract change cannot skip
 
 | Job | Checks |
 |-----|--------|
-| `api-contract` | `npm ci`, generated TypeScript client is current |
+| `api-contract` | Canonical/owner OpenAPI validation and drift, generated TypeScript client is current |
 | `backend` | Java 21, `./mvnw verify -B` |
 | `renderer` | Python 3.12, locked uv sync, Ruff, pytest, coverage thresholds |
-| `frontend` | Node 22, Angular unit tests, canonical production build |
+| `frontend` | Node 22, Angular lint, thresholded unit coverage, canonical production build |
 | `runtime` | Core and full Docker Compose configuration |
 | `e2e` | PostgreSQL/MinIO plus the complete Playwright API and browser release suite |
 | `docs` | No empty Markdown source files |

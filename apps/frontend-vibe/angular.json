@@ -81,7 +81,14 @@
             "tsConfig": "tsconfig.spec.json",
             "runner": "vitest",
             "coverageInclude": ["src/app/**/*.ts"],
-            "coverageExclude": ["src/app/**/*.spec.ts", "src/app/app.routes.ts"]
+            "coverageExclude": ["src/app/**/*.spec.ts", "src/app/app.routes.ts"],
+            "coverageThresholds": {
+              "perFile": false,
+              "statements": 15,
+              "branches": 15,
+              "functions": 6,
+              "lines": 13
+            }
           }
         }
       }

@@ -1,0 +1,1353 @@
+openapi: 3.0.3
+info:
+  title: Elcathon Offer API
+  version: 1.0.0
+  description: Public contract for the governed offer-generation lifecycle.
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+tags:
+  - name: Session
+  - name: Streams
+  - name: Administration
+  - name: Offers
+  - name: Sources
+  - name: Generation
+  - name: Revisions
+  - name: Governance
+  - name: Export
+  - name: Traceability
+paths:
+  /api/v1/session:
+    get:
+      tags: [Session]
+      operationId: getSession
+      responses:
+        '200':
+          description: Authenticated actor and effective roles
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Session'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/streams:
+    get:
+      tags: [Streams]
+      operationId: listStreams
+      responses:
+        '200':
+          description: Published stream versions available for new offers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/StreamSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/streams/{streamKey}/versions/{versionNumber}:
+    parameters:
+      - {$ref: '#/components/parameters/StreamKey'}
+      - {$ref: '#/components/parameters/VersionNumber'}
+    get:
+      tags: [Streams]
+      operationId: getStreamVersion
+      responses:
+        '200':
+          description: Immutable stream definition
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StreamVersion'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/admin/streams:
+    get:
+      tags: [Administration]
+      operationId: listAdminStreamVersions
+      parameters:
+        - name: status
+          in: query
+          schema: {type: string, enum: [DRAFT, PUBLISHED, RETIRED]}
+      responses:
+        '200':
+          description: Draft, published, and retired stream versions visible to an Admin
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/StreamVersion'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [Administration]
+      operationId: createStreamDraft
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateStreamRequest'}
+      responses:
+        '201':
+          description: Stream and initial draft version
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StreamVersion'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/revisions/{revisionId}/gate-evaluations:
+    parameters: [{$ref: '#/components/parameters/RevisionId'}]
+    get:
+      tags: [Governance]
+      operationId: listGateEvaluations
+      responses:
+        '200':
+          description: Gate-evaluation history for the revision
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/GateEvaluationAttempt'}
+    post:
+      tags: [Governance]
+      operationId: createGateEvaluation
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      responses:
+        '202':
+          description: Persisted evaluation attempt accepted
+          headers:
+            Location: {$ref: '#/components/headers/Location'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GateEvaluationAttempt'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/gate-evaluation-attempts/{gateEvaluationAttemptId}:
+    parameters: [{$ref: '#/components/parameters/GateEvaluationAttemptId'}]
+    get:
+      tags: [Governance]
+      operationId: getGateEvaluationAttempt
+      responses:
+        '200':
+          description: Evaluation status and immutable gate results
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GateEvaluationAttempt'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/gate-results/{gateResultId}/acknowledgements:
+    parameters: [{$ref: '#/components/parameters/GateResultId'}]
+    post:
+      tags: [Governance]
+      operationId: acknowledgeAdvisoryGate
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReasonRequest'}
+      responses:
+        '201':
+          description: Immutable Reviewer acknowledgement
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GateAcknowledgement'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/revisions/{revisionId}/approval-decisions:
+    parameters: [{$ref: '#/components/parameters/RevisionId'}]
+    get:
+      tags: [Governance]
+      operationId: listApprovalDecisions
+      responses:
+        '200':
+          description: Approval and rejection history
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ApprovalDecision'}
+    post:
+      tags: [Governance]
+      operationId: createApprovalDecision
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ApprovalDecisionRequest'}
+      responses:
+        '201':
+          description: Immutable approval or rejection decision
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApprovalDecision'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/revisions/{revisionId}/export-attempts:
+    parameters: [{$ref: '#/components/parameters/RevisionId'}]
+    get:
+      tags: [Export]
+      operationId: listExportAttempts
+      responses:
+        '200':
+          description: Export history for the revision
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ExportAttempt'}
+    post:
+      tags: [Export]
+      operationId: createExportAttempt
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateExportAttemptRequest'}
+      responses:
+        '202':
+          description: Persisted export attempt accepted
+          headers:
+            Location: {$ref: '#/components/headers/Location'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExportAttempt'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/export-attempts/{exportAttemptId}:
+    parameters: [{$ref: '#/components/parameters/ExportAttemptId'}]
+    get:
+      tags: [Export]
+      operationId: getExportAttempt
+      responses:
+        '200':
+          description: Export status, assets, checksums, and failure evidence
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExportAttempt'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/export-assets/{exportAssetId}/content:
+    parameters: [{$ref: '#/components/parameters/ExportAssetId'}]
+    get:
+      tags: [Export]
+      operationId: downloadExportAsset
+      responses:
+        '200':
+          description: Checked export bytes
+          headers:
+            X-Content-SHA256: {$ref: '#/components/headers/ContentSha256'}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+            application/json:
+              schema: {type: object}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/offers/{offerId}/trace:
+    parameters: [{$ref: '#/components/parameters/OfferId'}]
+    get:
+      tags: [Traceability]
+      operationId: getOfferTrace
+      responses:
+        '200':
+          description: Complete navigable lineage for the offer
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OfferTrace'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/audit-events:
+    get:
+      tags: [Traceability]
+      operationId: listAuditEvents
+      parameters:
+        - {name: offerId, in: query, schema: {type: string, format: uuid}}
+        - {name: entityType, in: query, schema: {type: string}}
+        - {name: entityId, in: query, schema: {type: string, format: uuid}}
+        - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: Filtered append-only audit evidence
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/AuditEvent'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/streams/{streamKey}/versions:
+    parameters: [{$ref: '#/components/parameters/StreamKey'}]
+    post:
+      tags: [Administration]
+      operationId: createStreamVersionDraft
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateStreamVersionRequest'}
+      responses:
+        '201':
+          description: Successor draft
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StreamVersion'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/admin/stream-versions/{streamVersionId}:
+    parameters: [{$ref: '#/components/parameters/StreamVersionId'}]
+    put:
+      tags: [Administration]
+      operationId: updateStreamVersionDraft
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateStreamVersionRequest'}
+      responses:
+        '200':
+          description: Updated draft
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StreamVersion'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/admin/stream-versions/{streamVersionId}/publish:
+    parameters: [{$ref: '#/components/parameters/StreamVersionId'}]
+    post:
+      tags: [Administration]
+      operationId: publishStreamVersion
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      responses:
+        '200':
+          description: Published immutable version
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StreamVersion'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/admin/stream-versions/{streamVersionId}/retire:
+    parameters: [{$ref: '#/components/parameters/StreamVersionId'}]
+    post:
+      tags: [Administration]
+      operationId: retireStreamVersion
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReasonRequest'}
+      responses:
+        '200':
+          description: Retired version
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StreamVersion'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/admin/users:
+    get:
+      tags: [Administration]
+      operationId: listUsers
+      responses:
+        '200':
+          description: Platform users known to the application
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/User'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/role-assignments:
+    get:
+      tags: [Administration]
+      operationId: listRoleAssignments
+      responses:
+        '200':
+          description: Role assignment history
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/RoleAssignment'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [Administration]
+      operationId: createRoleAssignment
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateRoleAssignmentRequest'}
+      responses:
+        '201':
+          description: Granted assignment
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoleAssignment'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/admin/role-assignments/{roleAssignmentId}/revoke:
+    parameters: [{$ref: '#/components/parameters/RoleAssignmentId'}]
+    post:
+      tags: [Administration]
+      operationId: revokeRoleAssignment
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReasonRequest'}
+      responses:
+        '200':
+          description: Revoked assignment
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoleAssignment'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/offers:
+    get:
+      tags: [Offers]
+      operationId: listOffers
+      parameters:
+        - name: state
+          in: query
+          schema: {$ref: '#/components/schemas/OfferState'}
+      responses:
+        '200':
+          description: Offers visible to the actor
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Offer'}
+    post:
+      tags: [Offers]
+      operationId: createOffer
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateOfferRequest'}
+      responses:
+        '201':
+          description: Offer pinned to a published stream version
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Offer'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/offers/{offerId}:
+    parameters: [{$ref: '#/components/parameters/OfferId'}]
+    get:
+      tags: [Offers]
+      operationId: getOffer
+      responses:
+        '200':
+          description: Current offer projection and immutable pins
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Offer'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/offers/{offerId}/source-versions:
+    parameters: [{$ref: '#/components/parameters/OfferId'}]
+    get:
+      tags: [Sources]
+      operationId: listSourceVersions
+      responses:
+        '200':
+          description: Source version history for the offer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/SourceVersion'}
+    post:
+      tags: [Sources]
+      operationId: uploadSourceVersion
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/UploadSourceVersionRequest'}
+      responses:
+        '202':
+          description: Immutable source version accepted for processing
+          headers:
+            Location: {$ref: '#/components/headers/Location'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SourceVersion'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/source-versions/{sourceVersionId}:
+    parameters: [{$ref: '#/components/parameters/SourceVersionId'}]
+    get:
+      tags: [Sources]
+      operationId: getSourceVersion
+      responses:
+        '200':
+          description: Source processing and integrity evidence
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SourceVersion'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/source-versions/{sourceVersionId}/content:
+    parameters: [{$ref: '#/components/parameters/SourceVersionId'}]
+    get:
+      tags: [Sources]
+      operationId: downloadSourceVersion
+      responses:
+        '200':
+          description: Original checked source bytes
+          headers:
+            X-Content-SHA256: {$ref: '#/components/headers/ContentSha256'}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/offers/{offerId}/generation-attempts:
+    parameters: [{$ref: '#/components/parameters/OfferId'}]
+    get:
+      tags: [Generation]
+      operationId: listGenerationAttempts
+      responses:
+        '200':
+          description: Immutable attempt history
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/GenerationAttempt'}
+    post:
+      tags: [Generation]
+      operationId: createGenerationAttempt
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateGenerationAttemptRequest'}
+      responses:
+        '202':
+          description: Persisted attempt accepted
+          headers:
+            Location: {$ref: '#/components/headers/Location'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GenerationAttempt'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/generation-attempts/{attemptId}:
+    parameters: [{$ref: '#/components/parameters/AttemptId'}]
+    get:
+      tags: [Generation]
+      operationId: getGenerationAttempt
+      responses:
+        '200':
+          description: Attempt provenance and status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GenerationAttempt'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/offers/{offerId}/revisions:
+    parameters: [{$ref: '#/components/parameters/OfferId'}]
+    get:
+      tags: [Revisions]
+      operationId: listRevisions
+      responses:
+        '200':
+          description: Revision lineage
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/RevisionSummary'}
+  /api/v1/revisions/{revisionId}:
+    parameters: [{$ref: '#/components/parameters/RevisionId'}]
+    get:
+      tags: [Revisions]
+      operationId: getRevision
+      responses:
+        '200':
+          description: Immutable web offer, content units, and citations
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Revision'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/revisions/{revisionId}/manual-revisions:
+    parameters: [{$ref: '#/components/parameters/RevisionId'}]
+    post:
+      tags: [Revisions]
+      operationId: createManualRevision
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateManualRevisionRequest'}
+      responses:
+        '201':
+          description: New candidate manual revision
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Revision'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/revisions/{revisionId}/feedback:
+    parameters: [{$ref: '#/components/parameters/RevisionId'}]
+    get:
+      tags: [Revisions]
+      operationId: listFeedback
+      responses:
+        '200':
+          description: Feedback targeting this revision
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Feedback'}
+    post:
+      tags: [Revisions]
+      operationId: createFeedback
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateFeedbackRequest'}
+      responses:
+        '201':
+          description: Immutable feedback request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Feedback'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/revision-comparisons:
+    get:
+      tags: [Revisions]
+      operationId: getRevisionComparison
+      parameters:
+        - name: baseRevisionId
+          in: query
+          required: true
+          schema: {type: string, format: uuid}
+        - name: candidateRevisionId
+          in: query
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Structured revision, citation, support, and gate-impact changes
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RevisionComparison'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/revisions/{revisionId}/decisions:
+    parameters: [{$ref: '#/components/parameters/RevisionId'}]
+    post:
+      tags: [Revisions]
+      operationId: decideRevision
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RevisionDecisionRequest'}
+      responses:
+        '201':
+          description: Promotion or rejection decision
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RevisionDecision'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  headers:
+    Location:
+      description: Pollable resource URL
+      schema: {type: string}
+    ContentSha256:
+      description: Lowercase SHA-256 of the response bytes
+      schema: {$ref: '#/components/schemas/Sha256'}
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, minLength: 8, maxLength: 200}
+    StreamKey:
+      name: streamKey
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{1,99}$'}
+    VersionNumber:
+      name: versionNumber
+      in: path
+      required: true
+      schema: {type: integer, minimum: 1}
+    StreamVersionId:
+      name: streamVersionId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    RoleAssignmentId:
+      name: roleAssignmentId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    OfferId:
+      name: offerId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    SourceVersionId:
+      name: sourceVersionId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    AttemptId:
+      name: attemptId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    RevisionId:
+      name: revisionId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    GateEvaluationAttemptId:
+      name: gateEvaluationAttemptId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    GateResultId:
+      name: gateResultId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ExportAttemptId:
+      name: exportAttemptId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ExportAssetId:
+      name: exportAssetId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+  responses:
+    Unauthorized:
+      description: Authentication is missing or invalid
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Forbidden:
+      description: Actor lacks authority or violates separation of duties
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: Resource is absent or not visible to the actor
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: State, concurrency, or idempotency conflict
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Validation:
+      description: Request or business validation failed
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Sha256:
+      type: string
+      pattern: '^[a-f0-9]{64}$'
+    Instant:
+      type: string
+      format: date-time
+    Role:
+      type: string
+      enum: [AUTHOR, REVIEWER, APPROVER, ADMIN]
+    OfferState:
+      type: string
+      enum: [DRAFT, SOURCES_PROCESSING, READY_TO_GENERATE, GENERATING, IN_REVIEW,
+        GATES_PENDING, AWAITING_APPROVAL, CHANGES_REQUESTED, APPROVED, EXPORTING, COMPLETE]
+    OperationStatus:
+      type: string
+      enum: [PENDING, RUNNING, SUCCEEDED, FAILED, CANCELLED]
+    Actor:
+      type: object
+      required: [id, subject, displayName]
+      properties:
+        id: {type: string, format: uuid}
+        subject: {type: string}
+        displayName: {type: string}
+    Session:
+      type: object
+      required: [actor, roles]
+      properties:
+        actor: {$ref: '#/components/schemas/Actor'}
+        roles:
+          type: array
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/Role'}
+    StreamSummary:
+      type: object
+      required: [streamKey, name, versionId, versionNumber, definitionHash]
+      properties:
+        streamKey: {type: string}
+        name: {type: string}
+        description: {type: string, nullable: true}
+        versionId: {type: string, format: uuid}
+        versionNumber: {type: integer, minimum: 1}
+        definitionHash: {$ref: '#/components/schemas/Sha256'}
+    InputDefinition:
+      type: object
+      required: [key, name, required, acceptedMediaTypes, maxSizeBytes]
+      properties:
+        key: {type: string}
+        name: {type: string}
+        required: {type: boolean}
+        acceptedMediaTypes: {type: array, minItems: 1, items: {type: string}}
+        maxSizeBytes: {type: integer, format: int64, minimum: 1}
+    DeliverableDefinition:
+      type: object
+      required: [key, kind, required]
+      properties:
+        key: {type: string}
+        kind: {type: string, enum: [WEB_OFFER, DOCX, XLSX, TRACEABILITY_MANIFEST]}
+        required: {type: boolean}
+        templateVersionId: {type: string, format: uuid, nullable: true}
+    GateDefinition:
+      type: object
+      required: [key, name, severity, ruleType, ruleConfig]
+      properties:
+        key: {type: string}
+        name: {type: string}
+        severity: {type: string, enum: [BLOCKING, ADVISORY]}
+        ruleType: {type: string}
+        ruleConfig: {type: object, additionalProperties: true}
+    StreamVersion:
+      type: object
+      required: [id, streamKey, name, versionNumber, status, inputs, deliverables, gates]
+      properties:
+        id: {type: string, format: uuid}
+        streamKey: {type: string}
+        name: {type: string}
+        description: {type: string, nullable: true}
+        versionNumber: {type: integer, minimum: 1}
+        predecessorId: {type: string, format: uuid, nullable: true}
+        status: {type: string, enum: [DRAFT, PUBLISHED, RETIRED]}
+        definitionHash:
+          allOf: [{$ref: '#/components/schemas/Sha256'}]
+          nullable: true
+        generationPolicyVersionId: {type: string, format: uuid, nullable: true}
+        replayPackageVersionId: {type: string, format: uuid, nullable: true}
+        inputs: {type: array, items: {$ref: '#/components/schemas/InputDefinition'}}
+        deliverables: {type: array, items: {$ref: '#/components/schemas/DeliverableDefinition'}}
+        gates: {type: array, items: {$ref: '#/components/schemas/GateDefinition'}}
+        publishedAt: {allOf: [{$ref: '#/components/schemas/Instant'}], nullable: true}
+        retiredAt: {allOf: [{$ref: '#/components/schemas/Instant'}], nullable: true}
+    CreateStreamRequest:
+      type: object
+      required: [streamKey, name]
+      properties:
+        streamKey: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{1,99}$'}
+        name: {type: string, minLength: 1, maxLength: 200}
+        description: {type: string, maxLength: 2000}
+    CreateStreamVersionRequest:
+      type: object
+      required: [predecessorId]
+      properties:
+        predecessorId: {type: string, format: uuid}
+    UpdateStreamVersionRequest:
+      type: object
+      required: [name, inputs, deliverables, gates, generationPolicyVersionId]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        description: {type: string, maxLength: 2000}
+        generationPolicyVersionId: {type: string, format: uuid}
+        replayPackageVersionId: {type: string, format: uuid, nullable: true}
+        inputs: {type: array, minItems: 1, items: {$ref: '#/components/schemas/InputDefinition'}}
+        deliverables: {type: array, minItems: 1, items: {$ref: '#/components/schemas/DeliverableDefinition'}}
+        gates: {type: array, minItems: 1, items: {$ref: '#/components/schemas/GateDefinition'}}
+    User:
+      type: object
+      required: [id, subject, displayName, active]
+      properties:
+        id: {type: string, format: uuid}
+        subject: {type: string}
+        displayName: {type: string}
+        email: {type: string, format: email, nullable: true}
+        active: {type: boolean}
+    RoleAssignment:
+      type: object
+      required: [id, userId, role, scopeType, grantedAt, grantedBy]
+      properties:
+        id: {type: string, format: uuid}
+        userId: {type: string, format: uuid}
+        role: {$ref: '#/components/schemas/Role'}
+        scopeType: {type: string, enum: [GLOBAL, DOMAIN, STREAM, OFFER]}
+        scopeId: {type: string, format: uuid, nullable: true}
+        grantedAt: {$ref: '#/components/schemas/Instant'}
+        grantedBy: {type: string, format: uuid}
+        revokedAt: {allOf: [{$ref: '#/components/schemas/Instant'}], nullable: true}
+        revokeReason: {type: string, nullable: true}
+    CreateRoleAssignmentRequest:
+      type: object
+      required: [userId, role, scopeType]
+      properties:
+        userId: {type: string, format: uuid}
+        role: {$ref: '#/components/schemas/Role'}
+        scopeType: {type: string, enum: [GLOBAL, DOMAIN, STREAM, OFFER]}
+        scopeId: {type: string, format: uuid, nullable: true}
+    ReasonRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 2000}
+    Offer:
+      type: object
+      required: [id, reference, title, streamVersionId, streamKey, streamVersionNumber, state,
+        lockVersion, createdAt, createdBy]
+      properties:
+        id: {type: string, format: uuid}
+        reference: {type: string}
+        title: {type: string}
+        streamVersionId: {type: string, format: uuid}
+        streamKey: {type: string}
+        streamVersionNumber: {type: integer}
+        state: {$ref: '#/components/schemas/OfferState'}
+        activeRevisionId: {type: string, format: uuid, nullable: true}
+        lockVersion: {type: integer, format: int64}
+        createdAt: {$ref: '#/components/schemas/Instant'}
+        createdBy: {type: string, format: uuid}
+    CreateOfferRequest:
+      type: object
+      required: [streamVersionId, title]
+      properties:
+        streamVersionId: {type: string, format: uuid}
+        title: {type: string, minLength: 1, maxLength: 300}
+    UploadSourceVersionRequest:
+      type: object
+      required: [inputDefinitionKey, logicalName, file]
+      properties:
+        inputDefinitionKey: {type: string}
+        sourceResourceId: {type: string, format: uuid, nullable: true}
+        logicalName: {type: string, minLength: 1, maxLength: 300}
+        file: {type: string, format: binary}
+    SourceVersion:
+      type: object
+      required: [id, sourceResourceId, versionNumber, inputDefinitionKey, fileName, mediaType,
+        sizeBytes, sha256, status, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        sourceResourceId: {type: string, format: uuid}
+        replacesVersionId: {type: string, format: uuid, nullable: true}
+        versionNumber: {type: integer, minimum: 1}
+        inputDefinitionKey: {type: string}
+        logicalName: {type: string}
+        fileName: {type: string}
+        mediaType: {type: string}
+        sizeBytes: {type: integer, format: int64}
+        sha256: {$ref: '#/components/schemas/Sha256'}
+        status: {type: string, enum: [PENDING, PROCESSING, SUCCEEDED, FAILED]}
+        failureCode: {type: string, nullable: true}
+        failureMessage: {type: string, nullable: true}
+        createdAt: {$ref: '#/components/schemas/Instant'}
+    CreateGenerationAttemptRequest:
+      type: object
+      required: [mode]
+      properties:
+        mode: {type: string, enum: [LIVE, REPLAY]}
+        baseRevisionId: {type: string, format: uuid, nullable: true}
+        feedbackIds: {type: array, items: {type: string, format: uuid}, default: []}
+        replayPackageVersionId: {type: string, format: uuid, nullable: true}
+    GenerationAttempt:
+      type: object
+      required: [id, offerId, mode, status, generationPolicyVersionId, inputHash, initiatedBy, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        offerId: {type: string, format: uuid}
+        baseRevisionId: {type: string, format: uuid, nullable: true}
+        mode: {type: string, enum: [LIVE, REPLAY]}
+        status: {$ref: '#/components/schemas/OperationStatus'}
+        generationPolicyVersionId: {type: string, format: uuid}
+        retrievalSnapshotId:
+          type: string
+          format: uuid
+          description: Absent only for legacy attempts persisted before retrieval snapshots were introduced.
+        retrievalSnapshot:
+          allOf: [{$ref: '#/components/schemas/RetrievalSnapshot'}]
+          description: Absent only for legacy attempts; every new attempt pins this evidence before execution.
+        promptVersionId: {type: string, format: uuid}
+        skillVersionId: {type: string, format: uuid}
+        replayPackageVersionId: {type: string, format: uuid, nullable: true}
+        provider: {type: string, nullable: true}
+        model: {type: string, nullable: true}
+        inputHash: {$ref: '#/components/schemas/Sha256'}
+        outputHash: {allOf: [{$ref: '#/components/schemas/Sha256'}], nullable: true}
+        promptTokens: {type: integer, format: int64, nullable: true}
+        completionTokens: {type: integer, format: int64, nullable: true}
+        failureCode: {type: string, nullable: true}
+        failureMessage: {type: string, nullable: true}
+        resultingRevisionId: {type: string, format: uuid, nullable: true}
+        initiatedBy: {type: string, format: uuid}
+        createdAt: {$ref: '#/components/schemas/Instant'}
+        completedAt: {allOf: [{$ref: '#/components/schemas/Instant'}], nullable: true}
+    RetrievalSnapshotItem:
+      type: object
+      required: [id, sourceChunkId, sourceVersionId, sourceSha256, ordinal, rank, similarity,
+        selectionReason, text, excerpt, locator, chunkHash]
+      properties:
+        id: {type: string, format: uuid}
+        sourceChunkId: {type: string, format: uuid}
+        sourceVersionId: {type: string, format: uuid}
+        sourceSha256: {$ref: '#/components/schemas/Sha256'}
+        ordinal: {type: integer, minimum: 0}
+        rank: {type: integer, minimum: 1}
+        similarity: {type: number, format: double, minimum: -1, maximum: 1}
+        selectionReason: {type: string, enum: [COSINE_SIMILARITY]}
+        text: {type: string}
+        excerpt: {type: string, maxLength: 500}
+        locator: {type: object, additionalProperties: true}
+        chunkHash: {$ref: '#/components/schemas/Sha256'}
+    RetrievalSnapshot:
+      type: object
+      required: [id, offerId, generationPolicyVersionId, queryHash, inputHash, snapshotHash,
+        embeddingModelKey, sourceVersionIds, configuration, items, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        offerId: {type: string, format: uuid}
+        generationPolicyVersionId: {type: string, format: uuid}
+        queryHash: {$ref: '#/components/schemas/Sha256'}
+        inputHash: {$ref: '#/components/schemas/Sha256'}
+        snapshotHash: {$ref: '#/components/schemas/Sha256'}
+        embeddingModelKey: {type: string}
+        sourceVersionIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {type: string, format: uuid}
+        configuration: {$ref: '#/components/schemas/RetrievalConfiguration'}
+        items: {type: array, minItems: 1, items: {$ref: '#/components/schemas/RetrievalSnapshotItem'}}
+        createdAt: {$ref: '#/components/schemas/Instant'}
+    RetrievalConfiguration:
+      type: object
+      additionalProperties: false
+      required: [algorithmKey, distanceMetric, searchMode, maxResults, embeddingModelKey, embeddingDimensions]
+      properties:
+        algorithmKey: {type: string, enum: [HASHED_TOKEN_COSINE_V1]}
+        distanceMetric: {type: string, enum: [COSINE]}
+        searchMode: {type: string, enum: [EXACT_SOURCE_SCOPE]}
+        maxResults: {type: integer, minimum: 1}
+        embeddingModelKey: {type: string}
+        embeddingDimensions: {type: integer, minimum: 1}
+    RevisionSummary:
+      type: object
+      required: [id, offerId, revisionNumber, origin, status, contentHash, createdAt, createdBy]
+      properties:
+        id: {type: string, format: uuid}
+        offerId: {type: string, format: uuid}
+        parentRevisionId: {type: string, format: uuid, nullable: true}
+        revisionNumber: {type: integer, minimum: 1}
+        origin: {type: string, enum: [GENERATION, FEEDBACK, MANUAL]}
+        status: {type: string, enum: [CANDIDATE, ACTIVE, REJECTED, STALE, SUPERSEDED]}
+        contentHash: {$ref: '#/components/schemas/Sha256'}
+        unsupportedCount: {type: integer, minimum: 0}
+        createdAt: {$ref: '#/components/schemas/Instant'}
+        createdBy: {type: string, format: uuid}
+    Citation:
+      type: object
+      required: [id, sourceVersionId, sourceChunkId, locator, excerpt, supportType, sourceSha256]
+      properties:
+        id: {type: string, format: uuid}
+        sourceVersionId: {type: string, format: uuid}
+        sourceChunkId: {type: string, format: uuid}
+        locator: {type: object, additionalProperties: true}
+        excerpt: {type: string}
+        supportType: {type: string, enum: [DIRECT, DERIVED, CONTRADICTORY]}
+        sourceSha256: {$ref: '#/components/schemas/Sha256'}
+    ContentUnit:
+      type: object
+      required: [id, stableKey, unitType, content, supportStatus, citations]
+      properties:
+        id: {type: string, format: uuid}
+        stableKey: {type: string}
+        unitType: {type: string}
+        content: {type: object, additionalProperties: true}
+        supportStatus: {type: string, enum: [SUPPORTED, PARTIAL, UNSUPPORTED]}
+        citations: {type: array, items: {$ref: '#/components/schemas/Citation'}}
+    Revision:
+      allOf:
+        - {$ref: '#/components/schemas/RevisionSummary'}
+        - type: object
+          required: [schemaVersion, normalizedContent, contentUnits]
+          properties:
+            schemaVersion: {type: integer, minimum: 1}
+            normalizedContent: {type: object, additionalProperties: true}
+            contentUnits: {type: array, items: {$ref: '#/components/schemas/ContentUnit'}}
+    CreateManualRevisionRequest:
+      type: object
+      required: [reason, normalizedContent, expectedActiveRevisionId]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 2000}
+        normalizedContent: {type: object, additionalProperties: true}
+        expectedActiveRevisionId: {type: string, format: uuid}
+    Feedback:
+      type: object
+      required: [id, revisionId, category, severity, requestedChange, expectedOutcome, createdAt,
+        createdBy]
+      properties:
+        id: {type: string, format: uuid}
+        revisionId: {type: string, format: uuid}
+        contentUnitId: {type: string, format: uuid, nullable: true}
+        category: {type: string, enum: [ACCURACY, COMPLETENESS, COMPLIANCE, STYLE, PRICING, CITATION, OTHER]}
+        severity: {type: string, enum: [LOW, MEDIUM, HIGH, BLOCKING]}
+        requestedChange: {type: string}
+        expectedOutcome: {type: string}
+        createdAt: {$ref: '#/components/schemas/Instant'}
+        createdBy: {type: string, format: uuid}
+    CreateFeedbackRequest:
+      type: object
+      required: [category, severity, requestedChange, expectedOutcome]
+      properties:
+        contentUnitId: {type: string, format: uuid, nullable: true}
+        category: {type: string, enum: [ACCURACY, COMPLETENESS, COMPLIANCE, STYLE, PRICING, CITATION, OTHER]}
+        severity: {type: string, enum: [LOW, MEDIUM, HIGH, BLOCKING]}
+        requestedChange: {type: string, minLength: 1, maxLength: 4000}
+        expectedOutcome: {type: string, minLength: 1, maxLength: 4000}
+    RevisionComparison:
+      type: object
+      required: [baseRevisionId, candidateRevisionId, candidateGenerationAttemptId, executionMode,
+        candidateStale, contentChanges, citationChanges, unsupportedDelta, gateImpactChanges,
+        comparisonHash]
+      properties:
+        baseRevisionId: {type: string, format: uuid}
+        candidateRevisionId: {type: string, format: uuid}
+        candidateGenerationAttemptId: {type: string, format: uuid, nullable: true}
+        executionMode: {type: string, enum: [LIVE, REPLAY], nullable: true}
+        candidateStale: {type: boolean}
+        contentChanges: {type: array, items: {type: object, additionalProperties: true}}
+        citationChanges: {type: array, items: {type: object, additionalProperties: true}}
+        unsupportedDelta: {type: integer}
+        gateImpactChanges: {type: array, items: {$ref: '#/components/schemas/GateImpactChange'}}
+        comparisonHash: {$ref: '#/components/schemas/Sha256'}
+    GateImpactChange:
+      type: object
+      required: [gateDefinitionKey, severity, ruleType, baseOutcome, candidateOutcome,
+        baseDetail, candidateDetail]
+      properties:
+        gateDefinitionKey: {type: string}
+        severity: {type: string, enum: [BLOCKING, ADVISORY]}
+        ruleType: {type: string}
+        baseOutcome: {type: string, enum: [PASS, FAIL, WARNING, ERROR]}
+        candidateOutcome: {type: string, enum: [PASS, FAIL, WARNING, ERROR]}
+        baseDetail: {type: object, additionalProperties: true}
+        candidateDetail: {type: object, additionalProperties: true}
+    RevisionDecisionRequest:
+      type: object
+      required: [outcome, reason, expectedActiveRevisionId]
+      properties:
+        outcome: {type: string, enum: [PROMOTED, REJECTED]}
+        reason: {type: string, minLength: 1, maxLength: 2000}
+        expectedActiveRevisionId: {type: string, format: uuid, nullable: true}
+    RevisionDecision:
+      type: object
+      required: [id, candidateRevisionId, outcome, reason, decidedAt, decidedBy]
+      properties:
+        id: {type: string, format: uuid}
+        candidateRevisionId: {type: string, format: uuid}
+        outcome: {type: string, enum: [PROMOTED, REJECTED]}
+        reason: {type: string}
+        decidedAt: {$ref: '#/components/schemas/Instant'}
+        decidedBy: {type: string, format: uuid}
+    GateResult:
+      type: object
+      required: [id, gateDefinitionKey, severity, outcome, detail, resultHash]
+      properties:
+        id: {type: string, format: uuid}
+        gateDefinitionKey: {type: string}
+        severity: {type: string, enum: [BLOCKING, ADVISORY]}
+        outcome: {type: string, enum: [PASS, FAIL, WARNING, ERROR]}
+        detail: {type: object, additionalProperties: true}
+        resultHash: {$ref: '#/components/schemas/Sha256'}
+        acknowledged: {type: boolean}
+    GateEvaluationAttempt:
+      type: object
+      required: [id, revisionId, status, inputHash, results, initiatedBy, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        revisionId: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/OperationStatus'}
+        inputHash: {$ref: '#/components/schemas/Sha256'}
+        resultHash: {allOf: [{$ref: '#/components/schemas/Sha256'}], nullable: true}
+        results: {type: array, items: {$ref: '#/components/schemas/GateResult'}}
+        failureCode: {type: string, nullable: true}
+        failureMessage: {type: string, nullable: true}
+        initiatedBy: {type: string, format: uuid}
+        createdAt: {$ref: '#/components/schemas/Instant'}
+        completedAt: {allOf: [{$ref: '#/components/schemas/Instant'}], nullable: true}
+    GateAcknowledgement:
+      type: object
+      required: [id, gateResultId, reason, acknowledgedAt, acknowledgedBy]
+      properties:
+        id: {type: string, format: uuid}
+        gateResultId: {type: string, format: uuid}
+        reason: {type: string}
+        acknowledgedAt: {$ref: '#/components/schemas/Instant'}
+        acknowledgedBy: {type: string, format: uuid}
+    ApprovalDecisionRequest:
+      type: object
+      required: [outcome, gateEvaluationAttemptId, expectedActiveRevisionId]
+      properties:
+        outcome: {type: string, enum: [APPROVED, REJECTED]}
+        reason: {type: string, maxLength: 2000}
+        gateEvaluationAttemptId: {type: string, format: uuid}
+        expectedActiveRevisionId: {type: string, format: uuid}
+    ApprovalDecision:
+      type: object
+      required: [id, revisionId, gateEvaluationAttemptId, outcome, reason, decidedAt, decidedBy]
+      properties:
+        id: {type: string, format: uuid}
+        revisionId: {type: string, format: uuid}
+        gateEvaluationAttemptId: {type: string, format: uuid}
+        outcome: {type: string, enum: [APPROVED, REJECTED]}
+        reason: {type: string}
+        decidedAt: {$ref: '#/components/schemas/Instant'}
+        decidedBy: {type: string, format: uuid}
+    CreateExportAttemptRequest:
+      type: object
+      required: [approvalDecisionId, expectedActiveRevisionId]
+      properties:
+        approvalDecisionId: {type: string, format: uuid}
+        expectedActiveRevisionId: {type: string, format: uuid}
+    ExportAsset:
+      type: object
+      required: [id, kind, status]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [DOCX, XLSX, TRACEABILITY_MANIFEST]}
+        status: {type: string, enum: [PENDING, AVAILABLE, FAILED]}
+        fileName: {type: string, nullable: true}
+        mediaType: {type: string, nullable: true}
+        sizeBytes: {type: integer, format: int64, nullable: true}
+        sha256: {allOf: [{$ref: '#/components/schemas/Sha256'}], nullable: true}
+        rendererVersion: {type: string, nullable: true}
+        templateVersionId: {type: string, format: uuid, nullable: true}
+        failureCode: {type: string, nullable: true}
+        failureMessage: {type: string, nullable: true}
+    ExportAttempt:
+      type: object
+      required: [id, revisionId, approvalDecisionId, status, renderPayloadHash, assets,
+        initiatedBy, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        revisionId: {type: string, format: uuid}
+        approvalDecisionId: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/OperationStatus'}
+        renderPayloadHash: {$ref: '#/components/schemas/Sha256'}
+        assets: {type: array, items: {$ref: '#/components/schemas/ExportAsset'}}
+        failureCode: {type: string, nullable: true}
+        failureMessage: {type: string, nullable: true}
+        initiatedBy: {type: string, format: uuid}
+        createdAt: {$ref: '#/components/schemas/Instant'}
+        completedAt: {allOf: [{$ref: '#/components/schemas/Instant'}], nullable: true}
+    OfferTrace:
+      type: object
+      required: [offerId, activeRevisionId, currentExportAttempt, streamVersion, sourceVersions,
+        generationAttempts, revisions, feedback, revisionDecisions, gateEvaluations,
+        approvalDecisions, exportAttempts]
+      properties:
+        offerId: {type: string, format: uuid}
+        activeRevisionId: {type: string, format: uuid, nullable: true}
+        currentExportAttempt:
+          allOf: [{$ref: '#/components/schemas/ExportAttempt'}]
+          nullable: true
+        streamVersion: {$ref: '#/components/schemas/StreamVersion'}
+        sourceVersions: {type: array, items: {$ref: '#/components/schemas/SourceVersion'}}
+        generationAttempts: {type: array, items: {$ref: '#/components/schemas/GenerationAttempt'}}
+        revisions: {type: array, items: {$ref: '#/components/schemas/RevisionSummary'}}
+        feedback: {type: array, items: {$ref: '#/components/schemas/Feedback'}}
+        revisionDecisions: {type: array, items: {$ref: '#/components/schemas/RevisionDecision'}}
+        gateEvaluations: {type: array, items: {$ref: '#/components/schemas/GateEvaluationAttempt'}}
+        approvalDecisions: {type: array, items: {$ref: '#/components/schemas/ApprovalDecision'}}
+        exportAttempts: {type: array, items: {$ref: '#/components/schemas/ExportAttempt'}}
+    AuditEvent:
+      type: object
+      required: [id, actorType, action, entityType, entityId, correlationId, outcome, occurredAt,
+        eventHash]
+      properties:
+        id: {type: string, format: uuid}
+        actorType: {type: string, enum: [USER, SYSTEM_PROCESS]}
+        actorId: {type: string, format: uuid, nullable: true}
+        initiatingActorId: {type: string, format: uuid, nullable: true}
+        action: {type: string}
+        entityType: {type: string}
+        entityId: {type: string, format: uuid}
+        correlationId: {type: string, format: uuid}
+        outcome: {type: string, enum: [SUCCEEDED, REJECTED, FAILED]}
+        reasonCode: {type: string, nullable: true}
+        reason: {type: string, nullable: true}
+        evidence: {type: object, additionalProperties: true}
+        occurredAt: {$ref: '#/components/schemas/Instant'}
+        eventHash: {$ref: '#/components/schemas/Sha256'}
+    Problem:
+      type: object
+      required: [type, title, status, code, correlationId]
+      properties:
+        type: {type: string, format: uri}
+        title: {type: string}
+        status: {type: integer, minimum: 400, maximum: 599}
+        code: {type: string}
+        detail: {type: string}
+        correlationId: {type: string, format: uuid}
+        recovery: {type: string, nullable: true}
+        violations:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: {type: string}
+              message: {type: string}

@@ -794,6 +794,13 @@ export interface components {
             status: components["schemas"]["OperationStatus"];
             /** Format: uuid */
             generationPolicyVersionId: string;
+            /**
+             * Format: uuid
+             * @description Absent only for legacy attempts persisted before retrieval snapshots were introduced.
+             */
+            retrievalSnapshotId?: string;
+            /** @description Absent only for legacy attempts; every new attempt pins this evidence before execution. */
+            retrievalSnapshot?: components["schemas"]["RetrievalSnapshot"];
             /** Format: uuid */
             promptVersionId?: string;
             /** Format: uuid */
@@ -816,6 +823,54 @@ export interface components {
             initiatedBy: string;
             createdAt: components["schemas"]["Instant"];
             completedAt?: components["schemas"]["Instant"] | null;
+        };
+        RetrievalSnapshotItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            sourceChunkId: string;
+            /** Format: uuid */
+            sourceVersionId: string;
+            sourceSha256: components["schemas"]["Sha256"];
+            ordinal: number;
+            rank: number;
+            /** Format: double */
+            similarity: number;
+            /** @enum {string} */
+            selectionReason: "COSINE_SIMILARITY";
+            text: string;
+            excerpt: string;
+            locator: {
+                [key: string]: unknown;
+            };
+            chunkHash: components["schemas"]["Sha256"];
+        };
+        RetrievalSnapshot: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            offerId: string;
+            /** Format: uuid */
+            generationPolicyVersionId: string;
+            queryHash: components["schemas"]["Sha256"];
+            inputHash: components["schemas"]["Sha256"];
+            snapshotHash: components["schemas"]["Sha256"];
+            embeddingModelKey: string;
+            sourceVersionIds: string[];
+            configuration: components["schemas"]["RetrievalConfiguration"];
+            items: components["schemas"]["RetrievalSnapshotItem"][];
+            createdAt: components["schemas"]["Instant"];
+        };
+        RetrievalConfiguration: {
+            /** @enum {string} */
+            algorithmKey: "HASHED_TOKEN_COSINE_V1";
+            /** @enum {string} */
+            distanceMetric: "COSINE";
+            /** @enum {string} */
+            searchMode: "EXACT_SOURCE_SCOPE";
+            maxResults: number;
+            embeddingModelKey: string;
+            embeddingDimensions: number;
         };
         RevisionSummary: {
             /** Format: uuid */

@@ -75,11 +75,11 @@ interface WorkspaceData {
                 <label><input type="radio" formControlName="mode" value="LIVE" />Live</label>
               </div>
             </fieldset>
-            @if (auth.hasRole('AUTHOR') || auth.hasRole('REVIEWER')) {
+            @if (auth.hasRole('AUTHOR')) {
               <button
                 type="submit"
                 class="button"
-                [disabled]="runningAction() || !generationForm.controls.mode.value || ['DRAFT', 'SOURCES_PROCESSING'].includes(data.offer.state)"
+                [disabled]="runningAction() || !generationForm.controls.mode.value || !['READY_TO_GENERATE', 'IN_REVIEW', 'GATES_PENDING', 'CHANGES_REQUESTED'].includes(data.offer.state)"
               >
                 @if (runningAction() === 'generation') {
                   <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Starting
@@ -190,6 +190,16 @@ interface WorkspaceData {
                         <dl class="meta-list">
                           <dt>Attempt</dt><dd class="technical">{{ attempt.id }}</dd>
                           <dt>Policy</dt><dd class="technical">{{ attempt.generationPolicyVersionId }}</dd>
+                          @if (attempt.retrievalSnapshot; as snapshot) {
+                            <dt>Retrieval snapshot</dt><dd class="technical">{{ attempt.retrievalSnapshotId }}</dd>
+                            <dt>Retrieval integrity</dt><dd class="technical">{{ snapshot.snapshotHash }}</dd>
+                            <dt>Embedding model</dt><dd class="technical">{{ snapshot.embeddingModelKey }}</dd>
+                            <dt>Retrieval method</dt><dd>{{ snapshot.configuration.algorithmKey }} · {{ snapshot.configuration.distanceMetric }}</dd>
+                            <dt>Retrieval query</dt><dd class="technical">{{ snapshot.queryHash }}</dd>
+                            <dt>Retrieval inputs</dt><dd class="technical">{{ snapshot.inputHash }}</dd>
+                          } @else {
+                            <dt>Retrieval snapshot</dt><dd>Not recorded for this legacy attempt</dd>
+                          }
                           <dt>Prompt</dt><dd class="technical">{{ attempt.promptVersionId || 'Not recorded' }}</dd>
                           <dt>Skill</dt><dd class="technical">{{ attempt.skillVersionId || 'Not recorded' }}</dd>
                           <dt>Replay package</dt><dd class="technical">{{ attempt.replayPackageVersionId || 'Not applicable' }}</dd>
@@ -203,6 +213,20 @@ interface WorkspaceData {
                           <dt>Resulting revision</dt><dd class="technical">{{ attempt.resultingRevisionId || 'None' }}</dd>
                           <dt>Started</dt><dd>{{ attempt.createdAt | date:'medium' }}</dd>
                           <dt>Completed</dt><dd>{{ attempt.completedAt ? (attempt.completedAt | date:'medium') : 'Not completed' }}</dd>
+                          @if (attempt.retrievalSnapshot; as snapshot) {
+                            <dt>Selected evidence</dt>
+                            <dd>
+                              <ol>
+                                @for (item of snapshot.items; track item.id) {
+                                  <li>
+                                    <strong>Rank {{ item.rank }} · similarity {{ item.similarity }}</strong>
+                                    <div class="technical">{{ item.sourceVersionId }} · chunk {{ item.sourceChunkId }}</div>
+                                    <p>{{ item.excerpt }}</p>
+                                  </li>
+                                }
+                              </ol>
+                            </dd>
+                          }
                         </dl>
                         @if (attempt.failureMessage) { <p class="notice danger">{{ attempt.failureMessage }}</p> }
                       </div>
@@ -323,7 +347,7 @@ export class WorkspacePage implements OnInit {
           params: { path: { offerId: this.offerId }, header: { 'Idempotency-Key': crypto.randomUUID() } },
           body: {
             mode,
-            baseRevisionId: data.offer.activeRevisionId,
+            baseRevisionId: feedbackIds.length > 0 ? data.offer.activeRevisionId : null,
             feedbackIds,
           },
         }),

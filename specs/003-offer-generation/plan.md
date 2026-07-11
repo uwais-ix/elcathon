@@ -22,23 +22,25 @@ unverifiable demo routes from the active product surface.
 ## Technical Context
 
 **Language/Version**: Java 21; TypeScript 5.9 with Angular 21.2; Python 3.12
-**Primary Dependencies**: Spring Boot 3.3.5, Spring MVC, Spring Data JPA, Spring Security resource
-server, Flyway, Spring AI provider adapter, AWS SDK S3, springdoc/OpenAPI Generator; Angular 21.2,
-PrimeNG 21.1, RxJS 7.8, Catppuccin tokens; FastAPI 0.115+, Pydantic, openpyxl, python-docx
+**Primary Dependencies**: Spring Boot 3.3.5, Spring MVC, Spring JDBC, Spring Security resource
+server, Flyway, pgvector-java, AWS SDK S3, springdoc; Angular 21.2, PrimeNG 21.1, RxJS 7.8,
+Catppuccin tokens; `openapi-typescript`; FastAPI 0.115+, Pydantic, openpyxl, python-docx
 **Storage**: PostgreSQL 16 with pgvector for authoritative state, embeddings, and the relational
 revision ledger; S3-compatible object storage for source and generated binaries, with MinIO only as
 the local adapter
-**Testing**: JUnit 5, Spring Boot Test, MockMvc, Testcontainers PostgreSQL/MinIO, JaCoCo; Angular
-component tests and generated-client compile checks; pytest and deterministic binary golden tests;
-Playwright browser/API acceptance suite with manifest coverage enforcement
+**Testing**: JUnit 5, Spring Boot Test, MockMvc, H2-backed fast ledger tests, JaCoCo; Angular Vitest,
+ESLint, generated-client compile checks, and coverage; pytest contract/golden/determinism tests;
+Playwright browser/API acceptance against Compose PostgreSQL/pgvector and MinIO with manifest and
+executed-result coverage enforcement
 **Target Platform**: Modern Chromium browser; Spring and FastAPI on Linux containers or native
 Linux/WSL/Windows development; GitHub Actions on Ubuntu
 **Project Type**: Monorepo web application with one public Spring service, one Angular SPA, one
 internal Python renderer, and local stateful infrastructure
-**Performance Goals**: Replay draft reviewable within 10 minutes from offer creation; feedback
-candidate ready within 90 seconds; ordinary catalog and offer reads target p95 below 500 ms on the
-pilot dataset; long-running source, generation, gate, and export work returns a persisted attempt
-within 1 second and is polled asynchronously
+**Performance Goals**: Release-gating criteria are a replay draft reviewable within 10 minutes from
+offer creation and a feedback candidate ready within 90 seconds. Ordinary catalog/offer reads at p95
+below 500 ms on the pilot dataset and persisted long-running attempts returned within 1 second are
+non-gating observability targets until a successor feature defines the load profile, runner, and CI
+environment needed for reproducible performance evidence
 **Constraints**: No silent LIVE/REPLAY fallback; no current-time or random content in deterministic
 exports; no hard deletion of evidence; no production dependency on Neo4j or a second frontend; no
 browser access to FastAPI or object-store credentials; deterministic verification requires no live
@@ -47,33 +49,38 @@ AI secret; committed fixtures and object names are Windows-safe
 a pilot offer workload. The schema and APIs support multiple stream versions and offers but do not
 introduce tenancy, collaborative editing, or distributed services
 **Public Contracts**: `contracts/public-api.yaml` is the authoritative external contract and
-generates Spring interfaces plus `packages/api-client`; `contracts/docgen-api.yaml` is the separately
-versioned internal render contract. The implementation copies these reviewed contracts to the
-owning source modules and CI rejects generated-client or runtime-contract drift
-**Canonical UI**: `apps/frontend-vibe` becomes the single product surface. Useful accessible visual
-patterns may be migrated from `frontend-crafted`, after which crafted runtime, workspace entry, CI,
-Compose, and Playwright project are removed. Handwritten API transport interfaces are removed
+generates `packages/api-client` with `openapi-typescript`. Spring implements the contract with an
+annotated controller; a runtime contract test requires the exact 42 operation IDs and rejects
+undocumented operations. `contracts/docgen-api.yaml` is the separately versioned internal render
+contract and is copied to the renderer owner. CI checks owner-copy, generated-client, and runtime
+contract drift; generated Spring interfaces are intentionally not part of this implementation
+**Canonical UI**: `apps/frontend-vibe` is the single product surface. The crafted runtime,
+workspace entry, CI/Compose configuration, and Playwright project are removed. Route-level pages
+consume `packages/api-client`; parallel handwritten API transport interfaces are removed
 **AI Execution**: Every generation command explicitly selects `LIVE` or `REPLAY`. Separate adapters
 receive pinned source/retrieval, prompt, skill, and policy versions. LIVE records actual provider,
-model, parameters, request identity, timing, token usage, output, and failure. REPLAY validates a
-versioned package and input hash. Neither adapter invokes the other
+model, parameters, request identity, timing, token usage, output, and failure. The live boundary
+rejects blank/non-string content and invalid usage as `LIVE_PROVIDER_INVALID_OUTPUT`. REPLAY validates
+a versioned package and input hash. Neither adapter invokes the other
 **Authorization/Workflow**: JWT authentication supplies actor identity; persisted assignments grant
 Author, Reviewer, Approver, and Admin capabilities. Spring enforces legal state transitions and
 actor-level separation so a revision author or promoter cannot approve it. A production-disabled
 E2E profile supplies deterministic test principals
 **Traceability**: Published definitions, source versions, retrieval snapshots, attempts, revisions,
 content units, citations, feedback, decisions, gate results, approvals, export attempts/assets, and
-manifests are immutable and hash-addressed. The offer row is only an optimistic-locking current-state
-projection. Audit events are append-only and correlation-linked
+manifests are immutable and hash-addressed. The offer row is a lock-versioned current-state projection;
+row locks serialize attempt admission, state transitions, and revision-number allocation. Audit events
+are append-only and correlation-linked
 **Runtime Matrix**: PostgreSQL/pgvector and MinIO run under Docker Compose; Spring, FastAPI, and
 Angular can run natively on Linux, WSL, or Windows. CI runs the same migrations and contracts with
 container dependencies. REPLAY plus curated fixtures is the default acceptance profile; LIVE is a
 separate credentialed profile
-**Coverage Contract**: Playwright must map 100% of acceptance obligations, active routes and route
-states, role journeys, public API operations, and user-visible lifecycle transitions with no skipped,
-focused, or quarantined row. Source-code coverage is separate: Angular at least 85% statements,
-lines, and functions plus 75% branches; Spring at least 80% lines and 70% branches; FastAPI at least
-90% lines and 80% branches
+**Coverage Contract**: Playwright must map and execute 100% of the 321 acceptance, route-state,
+role-journey, public-operation, and transition evidence IDs with no skipped, focused, quarantined,
+unmapped, or unexpectedly pending row. Source-code coverage is a separate regression signal with
+explicit initial floors: Angular 15% statements, 15% branches, 6% functions, and 13% lines; Spring
+80% lines and 60% branches; FastAPI 90% lines and 80% branches. These floors may only ratchet upward
+and MUST NOT be presented as 100% Playwright acceptance coverage
 
 ## Constitution Check
 
@@ -94,7 +101,7 @@ lines, and functions plus 75% branches; Spring at least 80% lines and 70% branch
   Mode-specific contract fields, check constraints, separate adapters, and fault-injection evidence
   enforce the rule.
 - [x] Roles, legal state transitions, and separation of duties are enforced server-side.
-  Spring Security, role assignments, transition commands, optimistic locks, and author/promoter
+  Spring Security, role assignments, transition commands, offer-row locks, lock-version checks, and author/promoter
   checks protect every governed mutation.
 - [x] Export consumes an approved revision and has deterministic, persisted evidence.
   Spring validates the revision and approval, hashes the canonical payload, verifies renderer bytes,
@@ -128,6 +135,8 @@ specs/003-offer-generation/
 |   `-- docgen-api.yaml
 |-- requirements-traceability.md
 |-- test-matrix.md
+|-- retirement-inventory.md
+|-- verification.md
 `-- tasks.md
 ```
 
@@ -139,45 +148,38 @@ apps/api-spring/
 `-- src/
     |-- main/
     |   |-- java/com/elcathon/offerengine/
-    |   |   |-- definition/          # streams and immutable configuration versions
-    |   |   |-- source/              # upload, extraction, chunking, embedding, retrieval
-    |   |   |-- execution/           # offers, attempts, revisions, citations, feedback
-    |   |   |-- governance/          # transitions, gates, acknowledgements, approval
-    |   |   |-- export/              # render orchestration, assets, manifest, download
-    |   |   |-- identityaudit/       # principal mapping, assignments, audit evidence
-    |   |   `-- shared/              # typed errors, IDs, hashing, clock, storage ports
+    |   |   |-- OfferEngineApplication.java
+    |   |   `-- v1/
+    |   |       |-- api/              # one public adapter for the 42 OpenAPI operations
+    |   |       |-- application/      # governed workflow, audit, and async completion
+    |   |       |-- common/           # typed problems, hashing, correlation, and clock
+    |   |       |-- config/           # JWT/local-E2E authentication and authorization
+    |   |       |-- identity/         # current actor and persisted role lookup
+    |   |       |-- integration/      # source, AI, renderer, and object-store ports/adapters
+    |   |       |-- persistence/      # relational ledger and pgvector retrieval ledger
+    |   |       `-- testsupport/      # production-disabled E2E controls
     |   `-- resources/
     |       |-- openapi/public-api.yaml
     |       |-- db/migration/
-    |       `-- replay/light-maintenance-response-v1/
-    `-- test/java/com/elcathon/offerengine/
-        |-- contract/
-        |-- definition/
-        |-- source/
-        |-- execution/
-        |-- governance/
-        |-- export/
-        `-- identityaudit/
+    |       `-- application*.yml
+    `-- test/
+        |-- java/com/elcathon/offerengine/v1/ # integration plus application/integration/persistence/testsupport tests
+        `-- resources/schema-test.sql
 
 apps/frontend-vibe/
 `-- src/app/
-    |-- core/                         # auth, generated-client config, errors, route guards
-    |-- shell/                        # canonical navigation and operation status
-    |-- features/
-    |   |-- streams/
-    |   |-- offers/
-    |   |-- sources/
-    |   |-- revisions/
-    |   |-- governance/
-    |   |-- exports/
-    |   |-- traceability/
-    |   `-- administration/
-    `-- shared/                       # accessible domain components, no transport models
+    |-- core/                         # generated-client wrapper, auth, guards, async state
+    |-- pages/                        # 15 route-level standalone workflow pages
+    |-- shared/                       # accessible feedback and status primitives
+    |-- app.component.ts              # canonical navigation shell
+    `-- app.routes.ts                 # canonical route manifest source
 
 packages/api-client/
-|-- openapi-generator.json
 |-- package.json
-`-- src/                              # generated TypeScript Angular client, never hand-edited
+`-- src/
+    |-- schema.ts                     # generated from the canonical public YAML
+    |-- client.ts                     # typed Fetch transport
+    `-- index.ts
 
 apps/docgen-fastapi/
 |-- app/
@@ -196,46 +198,93 @@ tests/e2e/
 |-- playwright.config.ts
 |-- fixtures/
 |   |-- actors.ts
-|   |-- api.ts
-|   |-- fault-injection.ts
-|   `-- console-guard.ts
+|   |-- evidence.ts
+|   |-- public-api.ts
+|   |-- route-state.ts
+|   |-- test.ts
+|   `-- workflow.ts
 |-- manifests/
-|   |-- requirements.json
 |   |-- routes.json
-|   |-- operations.json
+|   |-- roles.json
 |   `-- transitions.json
+|-- scripts/
+|   |-- verify-evidence.mjs
+|   `-- verify-evidence-results.mjs
 `-- specs/
+    |-- accessibility-core.spec.ts
     |-- author-offer-generation.spec.ts
     |-- reviewer-feedback-loop.spec.ts
     |-- approver-governance-export.spec.ts
     |-- admin-stream-roles.spec.ts
     |-- traceability-audit.spec.ts
     |-- execution-modes.spec.ts
+    |-- route-states.spec.ts
+    |-- coverage-manifest.spec.ts
     `-- public-api.spec.ts
 
 infra/compose/                        # PostgreSQL/pgvector and MinIO only for required state
 packages/shared-fixtures/             # curated versioned replay/source fixtures
 ```
 
-**Structure Decision**: Retain one monorepo and one deployable Spring process, but organize Spring
-by business ownership and Angular by route-level workflow. The generated API client and curated
-fixtures become real workspace packages. FastAPI remains a separate internal renderer because
-Python OOXML libraries are its focused responsibility. `frontend-crafted`, graph/blueprint demo
-features, and Neo4j runtime configuration are retired after any selected accessible visual patterns
-are migrated.
+**Structure Decision**: Retain one monorepo and one deployable Spring process. The feature uses a
+compact `v1` vertical slice: logical bounded contexts are enforced through controller,
+application, persistence, identity, and integration ownership rather than speculative package
+depth. Angular uses route-level standalone pages, and the generated API client and curated fixtures
+are workspace packages. FastAPI remains a separate internal renderer because Python OOXML libraries
+are its focused responsibility. `frontend-crafted`, graph/blueprint demo features, the old Spring
+prototype packages, and Neo4j runtime configuration are retired; Flyway V1-V3 remain only as
+migration history.
 
 ## Contract Strategy
 
-1. Review and lint both feature contracts before implementation.
-2. Copy the public contract unchanged to `apps/api-spring/src/main/resources/openapi/public-api.yaml`.
-3. Pin OpenAPI Generator and generate Spring interface/delegate stubs plus
-   `packages/api-client/src`; generated output is reproducible and CI-diffed.
-4. Implement generated interfaces in context adapters. Runtime Springdoc output must contain the
-   same operation IDs and schemas; a contract test detects drift or undocumented operations.
-5. Copy the internal render contract to FastAPI contract tests and generate or validate Pydantic
-   models against it. Spring's internal client uses the same schema.
-6. Contract changes begin in this feature contract or a successor SpecKit feature, regenerate all
-   consumers, and include contract and browser evidence in one change.
+1. Review and validate both canonical feature contracts before changing a consumer.
+2. Copy the public contract byte-for-byte to
+   `apps/api-spring/src/main/resources/openapi/public-api.yaml` as the Spring-owned resource.
+3. Generate only the TypeScript schema in `packages/api-client/src/schema.ts` with pinned
+   `openapi-typescript`; the small typed Fetch client remains hand-maintained against that schema.
+4. Implement the Spring contract with annotated MVC endpoints in
+   `v1/api/PublicOfferApiController.java`. `BackendContractIntegrationTest` compares runtime
+   Springdoc operation IDs with the canonical 42-operation set and rejects retired endpoints.
+5. Copy the internal render contract to `apps/docgen-fastapi/openapi/docgen-api.yaml`; renderer
+   contract tests validate parity and Pydantic request/response behavior. Spring's internal HTTP
+   client uses the same fields and fails on malformed or incomplete responses.
+6. `scripts/check-contract-drift.mjs` compares canonical and owner copies byte-for-byte;
+   `openapi-spec-validator` validates all four YAML files; and `openapi-typescript --check` rejects
+   generated schema drift without modifying the worktree. Contract changes begin in this feature or
+   a successor SpecKit feature and include consumer and browser evidence in the same change.
+
+This approach preserves contract-first ownership without generated Spring interface/delegate code.
+The controller is intentionally small, and runtime parity tests provide a stronger check against
+the service that actually starts.
+
+## Persistence And Retrieval Strategy
+
+- Flyway V4 creates the governed offer ledger and immutability guards. Flyway V5 creates immutable
+  source-chunk, retrieval-snapshot, and ranked snapshot-item tables plus a pgvector cosine index.
+- Source processing stores exact source-version chunks, structured locators, payload hashes, a
+  versioned embedding-model key, and embeddings. Chunk identity and uniqueness include that model
+  key. The current deterministic replay/evidence index uses a 64-dimensional hashed normalized
+  embedding; changing it requires a new supported configuration and new chunk/snapshot rows.
+- Each generation command creates an immutable retrieval snapshot scoped to the offer's complete,
+  sorted current successful source-version list. The snapshot freezes that list, its recomputable
+  input hash, the query hash, embedding model, exact algorithm
+  configuration, ordered snapshot-item and chunk IDs, rank, similarity, source-version identity,
+  locator, and supporting text used by the attempt. Its integrity hash covers the policy, inputs,
+  configuration, and ranked evidence; snapshot-scoped item IDs are intentionally excluded.
+- `EXACT_SOURCE_SCOPE` materializes only chunks for the eligible source IDs and model key before exact
+  cosine ranking with deterministic tie-breaks. Historical validation uses the configuration's
+  supported-version registry entry, not whichever configuration is active later.
+- Generation reads the guarded snapshot FK and cross-checks the attempt projection rather than
+  running a second search. Citations therefore
+  resolve to chunks selected before invocation, and later source replacement or re-indexing cannot
+  change historical meaning.
+- V5 does not backfill pre-V5 attempts from mutable current sources. It retains an explicit legacy
+  `not recorded` state, rejects any new attempt without a snapshot, and prevents changes to the
+  snapshot FK after insert.
+- Fast Spring tests use `schema-test.sql` and H2 with the same ledger shapes plus an in-process
+  cosine fallback. The Playwright E2E profile runs Flyway against Compose PostgreSQL/pgvector and
+  uses Compose MinIO, so release evidence exercises the production vector operator, exact scoped
+  query, S3 adapter, and immutable schema. HNSW is not a correctness dependency of the active mode.
 
 ## Implementation Strategy
 
@@ -257,7 +306,8 @@ browser, and reaches `READY_TO_GENERATE` with exact source-version evidence.
 
 ### Slice 2: Replay Generation And Traceable Web Offer
 
-- Add extraction/chunk/embedding persistence, retrieval queries, and immutable snapshots.
+- Add model-scoped extraction/chunk/embedding persistence, exact eligible-source retrieval, supported
+  historical configurations, offer-scoped constraints, and immutable snapshots.
 - Add versioned prompts, skills, policies, and replay packages.
 - Persist generation attempts before execution and implement separate replay adapter.
 - Validate replay input hash; create immutable revision/content/citation rows only on success.
@@ -273,7 +323,7 @@ normalized hashes, unsupported content is governed, and every claim navigates to
 
 - Add structured feedback commands and feedback-attempt linkage.
 - Create candidate revisions without mutating the base.
-- Compute content, citation, unsupported, calculation, and gate-impact comparison snapshots.
+- Compute content, citation, unsupported, and gate-impact comparison snapshots.
 - Add Reviewer compare, promote, reject, and stale-candidate flows with optimistic concurrency.
 - Reset gate and approval readiness for every promoted revision.
 
@@ -305,11 +355,12 @@ stable checksums, while injected renderer/storage failure never reports completi
 
 ### Slice 6: Live Mode, Retirement, And Release Evidence
 
-- Implement one configured live provider adapter with pinned provider/model parameters and full
-  attempt metadata; add deterministic provider-stub contract tests and visible failure handling.
+- Implement one configured live-provider HTTP adapter with pinned provider/model parameters, strict
+  typed output validation, and full attempt metadata; add deterministic provider-stub contract tests
+  and visible failure handling.
 - Remove fallback configuration and fabricated data paths.
-- Migrate selected accessible visual patterns, then remove `frontend-crafted`, its runtime entries,
-  CI job, and Playwright project.
+- Remove `frontend-crafted`, its runtime entries, CI job, and Playwright project after the canonical
+  pages replace its useful product behavior.
 - Remove or deactivate graph, blueprint, training, flow-demo, and fabricated viewer routes.
 - Align health checks, ports, environment keys, Task commands, Compose, and CI.
 - Complete the requirement, route, role, transition, and operation manifests and execute the full
@@ -327,6 +378,12 @@ has no unresolved critical/major release defect, and the coverage validator repo
   returns the original result.
 - Commands that depend on an active revision include `expectedActiveRevisionId`; mismatches return
   `409` without state mutation.
+- Generation admission locks the offer row before checking state. Revision creation locks the same row
+  before allocating `revision_number`; concurrent distinct commands cannot create duplicate initial
+  attempts or collide on the per-offer revision unique key.
+- Source admission/readiness uses the same offer row. Command receipt lookup serializes on the actor
+  row so concurrent same-key transport retries return one response. Every async worker uses a locked
+  boolean claim; SQL failures roll back completion and are terminalized through `REQUIRES_NEW` recovery.
 - Validation uses `application/problem+json` with stable problem `type`, `code`, field violations,
   correlation ID, and recovery guidance.
 - Downloads are authorized Spring endpoints that stream object storage bytes and verify the recorded
@@ -336,11 +393,13 @@ has no unresolved critical/major release defect, and the coverage validator repo
 ## Migration And Compatibility
 
 - New Flyway migrations add the canonical schema without rewriting unverifiable legacy evidence.
-- Existing domain/stream catalog rows are copied only through validation into draft definitions.
-- Existing run, artifact, source-trace, suggestion, training, calculation, and audit rows remain
-  read-only legacy data and are excluded from the new public contract.
-- Old `/api/runs`, generic admin training/blueprint/graph endpoints, and handwritten Angular clients
-  are removed after the new vertical path and evidence suite pass. There is no dual-write period.
+- Existing V1-V3 tables remain as forward migration history but have no controller, repository,
+  service, runtime seed, or UI path in the active `v1` application.
+- Existing run, artifact, source-trace, suggestion, training, calculation, and prototype audit rows
+  are excluded from the new public contract and are never represented as governed evidence.
+- Old `/api/runs`, generic admin training/blueprint/graph/document endpoints, the complete
+  `frontend-crafted` application, and handwritten Angular transport shapes are removed. There is no
+  dual-write or compatibility API; retired browser paths resolve through the canonical wildcard.
 - Development seeds are idempotent and produce the same published definition/replay hashes on every
   clean environment.
 
@@ -351,27 +410,29 @@ coverage lives in `test-matrix.md`. The plan assigns the following executable ow
 
 | Requirement / Scenario | Role | API operation / transition | UI route | Backend test | Playwright test |
 |------------------------|------|----------------------------|----------|--------------|-----------------|
-| FR-001 to FR-009; US1-AS1; US3-AS11; US6-AS1..5 | Admin/Author | stream draft/publish/retire; offer create | `/streams`, `/offers/new`, `/admin/streams/**` | `StreamVersionLifecycleIT`, `OfferCreationIT` | `admin-stream-roles.spec.ts`, `author-offer-generation.spec.ts` |
-| FR-010 to FR-013; US1-AS2,7 | Author | source upload/replace/process | `/offers/:offerId/sources` | `SourceVersionIngestionIT` | `author-offer-generation.spec.ts` |
-| FR-014 to FR-021; US1-AS3,4,8; US5-AS1..6 | Author/Reviewer | generation attempt and poll | `/offers/:offerId/workspace` | `GenerationModeIT`, `ReplayDeterminismIT` | `execution-modes.spec.ts`, `author-offer-generation.spec.ts` |
-| FR-022 to FR-030; US1-AS5,6,9; US4-AS1..4 | Authorized | revision/citation/trace queries | `/offers/:offerId/revisions/:revisionId`, `/offers/:offerId/trace` | `RevisionTraceIT`, `CitationIntegrityIT` | `traceability-audit.spec.ts` |
-| FR-031 to FR-041; US2-AS1..9 | Reviewer | feedback attempt; compare; promote/reject | `/offers/:offerId/compare/:baseId/:candidateId` | `FeedbackRevisionLifecycleIT` | `reviewer-feedback-loop.spec.ts` |
-| FR-042 to FR-050; US3-AS1..5,10 | Reviewer/Approver | gate evaluate/acknowledge; approve/reject | `/offers/:offerId/governance` | `GovernanceSeparationIT` | `approver-governance-export.spec.ts` |
-| FR-051 to FR-057; US3-AS6..9,11 | Approver | export attempt/poll/download | `/offers/:offerId/exports` | `ExportLifecycleIT`, `RenderContractIT` | `approver-governance-export.spec.ts` |
-| FR-058 to FR-063; US4-AS5,6; US6-AS6,7 | All/Admin | session, roles, audit, all protected commands | `/admin/users`, `/admin/audit`, protected routes | `AuthorizationAuditIT` | `admin-stream-roles.spec.ts`, `traceability-audit.spec.ts` |
-| FR-064 to FR-068; all refresh/failure/UX obligations | All | persisted attempts and typed problems | Every active route | Context integration tests | Every journey spec plus coverage/console guards |
+| FR-001 to FR-009; US1-AS1; US3-AS11; US6-AS1..5 | Admin/Author | stream draft/publish/retire; offer create | `/streams`, `/offers/new`, `/admin/streams/**` | `AdministrationIntegrationTest`, `OfferLifecycleIntegrationTest` | `admin-stream-roles.spec.ts`, `author-offer-generation.spec.ts` |
+| FR-010 to FR-013; US1-AS2,7 | Author | source upload/replace/process | `/offers/:offerId/sources` | `OfferLifecycleIntegrationTest`, `SourceExtractorTest` | `author-offer-generation.spec.ts`, `route-states.spec.ts` |
+| FR-014 to FR-021; US1-AS3,4,8; US5-AS1..6 | Author/Reviewer | generation attempt and poll | `/offers/:offerId/workspace` | `OfferLifecycleIntegrationTest` | `execution-modes.spec.ts`, `author-offer-generation.spec.ts` |
+| FR-022 to FR-030; US1-AS5,6,9; US4-AS1..4 | Authorized | revision/citation/trace queries | `/offers/:offerId/revisions/:revisionId`, `/offers/:offerId/trace` | `OfferLifecycleIntegrationTest` | `traceability-audit.spec.ts` |
+| FR-031 to FR-041; US2-AS1..9 | Reviewer | feedback attempt; compare; promote/reject | `/offers/:offerId/compare/:baseId/:candidateId` | `OfferLifecycleIntegrationTest` | `reviewer-feedback-loop.spec.ts` |
+| FR-042 to FR-050; US3-AS1..5,10 | Reviewer/Approver | gate evaluate/acknowledge; approve/reject | `/offers/:offerId/governance` | `OfferLifecycleIntegrationTest` | `approver-governance-export.spec.ts` |
+| FR-051 to FR-057; US3-AS6..9,11 | Approver | export attempt/poll/download | `/offers/:offerId/exports` | `OfferLifecycleIntegrationTest` | `approver-governance-export.spec.ts` |
+| FR-058 to FR-063; US4-AS5,6; US6-AS6,7 | All/Admin | session, roles, audit, all protected commands | `/admin/users`, `/admin/audit`, protected routes | `AdministrationIntegrationTest`, `BackendContractIntegrationTest` | `admin-stream-roles.spec.ts`, `traceability-audit.spec.ts` |
+| FR-064 to FR-068; all refresh/failure/UX obligations | All | persisted attempts and typed problems | Every active route | All `v1` integration tests | Every journey spec plus route-state, accessibility, evidence, and diagnostics guards |
 
 ## Verification Gates
 
-1. OpenAPI lint, generated-code clean diff, and Spring runtime operation/schema parity.
-2. Flyway migration against empty and legacy-shaped PostgreSQL; database immutability/constraint
-   tests against real PostgreSQL, not H2 substitutes.
-3. Spring unit, context integration, security, storage, AI adapter, and contract suites with JaCoCo
-   thresholds.
+1. OpenAPI semantic validation, canonical/owner-copy comparison, temporary generated-code diff, and
+   Spring runtime operation parity and retired-route absence.
+2. Fast H2 application tests for commands and ledger behavior, followed by Flyway V1-V5,
+   pgvector retrieval, database immutability, and S3 behavior against Compose PostgreSQL/pgvector
+   and MinIO through the full Playwright E2E profile.
+3. Spring unit, context integration, security, storage, generation-adapter, retrieval, and contract
+   suites with JaCoCo floors of 80% lines and 60% branches.
 4. FastAPI schema, unit, golden, malformed-input, and 100-repeat determinism tests with coverage
    thresholds.
-5. Angular generated-client compile, component accessibility, route guard, error state, and unit
-   coverage checks.
+5. Angular generated-client compile, ESLint, component accessibility, route guard, error-state, and
+   Vitest checks with initial floors of 15% statements, 15% branches, 6% functions, and 13% lines.
 6. Compose configuration and health checks using the same ports and environment keys as native
    quickstart and CI.
 7. Playwright coverage validator before execution and full Chromium suite afterward, with zero

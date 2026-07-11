@@ -183,6 +183,9 @@ test('Approver verifies governance and downloads one revision-consistent package
     }
   }
 
+  await switchActor(actors.author);
+  await page.goto(`/offers/${review.offer.id}/workspace`);
+  await expect(page.getByRole('button', { name: 'Generate revision' })).toBeDisabled();
   await page.getByRole('link', { name: 'Trace' }).click();
   await expect(page.getByRole('heading', { name: 'Chronological lineage' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Integrity summary' })).toBeVisible();

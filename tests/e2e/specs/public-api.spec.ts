@@ -131,6 +131,13 @@ function records(value: unknown): JsonRecord[] {
   return value as JsonRecord[];
 }
 
+function record(value: unknown): JsonRecord {
+  expect(value).toBeTruthy();
+  expect(Array.isArray(value)).toBe(false);
+  expect(typeof value).toBe('object');
+  return value as JsonRecord;
+}
+
 function postCommand(
   api: APIRequestContext,
   path: string,
@@ -177,6 +184,7 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
   let successorDraftId = '';
   let offerId = '';
   let sourceVersionId = '';
+  let currentSourceVersionId = '';
   let baseRevisionId = '';
   let candidateRevisionId = '';
   let manualRevisionId = '';
@@ -382,7 +390,7 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
         'api-stream-publish-invalid-001',
       ),
       422,
-      'STREAM_DEFINITION_INCOMPLETE',
+      'STREAM_DEFINITION_INVALID',
     );
     const draftAfterRejectedPublish = findByField(
       await jsonArrayResponse(await admin.get('/api/v1/admin/streams?status=DRAFT')),
@@ -584,6 +592,7 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
       versionNumber: 2,
       status: 'SUCCEEDED',
     });
+    currentSourceVersionId = String(replacement['id']);
 
     const sources = await jsonArrayResponse(await author.get(`/api/v1/offers/${offerId}/source-versions`));
     expect(sources).toHaveLength(3);
@@ -661,6 +670,8 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
       mode: 'REPLAY',
       status: 'SUCCEEDED',
       generationPolicyVersionId: SEEDED.policyVersionId,
+      retrievalSnapshotId: expect.any(String),
+      retrievalSnapshot: expect.any(Object),
       replayPackageVersionId: SEEDED.replayPackageVersionId,
       provider: null,
       model: null,
@@ -671,6 +682,25 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
     });
     expectSha256(completed['inputHash']);
     expectSha256(completed['outputHash']);
+    const retrievalSnapshot = record(completed['retrievalSnapshot']);
+    expect(retrievalSnapshot['id']).toBe(completed['retrievalSnapshotId']);
+    expect(retrievalSnapshot['generationPolicyVersionId']).toBe(SEEDED.policyVersionId);
+    expect(retrievalSnapshot['embeddingModelKey']).toBe('elcathon-hash-embedding-v1');
+    expect(retrievalSnapshot['sourceVersionIds']).toEqual([currentSourceVersionId]);
+    expect(retrievalSnapshot['configuration']).toEqual({
+      algorithmKey: 'HASHED_TOKEN_COSINE_V1',
+      distanceMetric: 'COSINE',
+      searchMode: 'EXACT_SOURCE_SCOPE',
+      maxResults: 12,
+      embeddingModelKey: 'elcathon-hash-embedding-v1',
+      embeddingDimensions: 64,
+    });
+    expectSha256(retrievalSnapshot['queryHash']);
+    expectSha256(retrievalSnapshot['inputHash']);
+    expectSha256(retrievalSnapshot['snapshotHash']);
+    const retrievalItems = records(retrievalSnapshot['items']);
+    expect(retrievalItems.length).toBeGreaterThan(0);
+    expect(retrievalItems[0]['id']).not.toBe(retrievalItems[0]['sourceChunkId']);
     expectNoSecretFields(completed);
 
     const attempts = await jsonArrayResponse(await author.get(`/api/v1/offers/${offerId}/generation-attempts`));
@@ -714,6 +744,8 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
     const citedSource = findByField(sourceHistory, 'id', citation['sourceVersionId']);
     expect(citedSource['status']).toBe('SUCCEEDED');
     expect(citation['sourceSha256']).toBe(citedSource['sha256']);
+    expect(records(retrievalSnapshot['items']).map((item) => item['sourceChunkId']))
+      .toContain(citation['sourceChunkId']);
     await expectProblem(
       await author.get(`/api/v1/revisions/${UNKNOWN_ID}`),
       404,

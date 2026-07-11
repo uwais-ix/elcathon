@@ -6,11 +6,13 @@ import com.elcathon.offerengine.v1.common.TimeSource;
 import com.elcathon.offerengine.v1.identity.Actor;
 import com.elcathon.offerengine.v1.identity.ActorService;
 import com.elcathon.offerengine.v1.integration.LiveGenerationClient;
+import com.elcathon.offerengine.v1.integration.LiveGenerationException;
 import com.elcathon.offerengine.v1.integration.ObjectStore;
 import com.elcathon.offerengine.v1.integration.RenderClient;
 import com.elcathon.offerengine.v1.integration.SourceExtractor;
 import com.elcathon.offerengine.v1.persistence.LedgerRepository;
 import com.elcathon.offerengine.v1.persistence.LedgerSeeder;
+import com.elcathon.offerengine.v1.persistence.RetrievalLedger;
 import com.elcathon.offerengine.v1.testsupport.ExecutionControl;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -25,8 +27,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -49,11 +53,12 @@ public class OfferWorkflowService {
     private final WorkflowWorker worker;
     private final SourceExtractor sourceExtractor;
     private final AuditService audits;
+    private final RetrievalLedger retrieval;
 
     public OfferWorkflowService(LedgerRepository ledger, LedgerSeeder seeder, ActorService actors,
                                 ObjectStore objects, RenderClient renderer, LiveGenerationClient liveClient,
                                 TimeSource time, ExecutionControl executionControl, WorkflowWorker worker,
-                                SourceExtractor sourceExtractor, AuditService audits) {
+                                SourceExtractor sourceExtractor, AuditService audits, RetrievalLedger retrieval) {
         this.ledger = ledger;
         this.seeder = seeder;
         this.actors = actors;
@@ -65,6 +70,7 @@ public class OfferWorkflowService {
         this.worker = worker;
         this.sourceExtractor = sourceExtractor;
         this.audits = audits;
+        this.retrieval = retrieval;
     }
 
     @Transactional(readOnly = true)
@@ -381,7 +387,7 @@ public class OfferWorkflowService {
             "inputDefinitionKey", inputDefinitionKey, "sourceResourceId", sourceResourceId,
             "logicalName", logicalName, "fileName", file.getOriginalFilename(), "size", file.getSize());
         return idempotent(actor, key, "uploadSourceVersion", requestFingerprint, correlationId, 202, () -> {
-            Map<String, Object> offerRow = offerRow(offerId);
+            Map<String, Object> offerRow = offerRowForUpdate(offerId);
             requireState(String.valueOf(offerRow.get("state")), Set.of("DRAFT", "SOURCES_PROCESSING",
                 "READY_TO_GENERATE", "IN_REVIEW", "GATES_PENDING", "AWAITING_APPROVAL",
                 "CHANGES_REQUESTED", "APPROVED", "COMPLETE"), "SOURCE_UPLOAD_NOT_ALLOWED",
@@ -436,14 +442,17 @@ public class OfferWorkflowService {
     }
 
     @Transactional
-    public void markSourceProcessing(UUID sourceId) {
-        Map<String, Object> row = sourceRow(sourceId);
+    public boolean markSourceProcessing(UUID sourceId) {
+        Map<String, Object> row = ledger.requiredRow(
+            "SELECT * FROM og_source_versions WHERE id=:id FOR UPDATE", Map.of("id", sourceId),
+            "SOURCE_VERSION_NOT_FOUND", "The source version does not exist.");
         if (!"PENDING".equals(row.get("status"))) {
-            return;
+            return false;
         }
         Map<String, Object> source = ledger.payload(row);
         source.put("status", "PROCESSING");
         ledger.update("og_source_versions", sourceId, Map.of("status", "PROCESSING"), source);
+        return true;
     }
 
     @Transactional
@@ -462,15 +471,22 @@ public class OfferWorkflowService {
             source.put("status", "SUCCEEDED");
             source.put("extractedText", extraction.text());
             List<Map<String, Object>> chunks = new ArrayList<>();
+            List<RetrievalLedger.ChunkInput> indexedChunks = new ArrayList<>();
             for (int index = 0; index < extraction.chunks().size(); index++) {
                 SourceExtractor.Chunk chunk = extraction.chunks().get(index);
-                UUID chunkId = UUID.nameUUIDFromBytes((sourceId + ":" + index).getBytes(StandardCharsets.UTF_8));
+                UUID chunkId = UUID.nameUUIDFromBytes((sourceId + ":" + index + ":" + RetrievalLedger.MODEL_KEY)
+                    .getBytes(StandardCharsets.UTF_8));
+                String chunkHash = Hashes.sha256(chunk.text());
                 chunks.add(map("id", chunkId.toString(), "ordinal", index, "text", chunk.text(),
-                    "locator", chunk.locator(), "chunkHash", Hashes.sha256(chunk.text())));
+                    "locator", chunk.locator(), "chunkHash", chunkHash));
+                indexedChunks.add(new RetrievalLedger.ChunkInput(chunkId, index, chunk.text(),
+                    chunk.locator(), chunkHash));
             }
+            retrieval.storeSourceChunks(offerId, sourceId, String.valueOf(source.get("sha256")), indexedChunks,
+                time.now());
             source.put("chunks", chunks);
             ledger.update("og_source_versions", sourceId, Map.of("status", "SUCCEEDED"), source);
-            Map<String, Object> offer = offerRow(offerId);
+            Map<String, Object> offer = offerRowForUpdate(offerId);
             if (offer.get("active_revision_id") == null) {
                 transitionOffer(offer, mandatorySourcesReady(offer) ? "READY_TO_GENERATE" : "SOURCES_PROCESSING",
                     null);
@@ -478,6 +494,9 @@ public class OfferWorkflowService {
             auditSystem(actor, "source-intake-worker", offerId, "COMPLETE_SOURCE_PROCESSING", "SOURCE_VERSION",
                 sourceId, "SUCCEEDED", null, Map.of("sha256", source.get("sha256")), correlationId);
         } catch (Exception exception) {
+            if (exception instanceof DataAccessException persistenceFailure) {
+                throw persistenceFailure;
+            }
             source.put("status", "FAILED");
             source.put("failureCode", faultCode(exception, "SOURCE_PROCESSING_FAILED"));
             source.put("failureMessage", safeMessage(exception));
@@ -511,7 +530,7 @@ public class OfferWorkflowService {
         actors.current();
         offerRow(offerId);
         return ledger.rows("SELECT * FROM og_generation_attempts WHERE offer_id=:offerId ORDER BY created_at, id",
-            Map.of("offerId", offerId)).stream().map(ledger::payload).toList();
+            Map.of("offerId", offerId)).stream().map(this::generationAttemptProjection).toList();
     }
 
     @Transactional
@@ -527,7 +546,7 @@ public class OfferWorkflowService {
             requireRole(actor, "REVIEWER", correlationId, "CREATE_FEEDBACK_GENERATION_ATTEMPT");
         }
         return idempotent(actor, key, "createGenerationAttempt", request, correlationId, 202, () -> {
-            Map<String, Object> offerRow = offerRow(offerId);
+            Map<String, Object> offerRow = offerRowForUpdate(offerId);
             String previousState = String.valueOf(offerRow.get("state"));
             if (!mandatorySourcesReady(offerRow)) {
                 throw validation("MANDATORY_SOURCES_NOT_READY", "All mandatory source inputs must succeed first.");
@@ -551,17 +570,25 @@ public class OfferWorkflowService {
             Map<String, Object> stream = streamForOffer(offerRow);
             List<Map<String, Object>> sources = currentSourceRows(offerId).stream()
                 .filter(source -> "SUCCEEDED".equals(source.get("status"))).toList();
+            List<UUID> sourceVersionIds = sources.stream().map(source -> ledger.uuid(source, "id")).toList();
+            UUID policyVersionId = uuid(stream.get("generationPolicyVersionId"), "generationPolicyVersionId");
+            RetrievalLedger.Snapshot retrievalSnapshot = retrieval.createSnapshot(offerId, policyVersionId,
+                sourceVersionIds, retrievalQuery(offerRow, base, feedbackIds), time.now());
             UUID requestedReplayPackage = nullableUuidValue(request.get("replayPackageVersionId"));
             Map<String, Object> inputEvidence = map("offerId", offerId.toString(), "streamVersionId",
                 stream.get("id"), "mode", mode, "baseRevisionId", baseRevisionId,
                 "feedbackIds", feedbackIds.stream().map(UUID::toString).toList(), "sources",
-                sources.stream().map(source -> Map.of("id", id(source, "id"), "sha256", source.get("sha256"))).toList());
+                sources.stream().map(source -> Map.of("id", id(source, "id"), "sha256", source.get("sha256"))).toList(),
+                "retrievalSnapshotHash", retrievalSnapshot.snapshotHash(),
+                "embeddingModelKey", RetrievalLedger.MODEL_KEY);
             String inputHash = Hashes.canonicalHash(inputEvidence);
             UUID attemptId = UUID.randomUUID();
             Instant created = time.now();
             Map<String, Object> attempt = map("id", attemptId.toString(), "offerId", offerId.toString(),
                 "baseRevisionId", baseRevisionId == null ? null : baseRevisionId.toString(), "mode", mode,
                 "status", "PENDING", "generationPolicyVersionId", stream.get("generationPolicyVersionId"),
+                "retrievalSnapshotId", retrievalSnapshot.id().toString(),
+                "retrievalSnapshot", retrievalSnapshot.payload(),
                 "promptVersionId", PROMPT_VERSION.toString(), "skillVersionId", SKILL_VERSION.toString(),
                 "replayPackageVersionId", "REPLAY".equals(mode)
                     ? String.valueOf(stream.get("replayPackageVersionId")) : null,
@@ -570,7 +597,8 @@ public class OfferWorkflowService {
                 "resultingRevisionId", null, "initiatedBy", actor.id().toString(),
                 "createdAt", created.toString(), "completedAt", null);
             ledger.insert("og_generation_attempts", attemptId, map("offer_id", offerId,
-                "base_revision_id", baseRevisionId, "mode", mode, "status", "PENDING"), attempt);
+                "base_revision_id", baseRevisionId, "mode", mode, "status", "PENDING",
+                "retrieval_snapshot_id", retrievalSnapshot.id()), attempt);
             transitionOffer(offerRow, "GENERATING", null);
             audit(actor, offerId, "CREATE_GENERATION_ATTEMPT", "GENERATION_ATTEMPT", attemptId, "SUCCEEDED", null,
                 Map.of("mode", mode, "inputHash", inputHash), correlationId);
@@ -581,15 +609,16 @@ public class OfferWorkflowService {
     }
 
     @Transactional
-    public void markGenerationRunning(UUID attemptId) {
-        Map<String, Object> row = ledger.requiredRow("SELECT * FROM og_generation_attempts WHERE id=:id",
+    public boolean markGenerationRunning(UUID attemptId) {
+        Map<String, Object> row = ledger.requiredRow("SELECT * FROM og_generation_attempts WHERE id=:id FOR UPDATE",
             Map.of("id", attemptId), "GENERATION_ATTEMPT_NOT_FOUND", "The generation attempt does not exist.");
         if (!"PENDING".equals(row.get("status"))) {
-            return;
+            return false;
         }
         Map<String, Object> attempt = ledger.payload(row);
         attempt.put("status", "RUNNING");
         ledger.update("og_generation_attempts", attemptId, Map.of("status", "RUNNING"), attempt);
+        return true;
     }
 
     @Transactional
@@ -606,10 +635,25 @@ public class OfferWorkflowService {
         Map<String, Object> attempt = ledger.payload(attemptRow);
         Map<String, Object> offer = offerRow(offerId);
         Map<String, Object> stream = streamForOffer(offer);
-        List<Map<String, Object>> sources = currentSourceRows(offerId).stream()
-            .filter(source -> "SUCCEEDED".equals(source.get("status"))).toList();
-        Map<String, Object> base = baseRevisionId == null ? null : revisionProjection(revisionRow(baseRevisionId));
         try {
+            UUID retrievalSnapshotId = ledger.uuid(attemptRow, "retrieval_snapshot_id");
+            UUID projectedSnapshotId = uuid(attempt.get("retrievalSnapshotId"), "retrievalSnapshotId");
+            requireRetrievalIntegrity(retrievalSnapshotId.equals(projectedSnapshotId),
+                "generation attempt snapshot identity");
+            UUID generationPolicyVersionId = uuid(stream.get("generationPolicyVersionId"),
+                "generationPolicyVersionId");
+            requireRetrievalIntegrity(generationPolicyVersionId.equals(
+                uuid(attempt.get("generationPolicyVersionId"), "generationPolicyVersionId")),
+                "generation attempt policy identity");
+            RetrievalLedger.Snapshot authoritativeSnapshot = retrieval.loadSnapshotEvidence(
+                retrievalSnapshotId, offerId, generationPolicyVersionId);
+            requireRetrievalIntegrity(Hashes.canonicalHash(authoritativeSnapshot.payload())
+                .equals(Hashes.canonicalHash(attempt.get("retrievalSnapshot"))),
+                "generation attempt snapshot projection");
+            List<SourceChunk> chunks = authoritativeSnapshot.chunks().stream()
+                .map(chunk -> new SourceChunk(chunk.id(), chunk.sourceVersionId(), chunk.sourceSha256(),
+                    chunk.text(), chunk.locator())).toList();
+            Map<String, Object> base = baseRevisionId == null ? null : revisionProjection(revisionRow(baseRevisionId));
             String generatedText;
             if ("REPLAY".equals(mode)) {
                 executionControl.checkpoint("REPLAY_AI");
@@ -621,10 +665,10 @@ public class OfferWorkflowService {
                     throw new ExecutionFailure("REPLAY_INPUT_MISMATCH",
                         "The requested replay package is not pinned by this stream version.");
                 }
-                generatedText = replayText(offer, sources, base, feedbackIds);
+                generatedText = replayText(offer, chunks, base, feedbackIds);
             } else {
                 executionControl.checkpoint("LIVE_AI");
-                LiveGenerationClient.LiveResult live = liveClient.generate(livePrompt(offer, sources, base,
+                LiveGenerationClient.LiveResult live = liveClient.generate(livePrompt(offer, chunks, base,
                     feedbackIds));
                 generatedText = live.content();
                 attempt.put("provider", live.provider());
@@ -632,9 +676,9 @@ public class OfferWorkflowService {
                 attempt.put("promptTokens", live.promptTokens());
                 attempt.put("completionTokens", live.completionTokens());
             }
-            RevisionBuild revision = buildRevision(offer, actor, attemptId, baseRevisionId, feedbackIds,
-                mode, String.valueOf(attempt.get("inputHash")), generatedText, sources);
-            Map<String, Object> currentOffer = offerRow(offerId);
+            Map<String, Object> currentOffer = offerRowForUpdate(offerId);
+            RevisionBuild revision = buildRevision(currentOffer, actor, attemptId, baseRevisionId, feedbackIds,
+                mode, String.valueOf(attempt.get("inputHash")), generatedText, chunks);
             UUID activeAtCompletion = nullableUuidValue(currentOffer.get("active_revision_id"));
             boolean stale = baseRevisionId != null && !Objects.equals(activeAtCompletion, baseRevisionId);
             if (stale) {
@@ -655,6 +699,12 @@ public class OfferWorkflowService {
                 attemptId, "SUCCEEDED", null, Map.of("revisionId", revision.id().toString(), "stale", stale),
                 correlationId);
         } catch (Exception exception) {
+            if (exception instanceof DataAccessException persistenceFailure) {
+                throw persistenceFailure;
+            }
+            if (exception instanceof RetrievalLedger.RetrievalIntegrityException) {
+                restoreGenerationSnapshotProjection(attemptRow, attempt);
+            }
             attempt.put("status", "FAILED");
             attempt.put("failureCode", faultCode(exception, "GENERATION_FAILED"));
             attempt.put("failureMessage", safeMessage(exception));
@@ -669,7 +719,7 @@ public class OfferWorkflowService {
     @Transactional(readOnly = true)
     public Map<String, Object> getGenerationAttempt(UUID attemptId) {
         actors.current();
-        return ledger.payload(ledger.requiredRow("SELECT * FROM og_generation_attempts WHERE id=:id",
+        return generationAttemptProjection(ledger.requiredRow("SELECT * FROM og_generation_attempts WHERE id=:id",
             Map.of("id", attemptId), "GENERATION_ATTEMPT_NOT_FOUND", "The generation attempt does not exist."));
     }
 
@@ -696,7 +746,8 @@ public class OfferWorkflowService {
             Map<String, Object> baseRow = revisionRow(baseRevisionId);
             UUID offerId = ledger.uuid(baseRow, "offer_id");
             UUID expected = uuid(request.get("expectedActiveRevisionId"), "expectedActiveRevisionId");
-            assertActiveRevision(offerRow(offerId), expected);
+            Map<String, Object> lockedOffer = offerRowForUpdate(offerId);
+            assertActiveRevision(lockedOffer, expected);
             requiredText(request, "reason");
             Object normalized = request.get("normalizedContent");
             if (!(normalized instanceof Map<?, ?>)) {
@@ -793,6 +844,8 @@ public class OfferWorkflowService {
         requireRole(actor, "REVIEWER", correlationId, "DECIDE_REVISION");
         return idempotent(actor, key, "decideRevision", request, correlationId, 201, () -> {
             Map<String, Object> candidateRow = revisionRow(candidateRevisionId);
+            UUID offerId = ledger.uuid(candidateRow, "offer_id");
+            Map<String, Object> offer = offerRowForUpdate(offerId);
             Map<String, Object> candidate = revisionProjection(candidateRow);
             if (ledger.row("SELECT id FROM og_revision_decisions WHERE candidate_revision_id=:revisionId",
                     Map.of("revisionId", candidateRevisionId)).isPresent()) {
@@ -803,8 +856,6 @@ public class OfferWorkflowService {
             }
             String outcome = requiredEnum(request, "outcome", Set.of("PROMOTED", "REJECTED"));
             String reason = requiredText(request, "reason");
-            UUID offerId = ledger.uuid(candidateRow, "offer_id");
-            Map<String, Object> offer = offerRow(offerId);
             UUID expected = nullableUuidValue(request.get("expectedActiveRevisionId"));
             assertActiveRevision(offer, expected);
             UUID parent = nullableUuidValue(candidate.get("parentRevisionId"));
@@ -842,8 +893,13 @@ public class OfferWorkflowService {
             () -> {
                 Map<String, Object> revisionRow = revisionRow(revisionId);
                 UUID offerId = ledger.uuid(revisionRow, "offer_id");
-                Map<String, Object> offer = offerRow(offerId);
+                Map<String, Object> offer = offerRowForUpdate(offerId);
                 assertActiveRevision(offer, revisionId);
+                if (ledger.row("SELECT id FROM og_gate_attempts WHERE revision_id=:revisionId "
+                        + "AND status IN ('PENDING','RUNNING')", Map.of("revisionId", revisionId)).isPresent()) {
+                    throw conflict("GATE_EVALUATION_IN_PROGRESS",
+                        "A gate evaluation is already in progress for this revision.");
+                }
                 Map<String, Object> revision = revisionProjection(revisionRow);
                 Map<String, Object> stream = streamForOffer(offer);
                 String inputHash = Hashes.canonicalHash(Map.of("revisionHash", revision.get("contentHash"),
@@ -864,15 +920,16 @@ public class OfferWorkflowService {
     }
 
     @Transactional
-    public void markGateEvaluationRunning(UUID attemptId) {
-        Map<String, Object> row = ledger.requiredRow("SELECT * FROM og_gate_attempts WHERE id=:id",
+    public boolean markGateEvaluationRunning(UUID attemptId) {
+        Map<String, Object> row = ledger.requiredRow("SELECT * FROM og_gate_attempts WHERE id=:id FOR UPDATE",
             Map.of("id", attemptId), "GATE_EVALUATION_NOT_FOUND", "The gate evaluation does not exist.");
         if (!"PENDING".equals(row.get("status"))) {
-            return;
+            return false;
         }
         Map<String, Object> attempt = ledger.payload(row);
         attempt.put("status", "RUNNING");
         ledger.update("og_gate_attempts", attemptId, Map.of("status", "RUNNING"), attempt);
+        return true;
     }
 
     @Transactional
@@ -917,6 +974,9 @@ public class OfferWorkflowService {
             auditSystem(actor, "gate-worker", offerId, "COMPLETE_GATE_EVALUATION", "GATE_EVALUATION", attemptId,
                 "SUCCEEDED", null, Map.of("resultHash", attempt.get("resultHash")), correlationId);
         } catch (Exception exception) {
+            if (exception instanceof DataAccessException persistenceFailure) {
+                throw persistenceFailure;
+            }
             attempt.put("status", "FAILED");
             attempt.put("failureCode", faultCode(exception, "GATE_EVALUATION_FAILED"));
             attempt.put("failureMessage", safeMessage(exception));
@@ -947,11 +1007,12 @@ public class OfferWorkflowService {
             if (!"ADVISORY".equals(resultRow.get("severity")) || !"WARNING".equals(resultRow.get("outcome"))) {
                 throw conflict("GATE_NOT_ACKNOWLEDGEABLE", "Only advisory warnings can be acknowledged.");
             }
+            UUID offerId = ledger.uuid(resultRow, "offer_id");
+            offerRowForUpdate(offerId);
             if (ledger.row("SELECT id FROM og_gate_acknowledgements WHERE gate_result_id=:id",
                 Map.of("id", gateResultId)).isPresent()) {
                 throw conflict("GATE_ALREADY_ACKNOWLEDGED", "This advisory result is already acknowledged.");
             }
-            UUID offerId = ledger.uuid(resultRow, "offer_id");
             UUID id = UUID.randomUUID();
             Map<String, Object> payload = map("id", id.toString(), "gateResultId", gateResultId.toString(),
                 "reason", reason, "acknowledgedAt", time.now().toString(),
@@ -980,7 +1041,9 @@ public class OfferWorkflowService {
         return idempotent(actor, key, "createApprovalDecision", request, correlationId, 201, () -> {
             Map<String, Object> revisionRow = revisionRow(revisionId);
             UUID offerId = ledger.uuid(revisionRow, "offer_id");
-            Map<String, Object> offer = offerRow(offerId);
+            Map<String, Object> offer = offerRowForUpdate(offerId);
+            requireState(String.valueOf(offer.get("state")), Set.of("GATES_PENDING", "AWAITING_APPROVAL"),
+                "APPROVAL_NOT_ALLOWED", "Approval is not allowed in the current offer state.");
             UUID expected = uuid(request.get("expectedActiveRevisionId"), "expectedActiveRevisionId");
             assertActiveRevision(offer, expected);
             if (!revisionId.equals(expected)) {
@@ -1030,7 +1093,7 @@ public class OfferWorkflowService {
         return idempotent(actor, key, "createExportAttempt", request, correlationId, 202, () -> {
             Map<String, Object> revisionRow = revisionRow(revisionId);
             UUID offerId = ledger.uuid(revisionRow, "offer_id");
-            Map<String, Object> offer = offerRow(offerId);
+            Map<String, Object> offer = offerRowForUpdate(offerId);
             UUID expected = uuid(request.get("expectedActiveRevisionId"), "expectedActiveRevisionId");
             assertActiveRevision(offer, expected);
             if (!revisionId.equals(expected) || !"APPROVED".equals(offer.get("state"))) {
@@ -1066,15 +1129,16 @@ public class OfferWorkflowService {
     }
 
     @Transactional
-    public void markExportRunning(UUID attemptId) {
-        Map<String, Object> row = ledger.requiredRow("SELECT * FROM og_export_attempts WHERE id=:id",
+    public boolean markExportRunning(UUID attemptId) {
+        Map<String, Object> row = ledger.requiredRow("SELECT * FROM og_export_attempts WHERE id=:id FOR UPDATE",
             Map.of("id", attemptId), "EXPORT_ATTEMPT_NOT_FOUND", "The export attempt does not exist.");
         if (!"PENDING".equals(row.get("status"))) {
-            return;
+            return false;
         }
         Map<String, Object> attempt = ledger.payload(row);
         attempt.put("status", "RUNNING");
         ledger.update("og_export_attempts", attemptId, Map.of("status", "RUNNING"), attempt);
+        return true;
     }
 
     @Transactional
@@ -1128,6 +1192,9 @@ public class OfferWorkflowService {
                 ledger.update("og_export_assets", assetId, map("status", "AVAILABLE",
                     "object_key", objectKey, "sha256", rendered.assetSha256()), asset);
             } catch (Exception exception) {
+                if (exception instanceof DataAccessException persistenceFailure) {
+                    throw persistenceFailure;
+                }
                 String code = faultCode(exception, "RENDER_FAILED");
                 asset.put("status", "FAILED");
                 asset.put("failureCode", code);
@@ -1165,6 +1232,9 @@ public class OfferWorkflowService {
                 ledger.update("og_export_assets", manifestId, map("status", "AVAILABLE",
                     "object_key", objectKey, "sha256", checksum), asset);
             } catch (Exception exception) {
+                if (exception instanceof DataAccessException persistenceFailure) {
+                    throw persistenceFailure;
+                }
                 String code = faultCode(exception, "MANIFEST_STORE_FAILED");
                 asset.put("status", "FAILED");
                 asset.put("failureCode", code);
@@ -1193,6 +1263,91 @@ public class OfferWorkflowService {
             auditSystem(actor, "export-worker", offerId, "COMPLETE_EXPORT_ATTEMPT", "EXPORT_ATTEMPT", attemptId,
                 "FAILED", "EXPORT_PARTIAL_FAILURE", Map.of("failures", failures), correlationId);
         }
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void failSourceAfterPersistenceError(UUID sourceId, Actor actor, UUID correlationId) {
+        Map<String, Object> row = ledger.requiredRow(
+            "SELECT * FROM og_source_versions WHERE id=:id FOR UPDATE", Map.of("id", sourceId),
+            "SOURCE_VERSION_NOT_FOUND", "The source version does not exist.");
+        if (!"PROCESSING".equals(row.get("status"))) {
+            return;
+        }
+        UUID offerId = ledger.uuid(row, "offer_id");
+        Map<String, Object> source = ledger.payload(row);
+        source.put("status", "FAILED");
+        source.put("failureCode", "SOURCE_PERSISTENCE_FAILED");
+        source.put("failureMessage", "Source processing could not persist its result.");
+        ledger.update("og_source_versions", sourceId, Map.of("status", "FAILED"), source);
+        Map<String, Object> offer = offerRowForUpdate(offerId);
+        if (offer.get("active_revision_id") == null) {
+            transitionOffer(offer, mandatorySourcesReady(offer) ? "READY_TO_GENERATE" : "SOURCES_PROCESSING",
+                null);
+        }
+        auditSystem(actor, "source-intake-worker", offerId, "COMPLETE_SOURCE_PROCESSING", "SOURCE_VERSION",
+            sourceId, "FAILED", "SOURCE_PERSISTENCE_FAILED", Map.of(), correlationId);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void failGenerationAfterPersistenceError(UUID attemptId, Actor actor, UUID correlationId,
+                                                     String previousState) {
+        Map<String, Object> row = ledger.requiredRow(
+            "SELECT * FROM og_generation_attempts WHERE id=:id FOR UPDATE", Map.of("id", attemptId),
+            "GENERATION_ATTEMPT_NOT_FOUND", "The generation attempt does not exist.");
+        if (!"RUNNING".equals(row.get("status"))) {
+            return;
+        }
+        UUID offerId = ledger.uuid(row, "offer_id");
+        Map<String, Object> attempt = ledger.payload(row);
+        restoreGenerationSnapshotProjection(row, attempt);
+        attempt.put("status", "FAILED");
+        attempt.put("failureCode", "GENERATION_PERSISTENCE_FAILED");
+        attempt.put("failureMessage", "Generation could not persist its result.");
+        attempt.put("completedAt", time.now().toString());
+        ledger.update("og_generation_attempts", attemptId, Map.of("status", "FAILED"), attempt);
+        transitionOffer(offerRowForUpdate(offerId), previousState, null);
+        auditSystem(actor, "generation-worker", offerId, "COMPLETE_GENERATION_ATTEMPT", "GENERATION_ATTEMPT",
+            attemptId, "FAILED", "GENERATION_PERSISTENCE_FAILED", Map.of(), correlationId);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void failGateAfterPersistenceError(UUID attemptId, Actor actor, UUID correlationId) {
+        Map<String, Object> row = ledger.requiredRow(
+            "SELECT * FROM og_gate_attempts WHERE id=:id FOR UPDATE", Map.of("id", attemptId),
+            "GATE_EVALUATION_NOT_FOUND", "The gate evaluation does not exist.");
+        if (!"RUNNING".equals(row.get("status"))) {
+            return;
+        }
+        UUID offerId = ledger.uuid(row, "offer_id");
+        Map<String, Object> attempt = ledger.payload(row);
+        attempt.put("status", "FAILED");
+        attempt.put("failureCode", "GATE_PERSISTENCE_FAILED");
+        attempt.put("failureMessage", "Gate evaluation could not persist its result.");
+        attempt.put("completedAt", time.now().toString());
+        ledger.update("og_gate_attempts", attemptId, Map.of("status", "FAILED"), attempt);
+        transitionOffer(offerRowForUpdate(offerId), "GATES_PENDING", null);
+        auditSystem(actor, "gate-worker", offerId, "COMPLETE_GATE_EVALUATION", "GATE_EVALUATION", attemptId,
+            "FAILED", "GATE_PERSISTENCE_FAILED", Map.of(), correlationId);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void failExportAfterPersistenceError(UUID attemptId, Actor actor, UUID correlationId) {
+        Map<String, Object> row = ledger.requiredRow(
+            "SELECT * FROM og_export_attempts WHERE id=:id FOR UPDATE", Map.of("id", attemptId),
+            "EXPORT_ATTEMPT_NOT_FOUND", "The export attempt does not exist.");
+        if (!"RUNNING".equals(row.get("status"))) {
+            return;
+        }
+        UUID offerId = ledger.uuid(row, "offer_id");
+        Map<String, Object> attempt = ledger.payload(row);
+        attempt.put("status", "FAILED");
+        attempt.put("failureCode", "EXPORT_PERSISTENCE_FAILED");
+        attempt.put("failureMessage", "Export could not persist its result.");
+        attempt.put("completedAt", time.now().toString());
+        ledger.update("og_export_attempts", attemptId, Map.of("status", "FAILED"), attempt);
+        transitionOffer(offerRowForUpdate(offerId), "APPROVED", null);
+        auditSystem(actor, "export-worker", offerId, "COMPLETE_EXPORT_ATTEMPT", "EXPORT_ATTEMPT", attemptId,
+            "FAILED", "EXPORT_PERSISTENCE_FAILED", Map.of(), correlationId);
     }
 
     @Transactional(readOnly = true)
@@ -1260,6 +1415,11 @@ public class OfferWorkflowService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public Map<String, Object> persistenceDiagnostics() {
+        return retrieval.diagnostics();
+    }
+
     private void afterCommit(Runnable action) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -1280,6 +1440,8 @@ public class OfferWorkflowService {
             throw validation("INVALID_IDEMPOTENCY_KEY", "Idempotency-Key must contain 8 to 200 characters.");
         }
         String requestHash = Hashes.canonicalHash(request);
+        ledger.requiredRow("SELECT id FROM og_users WHERE id=:id FOR UPDATE", Map.of("id", actor.id()),
+            "ACTOR_NOT_FOUND", "The authenticated actor does not exist.");
         Optional<Map<String, Object>> existing = ledger.row(
             "SELECT * FROM og_command_receipts WHERE actor_id=:actorId AND idempotency_key=:key",
             Map.of("actorId", actor.id(), "key", key));
@@ -1338,6 +1500,11 @@ public class OfferWorkflowService {
             "OFFER_NOT_FOUND", "The offer does not exist.");
     }
 
+    private Map<String, Object> offerRowForUpdate(UUID id) {
+        return ledger.requiredRow("SELECT * FROM og_offers WHERE id=:id FOR UPDATE", Map.of("id", id),
+            "OFFER_NOT_FOUND", "The offer does not exist.");
+    }
+
     private Map<String, Object> sourceRow(UUID id) {
         return ledger.requiredRow("SELECT * FROM og_source_versions WHERE id=:id", Map.of("id", id),
             "SOURCE_VERSION_NOT_FOUND", "The source version does not exist.");
@@ -1358,6 +1525,29 @@ public class OfferWorkflowService {
         offer.put("activeRevisionId", row.get("active_revision_id") == null ? null : id(row, "active_revision_id"));
         offer.put("lockVersion", ((Number) row.get("lock_version")).longValue());
         return offer;
+    }
+
+    private Map<String, Object> generationAttemptProjection(Map<String, Object> row) {
+        Map<String, Object> attempt = ledger.payload(row);
+        attempt.put("id", id(row, "id"));
+        attempt.put("offerId", id(row, "offer_id"));
+        attempt.put("baseRevisionId", nullableUuid(row.get("base_revision_id")));
+        attempt.put("mode", String.valueOf(row.get("mode")));
+        attempt.put("status", String.valueOf(row.get("status")));
+        attempt.put("resultingRevisionId", nullableUuid(row.get("resulting_revision_id")));
+        restoreGenerationSnapshotProjection(row, attempt);
+        return attempt;
+    }
+
+    private void restoreGenerationSnapshotProjection(Map<String, Object> row, Map<String, Object> attempt) {
+        UUID snapshotId = nullableUuidValue(row.get("retrieval_snapshot_id"));
+        if (snapshotId == null) {
+            return;
+        }
+        RetrievalLedger.Snapshot snapshot = retrieval.loadSnapshotEvidence(snapshotId);
+        attempt.put("retrievalSnapshotId", snapshotId.toString());
+        attempt.put("retrievalSnapshot", snapshot.payload());
+        attempt.put("generationPolicyVersionId", snapshot.payload().get("generationPolicyVersionId"));
     }
 
     private Map<String, Object> revisionProjection(Map<String, Object> row) {
@@ -1400,8 +1590,9 @@ public class OfferWorkflowService {
 
     private void transitionOffer(Map<String, Object> row, String state, UUID activeRevisionId) {
         UUID offerId = ledger.uuid(row, "id");
-        Map<String, Object> offer = offerProjection(row);
-        long lock = ((Number) row.get("lock_version")).longValue() + 1;
+        Map<String, Object> lockedRow = offerRowForUpdate(offerId);
+        Map<String, Object> offer = offerProjection(lockedRow);
+        long lock = ((Number) lockedRow.get("lock_version")).longValue() + 1;
         offer.put("state", state);
         offer.put("lockVersion", lock);
         Map<String, Object> columns = map("state", state, "lock_version", lock);
@@ -1422,7 +1613,8 @@ public class OfferWorkflowService {
             .filter(input -> Boolean.TRUE.equals(input.get("required")))
             .allMatch(input -> {
                 List<String> statuses = latestStatuses.get(String.valueOf(input.get("key")));
-                return statuses != null && !statuses.isEmpty() && statuses.stream().allMatch("SUCCEEDED"::equals);
+                return statuses != null && statuses.stream().anyMatch("SUCCEEDED"::equals)
+                    && statuses.stream().noneMatch(status -> Set.of("PENDING", "PROCESSING").contains(status));
             });
     }
 
@@ -1601,10 +1793,9 @@ public class OfferWorkflowService {
         }
     }
 
-    private String replayText(Map<String, Object> offerRow, List<Map<String, Object>> sources,
+    private String replayText(Map<String, Object> offerRow, List<SourceChunk> chunks,
                               Map<String, Object> base, List<UUID> feedbackIds) {
-        String sourceText = sources.stream().map(ledger::payload).map(source ->
-            String.valueOf(source.getOrDefault("extractedText", source.get("logicalName"))))
+        String sourceText = chunks.stream().map(SourceChunk::text)
             .collect(java.util.stream.Collectors.joining("\n"));
         StringBuilder result = new StringBuilder("Maintenance offer for ")
             .append(ledger.payload(offerRow).get("title")).append(". ")
@@ -1621,22 +1812,21 @@ public class OfferWorkflowService {
         return result.toString();
     }
 
-    private String livePrompt(Map<String, Object> offerRow, List<Map<String, Object>> sources,
+    private String livePrompt(Map<String, Object> offerRow, List<SourceChunk> chunks,
                               Map<String, Object> base, List<UUID> feedbackIds) {
         return "Create a structured, source-grounded maintenance offer. Offer=" + ledger.payload(offerRow).get("title")
-            + "; sources=" + sources.stream().map(ledger::payload).map(source -> source.get("extractedText")).toList()
+            + "; sources=" + chunks.stream().map(SourceChunk::text).toList()
             + "; base=" + (base == null ? "none" : base.get("contentHash")) + "; feedback=" + feedbackIds;
     }
 
     private RevisionBuild buildRevision(Map<String, Object> offerRow, Actor actor, UUID attemptId,
                                         UUID baseRevisionId, List<UUID> feedbackIds, String mode,
-                                        String inputHash, String text, List<Map<String, Object>> sources) {
+                                        String inputHash, String text, List<SourceChunk> chunks) {
         UUID offerId = ledger.uuid(offerRow, "id");
         UUID revisionId = UUID.randomUUID();
         int number = nextRevisionNumber(offerId);
         boolean deterministicEvidence = "REPLAY".equals(mode);
         String evidenceSeed = Hashes.canonicalHash(map("mode", mode, "inputHash", inputHash, "output", text));
-        List<SourceChunk> chunks = sourceChunks(sources);
         List<String> unsupportedClaims = chunks.stream().map(SourceChunk::text)
             .filter(value -> value.startsWith("UNSUPPORTED_CLAIM:"))
             .map(value -> value.substring("UNSUPPORTED_CLAIM:".length()).strip())
@@ -1690,18 +1880,19 @@ public class OfferWorkflowService {
             : UUID.randomUUID().toString();
     }
 
-    private List<SourceChunk> sourceChunks(List<Map<String, Object>> sourceRows) {
-        List<SourceChunk> result = new ArrayList<>();
-        for (Map<String, Object> sourceRow : sourceRows) {
-            Map<String, Object> source = ledger.payload(sourceRow);
-            UUID sourceVersionId = ledger.uuid(sourceRow, "id");
-            for (Map<String, Object> chunk : requiredList(source, "chunks")) {
-                result.add(new SourceChunk(uuid(chunk.get("id"), "sourceChunkId"), sourceVersionId,
-                    String.valueOf(source.get("sha256")), String.valueOf(chunk.get("text")),
-                    stringMap((Map<?, ?>) chunk.get("locator"))));
-            }
+    private String retrievalQuery(Map<String, Object> offerRow, Map<String, Object> base,
+                                  List<UUID> feedbackIds) {
+        StringBuilder query = new StringBuilder(String.valueOf(ledger.payload(offerRow).get("title")));
+        if (base != null) {
+            query.append("\nBase revision: ").append(base.get("contentHash"));
         }
-        return result;
+        for (UUID feedbackId : feedbackIds) {
+            Map<String, Object> feedback = ledger.payload(ledger.requiredRow("SELECT * FROM og_feedback WHERE id=:id",
+                Map.of("id", feedbackId), "FEEDBACK_NOT_FOUND", "Feedback does not exist."));
+            query.append("\nRequested change: ").append(feedback.get("requestedChange"))
+                .append("\nExpected outcome: ").append(feedback.get("expectedOutcome"));
+        }
+        return query.toString();
     }
 
     private int nextRevisionNumber(UUID offerId) {
@@ -1960,7 +2151,7 @@ public class OfferWorkflowService {
                 Map.of("id", offerId)).stream().map(ledger::payload).toList(),
             "generationAttempts", ledger.rows(
                 "SELECT * FROM og_generation_attempts WHERE offer_id=:id ORDER BY created_at, id",
-                Map.of("id", offerId)).stream().map(ledger::payload).toList(),
+                Map.of("id", offerId)).stream().map(this::generationAttemptProjection).toList(),
             "revisions", ledger.rows("SELECT * FROM og_revisions WHERE offer_id=:id ORDER BY revision_number, id",
                 Map.of("id", offerId)).stream().map(this::revisionProjection).toList(),
             "feedback", ledger.rows("SELECT * FROM og_feedback WHERE offer_id=:id ORDER BY created_at, id",
@@ -2116,12 +2307,25 @@ public class OfferWorkflowService {
         if (exception instanceof ExecutionFailure failure) {
             return failure.code();
         }
+        if (exception instanceof LiveGenerationException failure) {
+            return failure.code();
+        }
+        if (exception instanceof RetrievalLedger.RetrievalIntegrityException) {
+            return "RETRIEVAL_INTEGRITY_FAILED";
+        }
         return defaultCode;
     }
 
     private String safeMessage(Exception exception) {
         String message = exception.getMessage();
         return message == null || message.isBlank() ? exception.getClass().getSimpleName() : message;
+    }
+
+    private void requireRetrievalIntegrity(boolean valid, String field) {
+        if (!valid) {
+            throw new RetrievalLedger.RetrievalIntegrityException(
+                "Retrieval snapshot integrity check failed: " + field);
+        }
     }
 
     private ApiProblemException validation(String code, String detail) {

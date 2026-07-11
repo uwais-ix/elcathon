@@ -1,6 +1,7 @@
 package com.elcathon.offerengine.v1;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -8,19 +9,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.elcathon.offerengine.v1.application.OfferWorkflowService;
 import com.elcathon.offerengine.v1.persistence.LedgerSeeder;
+import com.elcathon.offerengine.v1.persistence.RetrievalLedger;
 import com.elcathon.offerengine.v1.testsupport.ExecutionControl;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -32,6 +39,8 @@ class OfferLifecycleIntegrationTest {
     @Autowired ObjectMapper objectMapper;
     @Autowired OfferWorkflowService workflow;
     @Autowired ExecutionControl controls;
+    @Autowired RetrievalLedger retrieval;
+    @Autowired NamedParameterJdbcTemplate jdbc;
 
     @BeforeEach
     void reset() {
@@ -54,6 +63,23 @@ class OfferLifecycleIntegrationTest {
         JsonNode source = await("/api/v1/source-versions/" + acceptedSource.get("id").asText(),
             "author.alex", "SUCCEEDED");
         assertThat(source.at("/chunks/0/locator/kind").asText()).isEqualTo("line");
+        assertThat(retrieval.diagnostics()).containsEntry("database", "H2")
+            .containsEntry("pgvectorEnabled", false).containsEntry("sourceChunks", 2L);
+        Map<String, Object> activeChunk = jdbc.queryForMap(
+            "SELECT * FROM og_source_chunks WHERE source_version_id=:sourceVersionId ORDER BY ordinal LIMIT 1",
+            Map.of("sourceVersionId", UUID.fromString(source.get("id").asText())));
+        UUID foreignModelChunkId = UUID.randomUUID();
+        ObjectNode foreignModelPayload = (ObjectNode) objectMapper.readTree(String.valueOf(activeChunk.get("payload")));
+        foreignModelPayload.put("id", foreignModelChunkId.toString());
+        foreignModelPayload.put("embeddingModelKey", "foreign-model-v2");
+        jdbc.update("INSERT INTO og_source_chunks (id, offer_id, source_version_id, ordinal, chunk_hash, "
+                + "embedding_model_key, embedding, payload) VALUES (:id, :offerId, :sourceVersionId, :ordinal, "
+                + ":chunkHash, :modelKey, :embedding, :payload)", Map.of("id", foreignModelChunkId,
+                    "offerId", UUID.fromString(offerId),
+                    "sourceVersionId", UUID.fromString(source.get("id").asText()),
+                    "ordinal", activeChunk.get("ordinal"), "chunkHash", activeChunk.get("chunk_hash"),
+                    "modelKey", "foreign-model-v2", "embedding", activeChunk.get("embedding"),
+                    "payload", objectMapper.writeValueAsString(foreignModelPayload)));
         mvc.perform(get("/api/v1/source-versions/{id}/content", source.get("id").asText())
                 .header("X-Test-Actor", "author.alex"))
             .andExpect(status().isOk());
@@ -62,6 +88,46 @@ class OfferLifecycleIntegrationTest {
         JsonNode acceptedGeneration = json(postJson("/api/v1/offers/" + offerId + "/generation-attempts",
             "author.alex", "generation-replay-001", Map.of("mode", "REPLAY")), 202);
         assertThat(acceptedGeneration.get("status").asText()).isEqualTo("PENDING");
+        assertThat(acceptedGeneration.get("retrievalSnapshotId").asText()).isNotBlank();
+        assertThat(acceptedGeneration.at("/retrievalSnapshot/embeddingModelKey").asText())
+            .isEqualTo(RetrievalLedger.MODEL_KEY);
+        assertThat(acceptedGeneration.at("/retrievalSnapshot/snapshotHash").asText()).hasSize(64);
+        assertThat(acceptedGeneration.at("/retrievalSnapshot/items")).hasSize(2);
+        assertThat(acceptedGeneration.at("/retrievalSnapshot/items").findValuesAsText("sourceChunkId"))
+            .doesNotContain(foreignModelChunkId.toString());
+        assertThat(acceptedGeneration.at("/retrievalSnapshot/configuration/algorithmKey").asText())
+            .isEqualTo("HASHED_TOKEN_COSINE_V1");
+        assertThat(acceptedGeneration.at("/retrievalSnapshot/configuration/searchMode").asText())
+            .isEqualTo("EXACT_SOURCE_SCOPE");
+        assertThat(acceptedGeneration.at("/retrievalSnapshot/configuration/maxResults").asInt()).isEqualTo(12);
+        assertThat(acceptedGeneration.at("/retrievalSnapshot/sourceVersionIds")).hasSize(1);
+        assertThat(acceptedGeneration.at("/retrievalSnapshot/sourceVersionIds/0").asText())
+            .isEqualTo(source.get("id").asText());
+        JsonNode firstRetrievalItem = acceptedGeneration.at("/retrievalSnapshot/items/0");
+        assertThat(firstRetrievalItem.get("id").asText())
+            .isNotEqualTo(firstRetrievalItem.get("sourceChunkId").asText());
+        UUID snapshotId = UUID.fromString(acceptedGeneration.get("retrievalSnapshotId").asText());
+        assertThat(jdbc.queryForObject(
+            "SELECT id FROM og_retrieval_snapshot_items WHERE retrieval_snapshot_id=:snapshotId AND rank=1",
+            Map.of("snapshotId", snapshotId), UUID.class)).hasToString(firstRetrievalItem.get("id").asText());
+        assertThat(jdbc.queryForObject(
+            "SELECT offer_id FROM og_retrieval_snapshot_items WHERE retrieval_snapshot_id=:snapshotId AND rank=1",
+            Map.of("snapshotId", snapshotId), UUID.class)).hasToString(offerId);
+        assertThat(jdbc.queryForObject("SELECT created_at FROM og_retrieval_snapshots WHERE id=:id",
+            Map.of("id", snapshotId), OffsetDateTime.class).toInstant())
+            .isEqualTo(Instant.parse(acceptedGeneration.at("/retrievalSnapshot/createdAt").asText()));
+        UUID generationPolicyVersionId = UUID.fromString(
+            acceptedGeneration.get("generationPolicyVersionId").asText());
+        RetrievalLedger.Snapshot authoritativeSnapshot = retrieval.loadSnapshotEvidence(snapshotId,
+            UUID.fromString(offerId), generationPolicyVersionId);
+        assertThat(authoritativeSnapshot.payload().get("snapshotHash"))
+            .isEqualTo(acceptedGeneration.at("/retrievalSnapshot/snapshotHash").asText());
+        assertThatThrownBy(() -> retrieval.loadSnapshotEvidence(snapshotId, UUID.randomUUID(),
+            generationPolicyVersionId)).isInstanceOf(RetrievalLedger.RetrievalIntegrityException.class)
+            .hasMessageContaining("offer identity");
+        assertThatThrownBy(() -> retrieval.loadSnapshotEvidence(snapshotId, UUID.fromString(offerId),
+            UUID.randomUUID())).isInstanceOf(RetrievalLedger.RetrievalIntegrityException.class)
+            .hasMessageContaining("generation policy identity");
         JsonNode running = await("/api/v1/generation-attempts/" + acceptedGeneration.get("id").asText(),
             "author.alex", "RUNNING");
         assertThat(running.get("resultingRevisionId").isNull()).isTrue();
@@ -78,6 +144,8 @@ class OfferLifecycleIntegrationTest {
         assertThat(revision.at("/contentUnits/0/citations/0/locator/kind").asText()).isEqualTo("line");
         assertThat(revision.at("/contentUnits/0/citations/0/sourceSha256").asText())
             .isEqualTo(source.get("sha256").asText());
+        assertThat(acceptedGeneration.at("/retrievalSnapshot/items").findValuesAsText("sourceChunkId"))
+            .contains(revision.at("/contentUnits/0/citations/0/sourceChunkId").asText());
 
         JsonNode feedback = json(postJson("/api/v1/revisions/" + baseRevisionId + "/feedback",
             "reviewer.riley", "feedback-create-001", Map.of("category", "COMPLETENESS", "severity", "HIGH",
@@ -88,6 +156,8 @@ class OfferLifecycleIntegrationTest {
                 "baseRevisionId", baseRevisionId, "feedbackIds", List.of(feedback.get("id").asText()))), 202);
         JsonNode completedCandidate = await("/api/v1/generation-attempts/"
             + acceptedCandidate.get("id").asText(), "reviewer.riley", "SUCCEEDED");
+        assertThat(completedCandidate.at("/retrievalSnapshot/queryHash").asText())
+            .isNotEqualTo(completedGeneration.at("/retrievalSnapshot/queryHash").asText());
         String candidateRevisionId = completedCandidate.get("resultingRevisionId").asText();
         JsonNode comparison = json(get("/api/v1/revision-comparisons")
             .param("baseRevisionId", baseRevisionId).param("candidateRevisionId", candidateRevisionId)
@@ -217,6 +287,7 @@ class OfferLifecycleIntegrationTest {
             "reviewer.riley", "feedback-after-complete-001", Map.of("category", "ACCURACY", "severity", "MEDIUM",
                 "requestedChange", "Clarify escalation ownership.",
                 "expectedOutcome", "Name the accountable escalation owner.")), 201);
+        int sourceStoreCount = controls.counters().getOrDefault("SOURCE_STORE", 0);
         controls.block("SOURCE_STORE");
         controls.failNext("SOURCE_STORE", 1, "REPLACEMENT_STORE_FAILED");
         MockMultipartFile failedReplacementFile = new MockMultipartFile("file", "requirements-v2.txt", "text/plain",
@@ -227,6 +298,7 @@ class OfferLifecycleIntegrationTest {
             .param("logicalName", "Customer requirements")
             .header("X-Test-Actor", "author.alex").header("Idempotency-Key", "source-replacement-failed-001"), 202);
         await("/api/v1/source-versions/" + failedReplacement.get("id").asText(), "author.alex", "PROCESSING");
+        awaitOperationCount("SOURCE_STORE", sourceStoreCount + 1);
         JsonNode offerDuringReplacement = json(get("/api/v1/offers/{id}", offerId)
             .header("X-Test-Actor", "author.alex"), 200);
         assertThat(offerDuringReplacement.get("state").asText()).isEqualTo("COMPLETE");
@@ -295,6 +367,50 @@ class OfferLifecycleIntegrationTest {
     }
 
     @Test
+    void retrievalSnapshotRejectsCorruptedStoredEvidence() throws Exception {
+        JsonNode offer = json(postJson("/api/v1/offers", "author.alex", "integrity-offer-001",
+            Map.of("streamVersionId", LedgerSeeder.STREAM_VERSION_ID.toString(),
+                "title", "Integrity protected retrieval")), 201);
+        String offerId = offer.get("id").asText();
+        MockMultipartFile sourceFile = new MockMultipartFile("file", "requirements.txt", "text/plain",
+            "Integrity protected retrieval\nEvidence must remain immutable.\n".getBytes(StandardCharsets.UTF_8));
+        JsonNode source = json(multipart("/api/v1/offers/{offerId}/source-versions", offerId)
+            .file(sourceFile).param("inputDefinitionKey", "requirements").param("logicalName", "Requirements")
+            .header("X-Test-Actor", "author.alex").header("Idempotency-Key", "integrity-source-001"), 202);
+        await("/api/v1/source-versions/" + source.get("id").asText(), "author.alex", "SUCCEEDED");
+        JsonNode accepted = json(postJson("/api/v1/offers/" + offerId + "/generation-attempts",
+            "author.alex", "integrity-generation-001", Map.of("mode", "REPLAY")), 202);
+        await("/api/v1/generation-attempts/" + accepted.get("id").asText(), "author.alex", "SUCCEEDED");
+
+        UUID snapshotId = UUID.fromString(accepted.get("retrievalSnapshotId").asText());
+        String originalSnapshotPayload = jdbc.queryForObject(
+            "SELECT payload FROM og_retrieval_snapshots WHERE id=:snapshotId",
+            Map.of("snapshotId", snapshotId), String.class);
+        ObjectNode unsupportedConfiguration = (ObjectNode) objectMapper.readTree(originalSnapshotPayload);
+        ((ObjectNode) unsupportedConfiguration.get("configuration"))
+            .put("algorithmKey", "UNSUPPORTED_RETRIEVAL_V99");
+        jdbc.update("UPDATE og_retrieval_snapshots SET payload=:payload WHERE id=:id", Map.of(
+            "payload", objectMapper.writeValueAsString(unsupportedConfiguration), "id", snapshotId));
+        assertThatThrownBy(() -> retrieval.loadSnapshot(snapshotId))
+            .isInstanceOf(RetrievalLedger.RetrievalIntegrityException.class)
+            .hasMessageContaining("retrieval configuration");
+        jdbc.update("UPDATE og_retrieval_snapshots SET payload=:payload WHERE id=:id",
+            Map.of("payload", originalSnapshotPayload, "id", snapshotId));
+
+        Map<String, Object> itemRow = jdbc.queryForMap(
+            "SELECT id, payload FROM og_retrieval_snapshot_items WHERE retrieval_snapshot_id=:snapshotId AND rank=1",
+            Map.of("snapshotId", snapshotId));
+        ObjectNode corrupted = (ObjectNode) objectMapper.readTree(String.valueOf(itemRow.get("payload")));
+        corrupted.put("chunkHash", "0".repeat(64));
+        jdbc.update("UPDATE og_retrieval_snapshot_items SET payload=:payload WHERE id=:id", Map.of(
+            "payload", objectMapper.writeValueAsString(corrupted), "id", itemRow.get("id")));
+
+        assertThatThrownBy(() -> retrieval.loadSnapshot(snapshotId))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("integrity");
+    }
+
+    @Test
     void replayUsesDeterministicContentUnitAndCitationIdsWithoutReusingRevisionIdentity() throws Exception {
         JsonNode offer = json(postJson("/api/v1/offers", "author.alex", "deterministic-offer-001",
             Map.of("streamVersionId", LedgerSeeder.STREAM_VERSION_ID.toString(), "title", "Stable evidence")), 201);
@@ -315,6 +431,12 @@ class OfferLifecycleIntegrationTest {
         JsonNode secondCompleted = await("/api/v1/generation-attempts/" + secondAttempt.get("id").asText(),
             "author.alex", "SUCCEEDED");
         assertThat(firstCompleted.get("inputHash").asText()).isEqualTo(secondCompleted.get("inputHash").asText());
+        assertThat(firstCompleted.get("retrievalSnapshotId").asText())
+            .isNotEqualTo(secondCompleted.get("retrievalSnapshotId").asText());
+        assertThat(firstCompleted.at("/retrievalSnapshot/snapshotHash").asText())
+            .isEqualTo(secondCompleted.at("/retrievalSnapshot/snapshotHash").asText());
+        assertThat(retrievalEvidence(firstCompleted.at("/retrievalSnapshot/items")))
+            .isEqualTo(retrievalEvidence(secondCompleted.at("/retrievalSnapshot/items")));
         assertThat(firstCompleted.get("resultingRevisionId").asText())
             .isNotEqualTo(secondCompleted.get("resultingRevisionId").asText());
 
@@ -364,6 +486,33 @@ class OfferLifecycleIntegrationTest {
         JsonNode revisions = json(get("/api/v1/offers/{id}/revisions", offer.get("id").asText())
             .header("X-Test-Actor", "author.alex"), 200);
         assertThat(revisions).isEmpty();
+    }
+
+    @Test
+    void successfulRetrySatisfiesRequiredInputWithoutErasingFailedHistory() throws Exception {
+        JsonNode offer = json(postJson("/api/v1/offers", "author.alex", "source-retry-offer-001",
+            Map.of("streamVersionId", LedgerSeeder.STREAM_VERSION_ID.toString(), "title", "Source retry")), 201);
+        String offerId = offer.get("id").asText();
+        controls.failNext("SOURCE_STORE", 1, "SOURCE_STORE_UNAVAILABLE");
+        MockMultipartFile failedFile = new MockMultipartFile("file", "requirements.txt", "text/plain",
+            "Grounded retry requirement.".getBytes(StandardCharsets.UTF_8));
+        JsonNode failedAccepted = json(multipart("/api/v1/offers/{offerId}/source-versions", offerId)
+            .file(failedFile).param("inputDefinitionKey", "requirements").param("logicalName", "Requirements")
+            .header("X-Test-Actor", "author.alex").header("Idempotency-Key", "source-retry-failed-001"), 202);
+        await("/api/v1/source-versions/" + failedAccepted.get("id").asText(), "author.alex", "FAILED");
+
+        MockMultipartFile successfulFile = new MockMultipartFile("file", "requirements.txt", "text/plain",
+            "Grounded retry requirement.".getBytes(StandardCharsets.UTF_8));
+        JsonNode successfulAccepted = json(multipart("/api/v1/offers/{offerId}/source-versions", offerId)
+            .file(successfulFile).param("inputDefinitionKey", "requirements").param("logicalName", "Requirements")
+            .header("X-Test-Actor", "author.alex").header("Idempotency-Key", "source-retry-success-001"), 202);
+        await("/api/v1/source-versions/" + successfulAccepted.get("id").asText(), "author.alex", "SUCCEEDED");
+
+        JsonNode generation = json(postJson("/api/v1/offers/" + offerId + "/generation-attempts",
+            "author.alex", "source-retry-generation-001", Map.of("mode", "REPLAY")), 202);
+        await("/api/v1/generation-attempts/" + generation.get("id").asText(), "author.alex", "SUCCEEDED");
+        assertThat(json(get("/api/v1/offers/{id}/source-versions", offerId)
+            .header("X-Test-Actor", "author.alex"), 200)).hasSize(2);
     }
 
     @Test
@@ -446,6 +595,17 @@ class OfferLifecycleIntegrationTest {
         return body.isBlank() ? objectMapper.createObjectNode() : objectMapper.readTree(body);
     }
 
+    private void awaitOperationCount(String operation, int expected) throws InterruptedException {
+        for (int attempt = 0; attempt < 1_000; attempt++) {
+            if (controls.counters().getOrDefault(operation, 0) >= expected) {
+                return;
+            }
+            Thread.sleep(10);
+        }
+        throw new AssertionError("Expected " + operation + " count " + expected + " but got "
+            + controls.counters().getOrDefault(operation, 0));
+    }
+
     private JsonNode find(JsonNode array, String field, String value) {
         for (JsonNode item : array) {
             if (value.equals(item.path(field).asText())) {
@@ -453,5 +613,15 @@ class OfferLifecycleIntegrationTest {
             }
         }
         throw new AssertionError("No item with " + field + "=" + value + " in " + array);
+    }
+
+    private JsonNode retrievalEvidence(JsonNode items) {
+        ArrayNode evidence = objectMapper.createArrayNode();
+        for (JsonNode item : items) {
+            ObjectNode copy = item.deepCopy();
+            copy.remove("id");
+            evidence.add(copy);
+        }
+        return evidence;
     }
 }

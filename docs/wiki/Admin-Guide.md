@@ -1,124 +1,79 @@
 # Admin Guide
 
-## Overview
+## Scope
 
-The admin section provides stream management, user management, audit trail, feedback analysis, training, blueprint editing, and graph visualization. All admin pages are under the `/admin/` route.
+The canonical Admin surface manages stream versions, users/roles, and append-only audit evidence.
+It does not include dashboards, global feedback analysis, automatic training, blueprint editing,
+graph views, domain CRUD, or document configuration. Those prototype routes are retired.
 
-Both frontends have admin pages. Vibe (PrimeNG) has all 9 admin pages. Crafted has a subset (dashboard, users, audit, feedback).
+Admin authority configures the system but does not bypass Reviewer or Approver duties.
 
 ## Access
 
-- **Vibe**: `http://localhost:4200/admin/users`
-- **Crafted**: `http://localhost:4201/admin/dashboard`
+Open the canonical Angular application at `http://localhost:4200` and select the Admin actor in the
+local/E2E profile. Normal runtime derives identity from the authenticated JWT and persisted role
+assignments.
 
-## Pages
+| Route | Purpose |
+| --- | --- |
+| `/admin/streams` | List stream versions and create a stream or successor draft |
+| `/admin/streams/:streamKey/versions/:streamVersionId` | Edit a draft, validate, publish, or retire |
+| `/admin/users` | Inspect users and append grant/revoke role assignments |
+| `/admin/audit` | Filter immutable mutation, decision, denial, and failure evidence |
 
-### Dashboard (`/admin/dashboard`)
-- Overview cards (users, streams, runs, feedback count)
-- Quick links to all admin sections
-- **Crafted only** — Vibe uses the admin layout sidebar instead
+Every route is protected by the `ADMIN` route guard for usability and by Spring authorization for
+security.
 
-### User Management (`/admin/users`, `/admin/users/:id`)
+## Stream Versions
 
-**Backend:** `AdminUserController` — `User` entity with roles
+A stream version pins required sources, deliverables, generation/citation policy, gates, and
+versioned configuration references.
 
-- CRUD users with 3 roles:
-  - `ADMIN` — full system access
-  - `STREAM_ADMIN` — stream/domain management
-  - `VIEWER` — read-only access
-- Search by username or email
-- Soft-delete via status toggle (`ACTIVE` / `INACTIVE`)
-- Fields: username (unique), email, role, status, createdAt, updatedAt
-- **Vibe**: user-list (p-table with search), user-detail (form)
-- **Crafted**: admin-user-list (custom table), admin-user-detail (form)
+1. Create a new stream draft or a successor for an existing stream key.
+2. Complete the draft fields and inspect all validation errors.
+3. Publish only when the definition is complete. Publication freezes the version and its hash.
+4. Create a successor for any future change; never mutate the published predecessor.
+5. Retire a version with a reason to prevent new offer selection. Existing pinned offers remain
+   readable and governed by that exact version.
 
-**API:** `GET/POST /api/admin/users`, `GET/PUT/DELETE /api/admin/users/{id}`
+Important API operations are `listAdminStreamVersions`, `createStreamDraft`,
+`createStreamVersionDraft`, `updateStreamVersionDraft`, `publishStreamVersion`, and
+`retireStreamVersion` under `/api/v1`.
 
-### Domain Management (`/admin/domains`)
+## Users And Roles
 
-**Backend:** `AdminDomainController` — `Domain` entity
+The release roles are:
 
-- List all domains (light, strategic_normal, etc.)
-- Create/edit domains (key, name, description)
-- Archive/restore domains
-- **Vibe only**
+| Role | Capability |
+| --- | --- |
+| `AUTHOR` | Create offers, manage sources, generate, and correct content |
+| `REVIEWER` | Submit feedback, compare candidates, decide promotion/rejection, acknowledge advisories |
+| `APPROVER` | Approve or reject eligible independent revisions and start export |
+| `ADMIN` | Manage streams, role assignments, and audit evidence |
 
-**API:** `GET/POST /api/admin/domains`, `PUT/DELETE /api/admin/domains/{id}`, `PATCH archive`
+Grant and revoke operations append role-assignment history. They do not rewrite earlier grants.
+Holding several roles does not bypass actor-level rules: an actor who authored or promoted a
+revision cannot approve it.
 
-### Stream Management (`/admin/streams`, `/admin/streams/{id}/versions`)
+The public operations are `listUsers`, `listRoleAssignments`, `createRoleAssignment`, and
+`revokeRoleAssignment`.
 
-**Backend:** `AdminStreamController` — `Stream`, `StreamVersion` entities
+## Audit Evidence
 
-- CRUD streams with versioning
-- Version history with changelog
-- Each version stores full config as JSON
-- **Vibe only**
+The audit page exposes persisted events with actor or system process, initiator, timestamp, action,
+entity, correlation ID, outcome, reason, and event hash. Filters include offer, entity type, and
+entity ID. Events are chronological, append-only, and hash-linked.
 
-**API:** `GET/POST /api/admin/streams`, `PUT/DELETE /api/admin/streams/{id}`, `GET /api/admin/streams/{id}/versions`
+Expected denied commands and failed automated work are evidence too. An error response is not a
+reason to omit the associated audit outcome.
 
-### Audit Log (`/admin/audit`)
+## Explicit Non-Capabilities
 
-**Backend:** `AuditController` — `AuditLog` entity, `AuditService`
+- Admin cannot promote or reject offer candidates unless independently assigned Reviewer.
+- Admin cannot acknowledge an advisory unless independently assigned Reviewer.
+- Admin cannot approve or export unless independently assigned Approver and all separation rules
+  pass.
+- No Admin action changes global model behavior from offer feedback.
+- No route exposes legacy training, graph, blueprint, flow, analytics, or fabricated viewer data.
 
-- Append-only audit trail
-- Filters: date range, action, entity type, user
-- Expand entries to see full JSON details
-- Actions recorded: CREATE, UPDATE, DELETE, ARCHIVE, RESTORE, LOGIN, EXPORT
-- Both Vibe and Crafted have audit pages
-
-**API:** `GET /api/admin/audit` (with query params: action, entityType, userId, startDate, endDate)
-
-### Feedback (`/admin/feedback`)
-
-**Backend:** `FeedbackController` — `Feedback` entity, `FeedbackAggregator`
-
-- View all user feedback
-- Per-artifact rating stats: average rating, distribution
-- Filter by run, artifact, or user
-- Both Vibe and Crafted have feedback pages
-
-**API:** `GET/POST /api/admin/feedback`, `GET /api/admin/feedback/stats`
-
-### Training (`/admin/training`)
-
-**Backend:** `TrainingController` — `TrainingData` entity
-
-- Upload training data batches (`BatchTrainingRequest`)
-- List training records by skill or status
-- Approved/reject records
-- Skill statistics (count by status per skill)
-- **Vibe only**
-
-**API:** `GET/POST /api/admin/training`, `POST /api/admin/training/{id}/approve`, `POST /api/admin/training/{id}/reject`, `GET /api/admin/training/stats`
-
-### Blueprint Editor (`/admin/blueprints`)
-
-**Backend:** `SuggestionController` / `SuggestionEngine` (backend data) — **Vibe shared component**
-
-Pages: `blueprint-list`, `blueprint-editor-page`
-
-- Visual scripting with 14 node types on SVG canvas
-- Drag-drop nodes from palette
-- Connect nodes with links
-- Mini-map navigator
-- Properties panel for selected nodes
-- Save/load blueprints
-- See [Architecture](Architecture#blueprint-editor-architecture) for component details
-
-### Graph Views (`/admin/graph`)
-
-**Backend:** Various — **Vibe shared component**
-
-Pages: `graph-page`
-
-Three graph views:
-1. **Stream Dependencies** — dependency graph between streams
-2. **Run Traceability** — trace artifacts/gates through a run
-3. **Feedback Network** — feedback relationships between users/artifacts
-
-Four layouts: force-directed, dagre (hierarchical), circular, radial
-See [Architecture](Architecture#graph-visualization-architecture) for component details
-
-## API Client
-
-Both frontends use an `admin.service.ts` at `src/app/admin/services/` that wraps all admin API calls with typed methods.
+See `specs/003-offer-generation/retirement-inventory.md` for the complete retired surface.

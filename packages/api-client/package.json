@@ -12,7 +12,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "generate": "openapi-typescript ../../specs/003-offer-generation/contracts/public-api.yaml --output src/schema.ts",
-    "check": "npm run generate && git diff --exit-code -- src/schema.ts"
+    "check": "openapi-typescript ../../specs/003-offer-generation/contracts/public-api.yaml --output src/schema.ts --check"
   },
   "dependencies": {
     "openapi-fetch": "0.15.2"

@@ -34,15 +34,37 @@ public final class OllamaLiveGenerationClient implements LiveGenerationClient {
         Map<String, Object> response = client.post().uri("/api/generate")
             .body(Map.of("model", model, "prompt", prompt, "stream", false))
             .retrieve().body(Map.class);
-        if (response == null || response.get("response") == null) {
-            throw new IllegalStateException("Live AI provider returned no content");
+        return toLiveResult(response, provider, model);
+    }
+
+    static LiveResult toLiveResult(Map<String, ?> response, String provider, String configuredModel) {
+        if (response == null) {
+            throw LiveGenerationException.invalidOutput();
         }
-        return new LiveResult(provider, String.valueOf(response.getOrDefault("model", model)),
-            String.valueOf(response.get("response")), number(response.get("prompt_eval_count")),
+        Object contentValue = response.get("response");
+        if (!(contentValue instanceof String content) || content.isBlank()) {
+            throw LiveGenerationException.invalidOutput();
+        }
+        Object modelValue = response.get("model");
+        String resolvedModel;
+        if (modelValue == null) {
+            resolvedModel = configuredModel;
+        } else if (modelValue instanceof String returnedModel) {
+            resolvedModel = returnedModel;
+        } else {
+            throw LiveGenerationException.invalidOutput();
+        }
+        return new LiveResult(provider, resolvedModel, content, number(response.get("prompt_eval_count")),
             number(response.get("eval_count")));
     }
 
-    private long number(Object value) {
-        return value instanceof Number number ? number.longValue() : 0L;
+    private static long number(Object value) {
+        if (!(value instanceof Number number)) {
+            return 0L;
+        }
+        if (number.doubleValue() < 0) {
+            throw LiveGenerationException.invalidOutput();
+        }
+        return number.longValue();
     }
 }

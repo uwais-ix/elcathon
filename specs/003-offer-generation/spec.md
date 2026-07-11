@@ -2,7 +2,7 @@
 
 **Feature Branch**: 003-offer-generation
 **Created**: 2026-07-10
-**Status**: Approved for implementation
+**Status**: Release verified
 **Input**: Build a working offer generator with governed AI feedback loops, immutable
 revisions, source traceability, stream-defined deliverables, and complete automated
 acceptance evidence.
@@ -304,19 +304,24 @@ Holding multiple roles does not override actor-level separation of duties.
 
 - **FR-010**: Every source MUST be versioned with an integrity identifier.
 - **FR-011**: Source replacement MUST preserve historical references.
-- **FR-012**: Required sources MUST be usable before generation starts.
+- **FR-012**: Required sources MUST be usable before generation starts, and concurrent source
+  admission/completion MUST leave one correct readiness state.
 - **FR-013**: Source-processing failures MUST be visible and actionable.
 - **FR-014**: Users MUST explicitly select live or replay mode for each attempt.
 - **FR-015**: Execution MUST NOT silently switch modes.
-- **FR-016**: A generation attempt MUST exist before execution.
+- **FR-016**: A generation attempt MUST exist and be atomically claimed before any external
+  execution so duplicate worker delivery cannot repeat provider or storage work.
 - **FR-017**: Every attempt MUST retain mode, provider/model where applicable, versioned
   configuration, input identifiers, timing, usage, citation summary, output identifier,
-  status, and failure details.
+  status, and failure details. Its retrieval evidence MUST include the complete sorted eligible
+  source-version set, query/input hashes, exact search/model configuration, and ranked immutable chunks.
 - **FR-018**: Successful generation MUST create a new immutable revision.
 - **FR-019**: Failed generation MUST NOT create or present a successful revision.
-- **FR-020**: Retry MUST create a new attempt.
+- **FR-020**: An intentional retry with a new idempotency key MUST create a new attempt; concurrent
+  transport repetition with the same actor, key, operation, and request MUST return the first result.
 - **FR-021**: Replay with identical package and inputs MUST produce identical normalized
-  output and trace identifiers.
+  output and trace identifiers. Retrieval MUST rank only the eligible source/model scope, and a
+  snapshot MUST remain verifiable through its supported historical configuration.
 
 #### Citations and Traceability
 
@@ -327,8 +332,9 @@ Holding multiple roles does not override actor-level separation of duties.
 - **FR-026**: Unsupported content MUST be visibly distinguished.
 - **FR-027**: Citation rules MUST be able to block progression.
 - **FR-028**: Citations MUST be structured records, not free text.
-- **FR-029**: An authoritative revision ledger MUST link offers, sources, attempts,
-  revisions, feedback, gates, approvals, and exports.
+- **FR-029**: An authoritative revision ledger MUST link offers, source versions, model-scoped source
+  chunks, retrieval snapshots, attempts, revisions, feedback, gates, approvals, and exports with
+  offer-scoped integrity.
 - **FR-030**: Current state MUST be derivable without rewriting historical decisions.
 
 #### Feedback and Revisions
@@ -389,6 +395,9 @@ Holding multiple roles does not override actor-level separation of duties.
 - **Deliverable Definition**: A required output and its validity conditions.
 - **Offer**: An engagement pinned to one stream version.
 - **Source Resource / Source Version**: Logical source and immutable checked content.
+- **Source Chunk**: Immutable source-version text/location/hash plus one model-versioned embedding.
+- **Retrieval Snapshot**: Immutable eligible-source list, supported search/model configuration, and
+  ranked chunk evidence pinned to one offer, policy, and generation attempt.
 - **Generation Attempt**: One live or replay execution with immutable provenance and outcome.
 - **Artifact Revision**: Immutable web-offer version linked to its parent and attempt.
 - **Content Unit**: Reviewable section, claim, requirement, risk, or pricing row.
@@ -474,6 +483,11 @@ A release run MUST have:
 - **SC-014**: The canonical interface has zero unresolved critical or major defects in
   the release scope.
 - **SC-015**: Release journeys produce no unexpected browser errors or request failures.
+
+For SC-014 release triage, a **critical** defect permits data loss, authorization bypass, fabricated
+success, trace-integrity failure, or complete loss of the primary journey. A **major** defect prevents
+an in-scope journey, route, public contract, or required deliverable without a viable workaround.
+The final verification record is the release defect inventory and sign-off source.
 
 ## Assumptions
 

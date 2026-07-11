@@ -31,11 +31,11 @@ function visitSuite(suite, parents = []) {
         ...(test.annotations ?? []),
         ...(terminal?.annotations ?? []),
       ];
-      const ids = annotations
+      const ids = unique(annotations
         .filter((annotation) => annotation.type === 'evidence')
         .flatMap((annotation) => String(annotation.description ?? '').split(','))
         .map((id) => id.trim())
-        .filter(Boolean);
+        .filter(Boolean));
       const owner = [...path, spec.title, test.projectName].filter(Boolean).join(' > ');
 
       if (ids.length === 0 && !spec.title.includes('coverage manifest')) {

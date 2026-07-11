@@ -1,75 +1,39 @@
-# AI Document Viewer
+# Source And Revision Evidence
 
-## Overview
+## Status
 
-The document viewer renders Excel (.xlsx), Word (.docx), and PowerPoint (.pptx) files as interactive HTML with AI-powered analysis on every element. Located in `frontend-vibe/src/app/shared/document-viewer/`.
+The prototype `/document-viewer/:id` route and `shared/document-viewer/**` components are retired.
+They rendered local/fabricated document data, called a suggestion engine with fixture fallback, and
+sent ratings toward global training. That behavior conflicts with immutable source versions,
+explicit LIVE/REPLAY attempts, and governed feedback.
 
-**Route:** `/document-viewer/:id`
+## Current Evidence Workflow
 
-## Features
+Document evidence is available through the offer workflow:
 
-### Excel (.xlsx)
-- Sheet tabs for multi-sheet workbooks
-- Interactive cell grid rendering
-- Inline cell editing
-- Formula tooltips on hover
-- Cell comments display
+| Route | Evidence |
+| --- | --- |
+| `/offers/:offerId/sources` | Source requirement, immutable version, media type, SHA-256, status, failure, replacement |
+| `/offers/:offerId/revisions/:revisionId` | Stable content units, support status, structured citations, source locators |
+| `/offers/:offerId/workspace` | Generation mode, attempt status, retrieval provenance, revision history, feedback |
+| `/offers/:offerId/trace` | Source, retrieval snapshot, generation, revision, decision, gate, approval, export, and audit lineage |
+| `/offers/:offerId/exports` | DOCX, XLSX, and manifest attempts, checksums, failure, retry, and authorized download |
 
-### Word (.docx)
-- Styled paragraphs (H1–H3, body)
-- Comment side notes in the margin
-- Table rendering with borders
-- Basic formatting preservation
+Spring extracts supported TXT, DOCX, XLSX, and PDF inputs into ordered chunks with typed locators.
+A citation identifies the exact source version and selected chunk used by the generation attempt.
+The UI exposes locator, bounded excerpt, support type, and integrity evidence and supports navigation
+between a content unit and its source evidence.
 
-### PowerPoint (.pptx)
-- Slide navigation (prev/next)
-- Element selection on slides
-- Thumbnail strip for quick navigation
+## AI Feedback
 
-## AI Integration
+AI interaction occurs only through an explicit LIVE or REPLAY generation attempt. Reviewer feedback
+targets an exact revision and optional content unit, creates a new immutable candidate, and requires
+explicit comparison plus promotion or rejection. Feedback never silently retrains a model or
+changes shared prompt/template behavior.
 
-Click any cell, paragraph, or slide element to:
+## Export Viewing
 
-1. Open the AI chat panel
-2. Ask AI to explain the content
-3. Get improvement suggestions
-4. Request calculations or analysis
-5. Get general document analysis
-
-The AI chat panel (`ai-chat-panel.component.ts`) sends requests to the backend's `SuggestionEngine` which uses Spring AI (Ollama/OpenAI) or fixture fallback.
-
-## Feedback
-
-Each AI suggestion displays a `suggestion-chip.component.ts` with thumbs up/down buttons. Ratings are sent to the backend's `FeedbackController` to train the suggestion engine.
-
-## Components
-
-| Component | File | Purpose |
-|-----------|------|---------|
-| `DocumentViewerComponent` | `document-viewer.component.ts` | Main container, routes by file type |
-| `DocViewerComponent` | `doc-viewer.component.ts` | Generic document rendering |
-| `SheetViewerComponent` | `sheet-viewer.component.ts` | Excel grid with interactive cells |
-| `SlideViewerComponent` | `slide-viewer.component.ts` | PPTX slide navigation |
-| `AiChatPanelComponent` | `ai-chat-panel.component.ts` | AI analysis sidebar |
-| `SuggestionChipComponent` | `suggestion-chip.component.ts` | Feedback rating UI |
-| `DocumentViewerService` | `document-viewer.service.ts` | API calls for document data |
-| `DocumentViewerModels` | `document-viewer.models.ts` | Type definitions |
-
-## Styles
-
-Located in `shared/document-viewer/styles/`:
-
-- `_index.scss` — Entry point
-- `_document-viewer-theme.scss` — Theme variables
-- `_excel-grid.scss` — Sheet grid styling
-- `_ai-panel.scss` — Chat panel styling
-
-## Backend Integration
-
-The document viewer is a **frontend-only** shared component. It receives document data through `DocumentViewerService` and renders it entirely in the browser. The backend provides:
-
-- Document metadata and content via the stream run API
-- AI analysis via `SuggestionEngine`/`AiSkillService`
-- Feedback recording via `FeedbackController`
-
-Future: Generated documents (XLSX via FastAPI docgen) will be viewable directly in the document viewer after export.
+DOCX and XLSX outputs are generated only after approval. The browser downloads them through an
+authorized Spring endpoint that verifies the recorded checksum. The web offer and trace manifest
+remain the in-application inspection surfaces; there is no client-side OOXML editor in the current
+scope.
