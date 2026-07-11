@@ -1,5 +1,6 @@
 package com.elcathon.offerengine.v1.testsupport;
 
+import com.elcathon.offerengine.v1.application.AiRuntimeCatalog;
 import com.elcathon.offerengine.v1.application.OfferWorkflowService;
 import com.elcathon.offerengine.v1.common.TimeSource;
 import com.elcathon.offerengine.v1.integration.TestLiveGenerationClient;
@@ -32,14 +33,17 @@ public final class TestSupportController {
     private final TimeSource time;
     private final RetrievalInvariantProbe retrievalInvariants;
     private final TestLiveGenerationClient liveClient;
+    private final AiRuntimeCatalog runtimes;
 
     public TestSupportController(OfferWorkflowService workflow, ExecutionControl controls, TimeSource time,
-                                 RetrievalInvariantProbe retrievalInvariants, TestLiveGenerationClient liveClient) {
+                                 RetrievalInvariantProbe retrievalInvariants, TestLiveGenerationClient liveClient,
+                                 AiRuntimeCatalog runtimes) {
         this.workflow = workflow;
         this.controls = controls;
         this.time = time;
         this.retrievalInvariants = retrievalInvariants;
         this.liveClient = liveClient;
+        this.runtimes = runtimes;
     }
 
     @PostMapping("/reset")
@@ -47,6 +51,7 @@ public final class TestSupportController {
     public void reset(@RequestBody(required = false) Map<String, Object> request) {
         Object value = request == null ? null : request.get("fixedInstant");
         liveClient.reset();
+        runtimes.resetTestOverride();
         workflow.resetForE2e(value == null ? null : Instant.parse(String.valueOf(value)));
     }
 
@@ -58,6 +63,12 @@ public final class TestSupportController {
             throw new IllegalArgumentException("times must be numeric");
         }
         liveClient.invalidNext(number.intValue());
+    }
+
+    @PutMapping("/runtime-default")
+    public Map<String, Object> overrideRuntimeDefault(@RequestBody Map<String, Object> request) {
+        runtimes.overrideForTest(String.valueOf(request.get("provider")), String.valueOf(request.get("model")));
+        return runtimes.options().getFirst();
     }
 
     @PutMapping("/clock")

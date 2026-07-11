@@ -710,12 +710,6 @@ test('LIVE records provenance, never falls back, and failed retries remain disti
   await page.getByRole('button', { name: 'Generate revision' }).click();
   await expect(page.getByText('SUCCEEDED', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Active web offer' })).toBeVisible();
-  const liveSummary = page.locator('details').filter({ hasText: 'LIVE' }).filter({ hasText: 'SUCCEEDED' }).first();
-  await liveSummary.locator('summary').click();
-  await expect(liveSummary.getByText('test-live', { exact: true })).toBeVisible();
-  await expect(liveSummary.getByText('test-model', { exact: true })).toBeVisible();
-  await expect(liveSummary.getByText(/Input hash/)).toBeVisible();
-
   const afterRetry = await expectJson<AttemptRecord[]>(
     await author.get(`/api/v1/offers/${ready.offer.id}/generation-attempts`),
     200,
@@ -726,6 +720,19 @@ test('LIVE records provenance, never falls back, and failed retries remain disti
   const successfulRetry = afterRetry.find((attempt) => attempt.status === 'SUCCEEDED');
   expect(successfulRetry?.id).toBeTruthy();
   expect(successfulRetry?.status).toBe('SUCCEEDED');
+  expect(successfulRetry?.generationRuntime).toBeTruthy();
+  expect(successfulRetry?.provider).toBe(successfulRetry?.generationRuntime?.provider);
+  expect(successfulRetry?.model).toBe(successfulRetry?.generationRuntime?.model);
+  const pinnedProvider = successfulRetry?.generationRuntime?.provider;
+  const pinnedModel = successfulRetry?.generationRuntime?.model;
+  expect(pinnedProvider).toBeTruthy();
+  expect(pinnedModel).toBeTruthy();
+
+  const liveSummary = page.locator('details').filter({ hasText: 'LIVE' }).filter({ hasText: 'SUCCEEDED' }).first();
+  await liveSummary.locator('summary').click();
+  await expect(liveSummary.getByText(pinnedProvider!, { exact: true })).toBeVisible();
+  await expect(liveSummary.getByText(pinnedModel!, { exact: true })).toBeVisible();
+  await expect(liveSummary.getByText(/Input hash/)).toBeVisible();
 
   const liveCounters = await expectJson<Record<string, number>>(
     await request.get('/api/test-support/counters'),

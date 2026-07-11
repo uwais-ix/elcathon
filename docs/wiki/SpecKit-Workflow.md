@@ -23,9 +23,10 @@ Final status comes from the commands and result artifacts required by the active
 | --- | --- | --- |
 | `specs/001-component-bootstrap/` | Historical complete | Initial monorepo component scaffold |
 | `specs/002-admin-training/` | Superseded | Prototype Admin/training assumptions replaced by governed offer work |
-| `specs/003-offer-generation/` | Implementation present; final verification pending | Source-grounded offer, immutable feedback loop, gates, approval, export, traceability |
+| `specs/003-offer-generation/` | Verified baseline | Source-grounded offer, immutable feedback loop, gates, approval, export, traceability |
+| `specs/004-ai-stream-studio/` | Implementation in progress; expanded verification pending | Guided stream configuration, AI proposals, web views, dashboard, contextual help |
 
-The active feature contains:
+The governed baseline contains:
 
 - `spec.md`: 68 functional requirements and 48 acceptance scenarios;
 - `plan.md`: actual `v1`, `pages/**`, pgvector, contract, H2/Compose, and coverage architecture;
@@ -34,6 +35,13 @@ The active feature contains:
 - `tasks.md`: current artifact status plus unchecked release gates;
 - `requirements-traceability.md` and `test-matrix.md`: 321 Playwright evidence IDs;
 - `retirement-inventory.md`: removed prototype surfaces and retained history.
+
+Feature 004 adds 30 requirements, 26 scenarios, eight public operations, one active route, and 97
+new evidence IDs. Its `spec.md`, `plan.md`, `research.md`, `data-model.md`, API companion contract,
+tasks, quickstart, traceability matrix, and test matrix keep the guided configuration architecture
+separate from the stable offer-lifecycle specification. The combined release denominator is 98
+requirements, 74 scenarios, 16 routes, 50 operations, 13 transitions, seven role branches, and 418
+unique Playwright evidence IDs.
 
 ## Change Rules
 
@@ -55,5 +63,5 @@ The active feature contains:
 - LIVE and REPLAY are explicit, with no fallback.
 - Reviewer feedback creates immutable candidates and requires explicit promote/reject.
 - Export is the final stage and uses one approved revision for web, DOCX, XLSX, and manifest.
-- One hundred percent Playwright means all 321 mapped evidence IDs execute and pass; source coverage
+- One hundred percent Playwright means all 418 mapped evidence IDs execute and pass; source coverage
   is reported separately.

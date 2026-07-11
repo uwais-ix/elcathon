@@ -28,6 +28,16 @@ export interface AttemptRecord {
   mode?: 'LIVE' | 'REPLAY';
   baseRevisionId?: string | null;
   generationPolicyVersionId?: string;
+  generationRuntime?: {
+    presetKey: string;
+    presetVersion?: number | null;
+    displayName?: string | null;
+    provider?: string | null;
+    model?: string | null;
+    parameters: Record<string, number>;
+    adapterVersion?: string | null;
+    configurationHash?: string | null;
+  };
   retrievalSnapshotId?: string;
   retrievalSnapshot?: {
     id: string;

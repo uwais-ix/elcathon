@@ -2,9 +2,10 @@
 
 ## Scope
 
-The canonical Admin surface manages stream versions, users/roles, and append-only audit evidence.
-It does not include dashboards, global feedback analysis, automatic training, blueprint editing,
-graph views, domain CRUD, or document configuration. Those prototype routes are retired.
+The canonical Admin surface manages guided stream configuration, immutable template evidence,
+users/roles, and append-only audit evidence. Offer dashboards are role-aware workflow projections,
+not an Admin analytics or training surface. Legacy global feedback analysis, automatic training,
+blueprint editing, graph views, and domain CRUD remain retired.
 
 Admin authority configures the system but does not bypass Reviewer or Approver duties.
 
@@ -16,8 +17,8 @@ assignments.
 
 | Route | Purpose |
 | --- | --- |
-| `/admin/streams` | List stream versions and create a stream or successor draft |
-| `/admin/streams/:streamKey/versions/:streamVersionId` | Edit a draft, validate, publish, or retire |
+| `/admin/streams` | Search grouped stream versions; start blank, duplicate, or create a successor |
+| `/admin/streams/:streamKey/versions/:streamVersionId` | Guided stream studio, validation, proposal review, publication, or retirement |
 | `/admin/users` | Inspect users and append grant/revoke role assignments |
 | `/admin/audit` | Filter immutable mutation, decision, denial, and failure evidence |
 
@@ -26,19 +27,46 @@ security.
 
 ## Stream Versions
 
-A stream version pins required sources, deliverables, generation/citation policy, gates, and
-versioned configuration references.
+A stream version pins required sources, canonical fields, templates and mappings, calculations,
+web views, deliverables, generation/citation policy, gates, and a concrete AI runtime snapshot.
 
-1. Create a new stream draft or a successor for an existing stream key.
-2. Complete the draft fields and inspect all validation errors.
-3. Publish only when the definition is complete. Publication freezes the version and its hash.
-4. Create a successor for any future change; never mutate the published predecessor.
-5. Retire a version with a reason to prevent new offer selection. Existing pinned offers remain
+1. Start blank, duplicate a similar published stream, or create a successor for an existing key.
+2. Work through **Overview**, **Files Needed**, **Templates & Content**, **Calculations & Links**,
+   **Checks**, **AI & Runtime**, and **Review**. No JSON or UUID editing is required.
+3. Upload supported DOCX/XLSX templates and inspect extracted headings, tables, placeholders, cells,
+   formulas, and warnings. Template versions are immutable and hash-addressed.
+4. Define friendly canonical fields, then link source regions, generated content, web sections,
+   calculations, and output regions to those fields.
+5. Keep **Application default** to use the safe runtime preset resolved from the active Spring
+   profile, or choose another administrator-approved preset. Provider endpoints and secrets are not
+   browser configuration.
+6. Optionally ask AI to propose configuration from a plain-language brief and selected templates.
+   Choose explicit `LIVE` or `REPLAY`, review grouped changes, and apply selected groups or dismiss
+   the proposal. AI cannot publish or change a draft directly.
+7. Resolve every Review blocker and publish. Publication freezes the compiled definition, templates,
+   runtime snapshot, and hashes.
+8. Create a successor for future change; never mutate the published predecessor.
+9. Retire a version with a reason to prevent new offer selection. Existing pinned offers remain
    readable and governed by that exact version.
 
 Important API operations are `listAdminStreamVersions`, `createStreamDraft`,
 `createStreamVersionDraft`, `updateStreamVersionDraft`, `publishStreamVersion`, and
-`retireStreamVersion` under `/api/v1`.
+`retireStreamVersion`, plus `duplicateStreamVersion`, `uploadStreamTemplate`,
+`listAiRuntimeOptions`, and the configuration-proposal operations under `/api/v1`.
+
+## Offer Overview
+
+`/offers/:offerId/overview` summarizes the exact offer state, source readiness, revisions, feedback,
+gates, approval, exports, recent trace activity, web views, and the signed-in actor's next legal
+action. Focused source, workspace, review, governance, export, and trace pages remain available from
+the shared offer navigation. The dashboard is computed from durable ledger evidence and does not
+create a parallel workflow state.
+
+## Contextual Help
+
+Use the help control on any active screen for a plain-language explanation of the current task and
+the next relevant action. Stream Studio help changes with the selected step. The dialog preserves
+unsaved page state, restores keyboard focus when closed, and is available on narrow/mobile layouts.
 
 ## Users And Roles
 
@@ -74,6 +102,8 @@ reason to omit the associated audit outcome.
 - Admin cannot approve or export unless independently assigned Approver and all separation rules
   pass.
 - No Admin action changes global model behavior from offer feedback.
+- No AI configuration proposal mutates or publishes a stream without an explicit Admin decision.
+- No browser route exposes provider credentials, tokens, secrets, or arbitrary runtime endpoints.
 - No route exposes legacy training, graph, blueprint, flow, analytics, or fabricated viewer data.
 
 See `specs/003-offer-generation/retirement-inventory.md` for the complete retired surface.

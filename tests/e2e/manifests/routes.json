@@ -14,7 +14,8 @@
     {"id":"RT-12","path":"/admin/users","roles":["ADMIN"],"states":["S","L","E","D","F"]},
     {"id":"RT-13","path":"/offers","roles":["AUTHENTICATED"],"states":["S","L","E","D","F"]},
     {"id":"RT-14","path":"/admin/audit","roles":["ADMIN"],"states":["S","L","E","D","F"]},
-    {"id":"RT-15","path":"/error","roles":["ANY"],"states":["S","L","E","D","F"]}
+    {"id":"RT-15","path":"/error","roles":["ANY"],"states":["S","L","E","D","F"]},
+    {"id":"RT-16","path":"/offers/:offerId/overview","roles":["AUTHORIZED"],"states":["S","L","E","D","F"]}
   ],
   "compatibility": [
     {"id":"PW-RT-COMPAT-001","path":"/","disposition":"redirect:/streams"},

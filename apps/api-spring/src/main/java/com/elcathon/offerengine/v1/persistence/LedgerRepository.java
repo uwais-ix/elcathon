@@ -26,7 +26,9 @@ public class LedgerRepository {
         "og_retrieval_snapshot_items", "og_generation_attempts", "og_revisions", "og_feedback",
         "og_revision_decisions", "og_gate_attempts", "og_gate_results",
         "og_gate_acknowledgements", "og_approval_decisions", "og_export_attempts",
-        "og_export_assets", "og_command_receipts", "og_audit_events");
+        "og_export_assets", "og_command_receipts", "og_audit_events", "og_template_versions",
+        "og_stream_version_template_refs", "og_stream_configuration_proposals",
+        "og_stream_configuration_proposal_inputs", "og_stream_configuration_decisions");
 
     private final NamedParameterJdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
@@ -133,7 +135,10 @@ public class LedgerRepository {
         } catch (Exception exception) {
             throw new IllegalStateException("Cannot identify database for reset", exception);
         }
-        String tables = String.join(",", List.of("og_audit_events", "og_command_receipts", "og_export_assets",
+        String tables = String.join(",", List.of("og_audit_events", "og_command_receipts",
+            "og_stream_configuration_decisions", "og_stream_configuration_proposal_inputs",
+            "og_stream_configuration_proposals", "og_stream_version_template_refs", "og_template_versions",
+            "og_export_assets",
             "og_export_attempts", "og_approval_decisions", "og_gate_acknowledgements", "og_gate_results",
             "og_gate_attempts", "og_revision_decisions", "og_feedback", "og_revisions",
             "og_generation_attempts", "og_retrieval_snapshot_items", "og_retrieval_snapshots",

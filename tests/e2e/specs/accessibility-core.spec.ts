@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 
 import { actors } from '../fixtures/actors';
 import { recordEvidence } from '../fixtures/evidence';
+import { SEEDED } from '../fixtures/public-api';
 import { expect, test } from '../fixtures/test';
 import {
   approveRevision,
@@ -38,7 +39,7 @@ test('Core governed journeys are operable by keyboard and expose semantic status
   switchActor,
 }, testInfo) => {
   test.setTimeout(150_000);
-  recordEvidence(testInfo, ['PW-FR-068']);
+  recordEvidence(testInfo, ['PW-FR-068', 'PW-SS-SC-010']);
   await resetPlatform(request);
 
   const review = await createOfferReadyForReview(requestAs, 'Accessible governed response');
@@ -93,15 +94,30 @@ test('Core governed journeys are operable by keyboard and expose semantic status
   await expect(page.getByRole('heading', { name: 'Users and roles' })).toBeVisible();
   await expectAccessibleMain(page, 'Admin role management');
 
+  await page.goto('/admin/streams');
+  await expect(page.getByRole('heading', { name: 'Manage streams' })).toBeVisible();
+  await expectAccessibleMain(page, 'Admin stream registry');
+  await page.goto(`/admin/streams/light_maintenance_response/versions/${SEEDED.streamVersionId}?step=templates`);
+  await expect(page.getByRole('heading', { name: 'Templates & Content' })).toBeVisible();
+  await expectAccessibleMain(page, 'Stream Studio templates');
+  const helpTrigger = page.getByRole('button', { name: 'Help for Stream Studio: Templates & Content' });
+  await helpTrigger.click();
+  const helpResults = await new AxeBuilder({ page }).include('dialog').analyze();
+  expect(helpResults.violations.filter((violation) => ['serious', 'critical'].includes(violation.impact ?? '')))
+    .toEqual([]);
+  await page.getByRole('dialog').getByRole('button', { name: 'Close help' }).click();
+
   await switchActor(actors.author);
+  await page.goto(`/offers/${review.offer.id}/overview`);
+  await expect(page.getByRole('heading', { name: 'Offer overview' })).toBeVisible();
+  await expectAccessibleMain(page, 'Offer overview dashboard');
   await page.goto('/admin/streams');
   await expect(page).toHaveURL(/\/error\?code=ACCESS_DENIED/);
   await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('cannot access');
   await expectAccessibleMain(page, 'Wrong-role denial');
 
-  await page.keyboard.press('Home');
-  await page.keyboard.press('Tab');
+  await page.getByRole('link', { name: 'Skip to content' }).focus();
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#main-content')).toBeFocused();

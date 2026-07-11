@@ -14,7 +14,7 @@ class OllamaLiveGenerationClientTest {
             "response", "Resolved offer content",
             "prompt_eval_count", 12,
             "eval_count", 20
-        ), "ollama", "llama3.2");
+        ), "ollama", "llama3.2:latest");
 
         assertThat(result.provider()).isEqualTo("ollama");
         assertThat(result.model()).isEqualTo("llama3.2:latest");
@@ -29,6 +29,10 @@ class OllamaLiveGenerationClientTest {
         assertInvalid(Map.of("response", "  "));
         assertInvalid(Map.of("response", 42));
         assertInvalid(Map.of("response", "content", "prompt_eval_count", -0.5));
+        assertThatThrownBy(() -> OllamaLiveGenerationClient.toLiveResult(Map.of(
+            "response", "content", "model", "different-model"), "ollama", "llama3.2"))
+            .isInstanceOfSatisfying(LiveGenerationException.class,
+                exception -> assertThat(exception.code()).isEqualTo("LIVE_PROVIDER_INVALID_OUTPUT"));
     }
 
     private void assertInvalid(Map<String, Object> response) {

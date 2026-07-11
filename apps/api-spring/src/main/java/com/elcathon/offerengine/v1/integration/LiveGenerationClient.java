@@ -1,7 +1,13 @@
 package com.elcathon.offerengine.v1.integration;
 
+import java.util.Map;
+
 public interface LiveGenerationClient {
     LiveResult generate(String prompt);
+
+    default LiveResult generate(String prompt, Map<String, Object> runtime) {
+        return generate(prompt);
+    }
 
     record LiveResult(String provider, String model, String content, long promptTokens, long completionTokens) {
         public LiveResult {

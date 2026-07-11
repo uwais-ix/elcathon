@@ -4,7 +4,10 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
-const feature = join(root, 'specs/003-offer-generation');
+const features = [
+  { key: 'offer-generation', path: join(root, 'specs/003-offer-generation') },
+  { key: 'stream-studio', path: join(root, 'specs/004-ai-stream-studio') },
+];
 const releaseMode = !process.argv.includes('--plan');
 
 const read = (path) => readFileSync(path, 'utf8');
@@ -15,27 +18,33 @@ const fail = (message) => {
   process.exitCode = 1;
 };
 
-const spec = read(join(feature, 'spec.md'));
-const traceability = read(join(feature, 'requirements-traceability.md'));
-const matrix = read(join(feature, 'test-matrix.md'));
-const contract = read(join(feature, 'contracts/public-api.yaml'));
+const specifications = features.map((feature) => ({
+  ...feature,
+  spec: read(join(feature.path, 'spec.md')),
+  traceability: read(join(feature.path, 'requirements-traceability.md')),
+  matrix: read(join(feature.path, 'test-matrix.md')),
+}));
+const contract = read(join(features[0].path, 'contracts/public-api.yaml'));
 const routes = JSON.parse(read(join(root, 'tests/e2e/manifests/routes.json')));
 const transitions = JSON.parse(read(join(root, 'tests/e2e/manifests/transitions.json')));
 const roles = JSON.parse(read(join(root, 'tests/e2e/manifests/roles.json')));
 
-const requirements = unique(matches(spec, /FR-\d{3}/g));
-const scenarios = unique(matches(spec, /US\d-AS\d+/g));
+const requirements = specifications.flatMap((feature) =>
+  unique(matches(feature.spec, /FR-\d{3}/g)).map((id) => `${feature.key}:${id}`));
+const scenarios = specifications.flatMap((feature) =>
+  unique(matches(feature.spec, /US\d-AS\d+/g)).map((id) => `${feature.key}:${id}`));
 const operationIds = matches(contract, /^\s*operationId:\s*([A-Za-z0-9]+)/gm, 1);
-const expectedEvidence = unique(matches(`${traceability}\n${matrix}`, /PW-[A-Za-z0-9-]+/g))
+const expectedEvidence = unique(matches(specifications
+  .flatMap((feature) => [feature.traceability, feature.matrix]).join('\n'), /PW-[A-Za-z0-9-]+/g))
   .filter((id) => id !== 'PW-US' && !id.endsWith('-'));
 
-if (requirements.length !== 68) fail(`expected 68 requirements, found ${requirements.length}`);
-if (scenarios.length !== 48) fail(`expected 48 scenarios, found ${scenarios.length}`);
-if (operationIds.length !== 42 || unique(operationIds).length !== 42) {
-  fail(`expected 42 unique operationIds, found ${operationIds.length}/${unique(operationIds).length}`);
+if (requirements.length !== 98) fail(`expected 98 requirements, found ${requirements.length}`);
+if (scenarios.length !== 74) fail(`expected 74 scenarios, found ${scenarios.length}`);
+if (operationIds.length !== 50 || unique(operationIds).length !== 50) {
+  fail(`expected 50 unique operationIds, found ${operationIds.length}/${unique(operationIds).length}`);
 }
-if (expectedEvidence.length !== 321) fail(`expected 321 evidence IDs, found ${expectedEvidence.length}`);
-if (routes.active.length !== 15) fail(`expected 15 active routes, found ${routes.active.length}`);
+if (expectedEvidence.length !== 418) fail(`expected 418 evidence IDs, found ${expectedEvidence.length}`);
+if (routes.active.length !== 16) fail(`expected 16 active routes, found ${routes.active.length}`);
 if (routes.compatibility.length !== 13) fail(`expected 13 compatibility checks, found ${routes.compatibility.length}`);
 if (transitions.transitions.length !== 13) fail(`expected 13 transitions, found ${transitions.transitions.length}`);
 if (roles.journeys.length !== 7) fail(`expected 7 role journeys, found ${roles.journeys.length}`);

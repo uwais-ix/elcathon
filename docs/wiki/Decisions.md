@@ -21,6 +21,7 @@ when direction changes, their status points to the superseding ADR.
 | [0018](https://github.com/uwais-ix/elcathon/blob/main/docs/adr/0018-approved-deterministic-export.md) | Accepted | Deterministic DOCX/XLSX/manifest export from one approved revision |
 | [0019](https://github.com/uwais-ix/elcathon/blob/main/docs/adr/0019-complete-playwright-evidence.md) | Accepted | 100 percent requirements-mapped Playwright release evidence |
 | [0020](https://github.com/uwais-ix/elcathon/blob/main/docs/adr/0020-exact-versioned-retrieval-snapshots.md) | Accepted | Exact model-versioned retrieval snapshots with offer-scoped integrity |
+| [0021](https://github.com/uwais-ix/elcathon/blob/main/docs/adr/0021-guided-stream-configuration-studio.md) | Accepted | Guided typed stream configuration, immutable AI proposals, safe runtime presets, web views, and offer dashboard |
 
 ## Superseded Decisions
 
@@ -47,11 +48,21 @@ when direction changes, their status points to the superseding ADR.
   separation of duties.
 - The first stream completes only with one approved web offer plus deterministic DOCX,
   XLSX, and traceability manifest outputs.
+- Admins configure streams through typed guided steps. Immutable template analysis and canonical
+  fields connect Office regions, calculations, generated content, web views, and export bindings.
+- AI stream design creates a reviewable `LIVE` or `REPLAY` proposal against one draft revision.
+  The Spring profile supplies a safe default runtime preset; publication pins its concrete snapshot.
+- Direct LIVE citations require explicit field-owned chunk IDs from the frozen retrieval snapshot.
+  Manual corrections are server-derived canonical-field revisions that recalculate dependencies and
+  invalidate only affected evidence.
+- The offer dashboard projects the existing ledger and legal next action without changing lifecycle
+  authority. Its governance summaries are active-revision scoped. Every active route and studio step
+  has contextual help.
 - Playwright release evidence maps and passes every in-scope obligation, route, operation,
   role branch, transition, failure path, and frontend regression.
 
-These decisions are reflected by the feature branch implementation. `docs/wiki/Architecture.md`
-separates implementation presence from the final integrated release gates that remain pending.
+These decisions are reflected by the verified feature branch implementation and its 418/418
+executed Playwright evidence record in `specs/004-ai-stream-studio/verification.md`.
 
 ## Update Rule
 

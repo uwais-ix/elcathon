@@ -39,12 +39,12 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: /public-api\.spec\.ts/,
+      testIgnore: /(public-api|stream-studio-api)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'api',
-      testMatch: /public-api\.spec\.ts/,
+      testMatch: /(public-api|stream-studio-api)\.spec\.ts/,
       use: { baseURL: apiUrl },
     },
   ],

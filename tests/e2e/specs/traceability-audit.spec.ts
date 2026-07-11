@@ -227,7 +227,7 @@ test('Complete trace and audit retain immutable user, system, failure, and packa
   await details.locator('summary').focus();
   await page.keyboard.press('Enter');
   await expect(details.getByText('Source version', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Trace' }).click();
+  await page.getByRole('navigation', { name: 'Offer views' }).getByRole('link', { name: 'Trace' }).click();
   await expect(page.getByRole('list', { name: 'Offer lineage' })).toContainText('Export');
 
   const traceAccessibility = await new AxeBuilder({ page }).include('main').analyze();

@@ -1,4 +1,4 @@
-import { DatePipe, JsonPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import type { OnInit } from '@angular/core';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -10,12 +10,13 @@ import { ApiService } from '../core/api.service';
 import { AsyncResource } from '../core/async-resource';
 import { PageFeedbackComponent } from '../shared/page-feedback.component';
 import { StatusBadgeComponent } from '../shared/status-badge.component';
+import { StructuredContentComponent } from '../shared/structured-content.component';
 
 type AuditEvent = components['schemas']['AuditEvent'];
 
 @Component({
   standalone: true,
-  imports: [DatePipe, JsonPipe, ReactiveFormsModule, RouterLink, PageFeedbackComponent, StatusBadgeComponent],
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, PageFeedbackComponent, StatusBadgeComponent, StructuredContentComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -55,7 +56,7 @@ type AuditEvent = components['schemas']['AuditEvent'];
                       <dt>Reason</dt><dd>{{ event.reason || event.reasonCode || 'None' }}</dd>
                       <dt>Event integrity</dt><dd class="technical">{{ event.eventHash }}</dd>
                     </dl>
-                    <pre class="json">{{ event.evidence | json }}</pre>
+                    <app-structured-content [value]="event.evidence" />
                   </div>
                 </details>
               }

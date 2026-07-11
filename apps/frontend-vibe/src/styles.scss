@@ -138,6 +138,10 @@ input, select, textarea {
   background: var(--surface);
   color: var(--text);
 }
+input.ng-invalid.ng-touched, select.ng-invalid.ng-touched, textarea.ng-invalid.ng-touched {
+  border-color: var(--danger-border);
+  box-shadow: 0 0 0 1px var(--danger-border);
+}
 textarea { min-height: 7rem; resize: vertical; }
 input[type='radio'], input[type='checkbox'] { width: 1rem; min-height: 1rem; accent-color: var(--accent); }
 .field { min-width: 12rem; }

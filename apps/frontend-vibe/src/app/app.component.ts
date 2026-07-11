@@ -1,16 +1,19 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 
 import { ApiService } from './core/api.service';
 import { AuthStore, TEST_ACTORS } from './core/auth.store';
+import { HelpDialogComponent } from './shared/help-dialog.component';
 
 const THEME_STORAGE_KEY = 'elcathon-theme';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [FormsModule, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [FormsModule, RouterLink, RouterLinkActive, RouterOutlet, HelpDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -42,10 +45,10 @@ const THEME_STORAGE_KEY = 'elcathon-theme';
           aria-label="Primary"
           [class.open]="navigationOpen()"
         >
-          <a routerLink="/streams" routerLinkActive="active">Streams</a>
-          <a routerLink="/offers" routerLinkActive="active">Offers</a>
+          <a routerLink="/streams" routerLinkActive="active" (click)="navigationOpen.set(false)">Streams</a>
+          <a routerLink="/offers" routerLinkActive="active" (click)="navigationOpen.set(false)">Offers</a>
           @if (auth.hasRole('ADMIN')) {
-            <a routerLink="/admin/streams" routerLinkActive="active">Administration</a>
+            <a routerLink="/admin/streams" routerLinkActive="active" (click)="navigationOpen.set(false)">Administration</a>
           }
         </nav>
 
@@ -64,6 +67,7 @@ const THEME_STORAGE_KEY = 'elcathon-theme';
               </select>
             </div>
           }
+          <app-help-dialog />
           <button
             type="button"
             class="icon-button"
@@ -102,6 +106,13 @@ export class AppComponent {
       document.documentElement.classList.toggle('theme-dark', dark);
       document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
       localStorage.setItem(THEME_STORAGE_KEY, dark ? 'dark' : 'light');
+    });
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      takeUntilDestroyed(),
+    ).subscribe(() => {
+      this.navigationOpen.set(false);
+      queueMicrotask(() => document.getElementById('main-content')?.focus());
     });
     void this.loadSession();
   }

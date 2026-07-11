@@ -4,6 +4,12 @@ Elcathon is a private monorepo for a governed offer-generation platform. A singl
 application drives offer preparation; Spring Boot owns business state, authorization,
 orchestration, and stored exports; FastAPI only renders resolved approved payloads.
 
+Administrators build streams through a guided typed studio: duplicate a similar stream, upload and
+analyze DOCX/XLSX templates, connect canonical fields, define safe calculations and web views, and
+review AI-generated configuration proposals. Runtime defaults are resolved from the active Spring
+profile and exposed to the browser only as sanitized presets. Authors and reviewers use an offer
+overview dashboard plus focused source, content, governance, export, and trace views.
+
 ## Runtime
 
 ```text
@@ -54,7 +60,8 @@ npm run verify
 ```
 
 See [local development](docs/local-development.md), [architecture](docs/architecture.md), and
-[CI/CD](docs/ci-cd.md).
+[CI/CD](docs/ci-cd.md). In the application, choose the Admin actor and open **Administration ->
+Streams** for Stream Studio; every active screen includes contextual help.
 
 ## SpecKit And GitNexus
 
@@ -63,6 +70,9 @@ Feature artifacts live under `specs/`. The repository is indexed with:
 ```bash
 gitnexus analyze --name elcathon --index-only /home/uwaisix/elcathon
 ```
+
+The governed offer baseline is under `specs/003-offer-generation/`; guided stream configuration and
+the expanded Playwright evidence contract are under `specs/004-ai-stream-studio/`.
 
 ## Wiki
 

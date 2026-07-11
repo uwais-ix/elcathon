@@ -1,26 +1,51 @@
-import { DatePipe, JsonPipe } from '@angular/common';
-import type { OnInit} from '@angular/core';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { DatePipe } from '@angular/common';
+import type { OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import type { components } from '@elcathon/api-client';
 
-import type { ApiFailure} from '../core/api.service';
+import type { ApiFailure } from '../core/api.service';
 import { ApiService } from '../core/api.service';
 import { AsyncResource } from '../core/async-resource';
 import { AuthStore } from '../core/auth.store';
+import { OfferNavigationComponent } from '../shared/offer-navigation.component';
 import { PageFeedbackComponent } from '../shared/page-feedback.component';
 import { StatusBadgeComponent } from '../shared/status-badge.component';
+import { StructuredContentComponent } from '../shared/structured-content.component';
+import {
+  applyManualFieldEdits,
+  editableManualFields,
+  hasComplexManualFields,
+  type ManualFieldValue,
+} from './manual-revision-content';
 
 type Feedback = components['schemas']['Feedback'];
+type Offer = components['schemas']['Offer'];
 type Revision = components['schemas']['Revision'];
+type StreamVersion = components['schemas']['StreamVersion'];
 
-interface RevisionData { revision: Revision; feedback: Feedback[] }
+interface RevisionData { revision: Revision; feedback: Feedback[]; offer: Offer }
+
+function manualFieldForm(field: ManualFieldValue, label: string) {
+  return new FormGroup({
+    key: new FormControl(field.key, { nonNullable: true }),
+    label: new FormControl(label, { nonNullable: true }),
+    kind: new FormControl(field.kind, { nonNullable: true }),
+    value: new FormControl(field.value, {
+      nonNullable: true,
+      validators: field.kind === 'number'
+        ? [Validators.required, Validators.pattern(/^-?(?:\d+|\d*\.\d+)$/)]
+        : [],
+    }),
+  });
+}
 
 @Component({
   standalone: true,
-  imports: [DatePipe, JsonPipe, ReactiveFormsModule, RouterLink, PageFeedbackComponent, StatusBadgeComponent],
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, OfferNavigationComponent, PageFeedbackComponent, StatusBadgeComponent, StructuredContentComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -38,6 +63,8 @@ interface RevisionData { revision: Revision; feedback: Feedback[] }
           <a class="button secondary" [routerLink]="['/offers', offerId, 'trace']">Trace</a>
         </div>
       </header>
+
+      <app-offer-navigation [offerId]="offerId" />
 
       <app-page-feedback
         [loading]="resource.loading()"
@@ -70,7 +97,12 @@ interface RevisionData { revision: Revision; feedback: Feedback[] }
         </section>
 
         <section class="section">
-          <div class="section-header"><h2>Content and source support</h2></div>
+          <div class="section-header"><h2>Offer content</h2></div>
+          @if (data.revision.schemaVersion >= 2) {
+            <app-structured-content class="web-offer" [value]="data.revision.normalizedContent" />
+          }
+
+          <div class="section-header evidence-heading"><h2>Content and source support</h2></div>
           @if (data.revision.contentUnits.length) {
             <div class="stack">
               @for (unit of data.revision.contentUnits; track unit.id) {
@@ -82,7 +114,7 @@ interface RevisionData { revision: Revision; feedback: Feedback[] }
                     </div>
                     <app-status-badge [value]="unit.supportStatus" />
                   </div>
-                  <pre class="json">{{ unit.content | json }}</pre>
+                  <app-structured-content [value]="unit.content" />
 
                   @if (unit.citations.length) {
                     <h3>Citations</h3>
@@ -93,7 +125,7 @@ interface RevisionData { revision: Revision; feedback: Feedback[] }
                           <dl class="meta-list">
                             <dt>Source version</dt><dd class="technical">{{ citation.sourceVersionId }}</dd>
                             <dt>Source integrity</dt><dd class="technical">{{ citation.sourceSha256 }}</dd>
-                            <dt>Location</dt><dd><pre class="json">{{ citation.locator | json }}</pre></dd>
+                            <dt>Location</dt><dd><app-structured-content [value]="citation.locator" /></dd>
                             <dt>Excerpt</dt><dd>{{ citation.excerpt }}</dd>
                           </dl>
                           <a
@@ -143,23 +175,50 @@ interface RevisionData { revision: Revision; feedback: Feedback[] }
             }
           </div>
 
-          @if (auth.hasRole('AUTHOR')) {
+          @if (auth.hasRole('AUTHOR') && data.offer.activeRevisionId === data.revision.id) {
             <form class="panel stack" [formGroup]="manualForm" (ngSubmit)="createManualRevision(data.revision)">
               <h2>Create manual revision</h2>
               <div class="field">
                 <label for="manual-reason">Revision reason</label>
                 <textarea id="manual-reason" formControlName="reason"></textarea>
               </div>
-              <div class="field">
-                <label for="manual-content">Normalized content (JSON)</label>
-                <textarea id="manual-content" formControlName="normalizedContent"></textarea>
-              </div>
-              @if (jsonError()) { <p class="field-error">{{ jsonError() }}</p> }
-              <button class="button" type="submit" [disabled]="manualForm.invalid || saving()">
+              <fieldset class="stack">
+                <legend>Editable content fields</legend>
+                @for (field of manualFields.controls; track field.controls.key.value; let index = $index) {
+                  <div class="field">
+                    <label [for]="'manual-field-' + index">{{ field.controls.label.value }}</label>
+                    @if (field.controls.kind.value === 'boolean') {
+                      <select [id]="'manual-field-' + index" [formControl]="field.controls.value">
+                        <option value="true">Yes</option>
+                        <option value="false">No</option>
+                      </select>
+                    } @else if (field.controls.kind.value === 'number') {
+                      <input [id]="'manual-field-' + index" type="number" step="any" [formControl]="field.controls.value" />
+                    } @else {
+                      <textarea [id]="'manual-field-' + index" [formControl]="field.controls.value"></textarea>
+                    }
+                    @if (field.controls.value.touched && field.controls.value.invalid) {
+                      <p class="field-error">Enter a valid {{ field.controls.kind.value === 'number' ? 'number' : 'value' }}.</p>
+                    }
+                  </div>
+                }
+                @if (!manualFields.length) { <p class="muted">This revision has no plain text or numeric fields available for manual editing.</p> }
+                @if (calculatedFieldCount()) { <p class="notice">{{ calculatedFieldCount() }} calculated {{ calculatedFieldCount() === 1 ? 'value is' : 'values are' }} preserved automatically and cannot be overwritten manually.</p> }
+                @if (hasComplexContent(data.revision)) { <p class="notice">Tables and nested content remain unchanged. Use reviewer feedback to regenerate complex sections.</p> }
+              </fieldset>
+              <button class="button" type="submit" [disabled]="manualForm.invalid || manualFields.invalid || !manualFields.length || saving()">
                 @if (saving()) { <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Saving }
                 @else { <i class="pi pi-save" aria-hidden="true"></i> Create revision }
               </button>
             </form>
+          } @else if (auth.hasRole('AUTHOR')) {
+            <aside class="panel stack" aria-labelledby="historical-revision-title">
+              <h2 id="historical-revision-title">Historical revision</h2>
+              <p class="muted">Manual corrections must start from the current active revision so a retained version is never overwritten.</p>
+              @if (data.offer.activeRevisionId) {
+                <a class="button secondary" [routerLink]="['/offers', offerId, 'revisions', data.offer.activeRevisionId]">Open active revision</a>
+              }
+            </aside>
           }
         </section>
       }
@@ -170,44 +229,67 @@ export class RevisionPage implements OnInit {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   readonly auth = inject(AuthStore);
-  readonly offerId = this.route.snapshot.paramMap.get('offerId') ?? '';
-  readonly revisionId = this.route.snapshot.paramMap.get('revisionId') ?? '';
+  offerId = '';
+  revisionId = '';
   readonly resource = new AsyncResource<RevisionData>();
   readonly actionError = signal<ApiFailure | null>(null);
-  readonly jsonError = signal<string | null>(null);
   readonly saving = signal(false);
+  readonly calculatedFieldCount = signal(0);
   readonly manualForm = new FormGroup({
     reason: new FormControl('', { nonNullable: true, validators: Validators.required }),
-    normalizedContent: new FormControl('{}', { nonNullable: true, validators: Validators.required }),
   });
+  readonly manualFields = new FormArray<ReturnType<typeof manualFieldForm>>([]);
 
-  ngOnInit(): void { void this.load(); }
+  ngOnInit(): void {
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      this.offerId = params.get('offerId') ?? '';
+      this.revisionId = params.get('revisionId') ?? '';
+      this.actionError.set(null);
+      this.manualForm.reset({ reason: '' }, { emitEvent: false });
+      void this.load();
+    });
+  }
 
   load(): Promise<RevisionData | null> {
+    const offerId = this.offerId;
+    const revisionId = this.revisionId;
     return this.resource.load(async () => {
-      const [revision, feedback] = await Promise.all([
-        this.api.request(this.api.client.GET('/api/v1/revisions/{revisionId}', { params: { path: { revisionId: this.revisionId } } })),
-        this.api.request(this.api.client.GET('/api/v1/revisions/{revisionId}/feedback', { params: { path: { revisionId: this.revisionId } } })),
+      const [revision, feedback, offer] = await Promise.all([
+        this.api.request(this.api.client.GET('/api/v1/revisions/{revisionId}', { params: { path: { revisionId } } })),
+        this.api.request(this.api.client.GET('/api/v1/revisions/{revisionId}/feedback', { params: { path: { revisionId } } })),
+        this.api.request(this.api.client.GET('/api/v1/offers/{offerId}', { params: { path: { offerId } } })),
       ]);
-      this.manualForm.controls.normalizedContent.setValue(JSON.stringify(revision.normalizedContent, null, 2));
-      return { revision, feedback };
+      const stream = revision.schemaVersion >= 2 ? await this.loadPinnedStream(offer) : null;
+      const definitions = new Map((stream?.canonicalFields ?? []).map((field) => [field.key, field]));
+      const editableKeys = new Set((stream?.canonicalFields ?? [])
+        .filter((field) => field.sourcePolicy !== 'CALCULATED')
+        .map((field) => field.key));
+      this.calculatedFieldCount.set((stream?.canonicalFields ?? [])
+        .filter((field) => field.sourcePolicy === 'CALCULATED').length);
+      this.manualFields.clear({ emitEvent: false });
+      editableManualFields(revision.normalizedContent, revision.schemaVersion)
+        .filter((field) => !definitions.size || editableKeys.has(field.key))
+        .forEach((field) => this.manualFields.push(manualFieldForm(
+          field,
+          definitions.get(field.key)?.label ?? this.humanize(field.key),
+        ), { emitEvent: false }));
+      return { revision, feedback, offer };
     });
   }
 
   async createManualRevision(base: Revision): Promise<void> {
     this.manualForm.markAllAsTouched();
-    if (this.manualForm.invalid || this.saving()) return;
-    this.jsonError.set(null);
-    let normalizedContent: Record<string, never>;
-    try {
-      const parsed: unknown = JSON.parse(this.manualForm.controls.normalizedContent.value);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Content must be a JSON object.');
-      normalizedContent = parsed as Record<string, never>;
-    } catch (error) {
-      this.jsonError.set(error instanceof Error ? error.message : 'Enter valid JSON.');
-      return;
-    }
+    this.manualFields.markAllAsTouched();
+    const activeRevisionId = this.resource.data()?.offer.activeRevisionId;
+    if (activeRevisionId !== base.id || this.manualForm.invalid || this.manualFields.invalid
+        || !this.manualFields.length || this.saving()) return;
+    const normalizedContent = applyManualFieldEdits(
+      base.normalizedContent,
+      base.schemaVersion,
+      this.manualFields.controls.map((field) => field.getRawValue()),
+    );
     this.saving.set(true);
     this.actionError.set(null);
     try {
@@ -217,7 +299,7 @@ export class RevisionPage implements OnInit {
           body: {
             reason: this.manualForm.controls.reason.value,
             normalizedContent,
-            expectedActiveRevisionId: base.id,
+            expectedActiveRevisionId: activeRevisionId,
           },
         }),
       );
@@ -227,5 +309,20 @@ export class RevisionPage implements OnInit {
     } finally {
       this.saving.set(false);
     }
+  }
+
+  humanize(value: string): string {
+    const label = value.replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  }
+
+  hasComplexContent(revision: Revision): boolean {
+    return hasComplexManualFields(revision.normalizedContent, revision.schemaVersion);
+  }
+
+  private loadPinnedStream(offer: Offer): Promise<StreamVersion> {
+    return this.api.request(this.api.client.GET('/api/v1/streams/{streamKey}/versions/{versionNumber}', {
+      params: { path: { streamKey: offer.streamKey, versionNumber: offer.streamVersionNumber } },
+    }));
   }
 }

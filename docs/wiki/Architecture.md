@@ -2,10 +2,10 @@
 
 ## Status
 
-Feature branch `003-offer-generation` contains the governed offer vertical slice described here.
-The architecture is implemented; release status remains pending until the integrated verification
-run reports all 321 Playwright evidence IDs executed and passing. The SpecKit matrices intentionally
-remain `PLANNED/UNCOVERED` until that run.
+Feature branch `004-stream-studio` extends the governed-offer baseline with a guided stream
+configuration studio and offer dashboard. The complete release gate passed with 101/101 Playwright
+tests and all 418 behavioral evidence IDs executed by their passing owners; the feature SpecKit
+matrices are verified.
 
 ## System Context
 
@@ -59,18 +59,56 @@ remains attempt history and never becomes the current package.
 | Live provider | Requested live inference only; failure remains a live failure |
 | Replay package | Explicit deterministic execution for development, CI, and reproduction |
 
+## Stream Studio
+
+Administrators configure streams through typed steps instead of raw JSON. The compiled stream payload
+remains schema-versioned in PostgreSQL and includes source requirements, canonical fields, immutable
+template references, bindings, allowlisted calculations, web sections, checks, deliverables, and a
+pinned AI runtime snapshot.
+
+DOCX and XLSX uploads are analyzed into stable regions and formulas without executing macros or
+arbitrary spreadsheet code. Canonical fields connect those regions to extracted values, generated
+content, browser views, calculations, and final template bindings. A duplicate action creates a new
+independent draft while retaining derivation and immutable template provenance.
+
+AI configuration design is an explicit `LIVE` or `REPLAY` attempt against an exact draft revision.
+It produces an immutable proposal that an Admin applies selectively or dismisses; it cannot mutate or
+publish a stream itself. The active Spring profile chooses the default sanitized runtime preset.
+Secrets and provider endpoints remain server-side, while publication pins the concrete provider,
+model, allowlisted values, preset version, and configuration hash.
+
+The offer dashboard is a computed read model over the existing lifecycle and evidence. It does not
+add states or provide a governance shortcut. Gate, approval, and Review projections are scoped to the
+active immutable revision so historical results cannot make a successor appear ready.
+
+Schema-two LIVE offer generation returns typed fields and an optional field-to-source-chunk evidence map.
+Only chunk IDs from the frozen retrieval snapshot can become direct citations. Missing or foreign evidence
+leaves the value visible but unsupported and blocking; prompt context never becomes support by implication.
+
+Schema-two manual correction is a server-derived canonical-field diff. Spring rejects structural,
+calculated-field, unknown, invalid-type, and no-op changes, recalculates dependent values, removes citations
+from affected sections, preserves unaffected evidence, and records parent, reason, changed fields, affected
+sections, removed citation IDs, and hashes. Historical revisions never expose the correction form.
+
 ## Current Spring Layout
 
 The domain contexts are logical boundaries inside one compact `v1` vertical slice:
 
 | Path | Responsibility |
 | --- | --- |
-| `v1/api/PublicOfferApiController.java` | Thin adapter for the canonical 42 operations |
+| `v1/api/PublicOfferApiController.java` | Thin adapter for the governed offer commands and queries |
+| `v1/api/StreamAdministrationController.java` | Stream Studio operations plus the current role-aware offer-dashboard query adapter |
 | `v1/application/OfferWorkflowService.java` | Commands, queries, transitions, feedback, governance, export, and trace assembly |
+| `v1/application/StreamStudioService.java` | Transactional draft/template/proposal/decision orchestration and offer-dashboard projection |
+| `v1/application/StreamConfigurationAssistant.java` | Replay/live proposal synthesis, prompt parsing, and untrusted generated-configuration validation |
+| `v1/application/StreamDefinitionValidator.java` | Shared grouped validation for draft checks and immutable publication |
+| `v1/application/StreamStudioWorker.java` | Persisted configuration-proposal execution and terminal failure handling |
+| `v1/application/AiRuntimeCatalog.java` | Sanitized profile-derived runtime presets and immutable snapshot resolution |
 | `v1/application/WorkflowWorker.java` | Persisted asynchronous source, generation, gate, and export completion |
 | `v1/application/AuditService.java` | Correlated append-only, hash-linked audit evidence |
 | `v1/persistence/LedgerRepository.java` | Governed ledger records, receipts, and current projections |
 | `v1/persistence/RetrievalLedger.java` | Chunk embeddings, cosine retrieval, frozen snapshots, and diagnostics |
+| `v1/integration/OfficeTemplateAnalyzer.java` | Safe DOCX/XLSX structure and formula analysis without executable Office content |
 | `v1/integration/**` | Source extraction, live generation, renderer, and object-storage ports/adapters |
 
 The compact workflow service shares one transaction boundary for the first stream. A context should
@@ -138,7 +176,7 @@ invalid content remains a typed failed LIVE attempt and never falls back to REPL
 
 - `specs/003-offer-generation/contracts/public-api.yaml` is canonical.
 - `packages/api-client/src/schema.ts` is generated with `openapi-typescript`.
-- Spring uses annotated MVC endpoints; `BackendContractIntegrationTest` requires exactly the 42
+- Spring uses annotated MVC endpoints; `BackendContractIntegrationTest` requires exactly the 50
   canonical runtime operation IDs and rejects retired routes.
 - `specs/003-offer-generation/contracts/docgen-api.yaml` is copied to
   `apps/docgen-fastapi/openapi/docgen-api.yaml` and validated by renderer contract tests.
@@ -153,7 +191,7 @@ invalid content remains a typed failed LIVE attempt and never falls back to REPL
 - Renderer pytest covers contract, malformed input, golden output, and 100-repeat determinism.
 - Angular Vitest, ESLint, build, accessibility, route-state, and regression checks remain separate.
 
-One hundred percent Playwright coverage means 321/321 mapped evidence IDs execute and pass with no
+One hundred percent Playwright coverage means 418/418 mapped evidence IDs execute and pass with no
 skip, focus, quarantine, unmapped row, unexpected page/console error, or unhandled request failure.
 It is not source-code line coverage. Initial source regression floors are Angular 15% statements,
 15% branches, 6% functions, and 13% lines; Spring 80% lines and 60% branches; renderer 90% lines and

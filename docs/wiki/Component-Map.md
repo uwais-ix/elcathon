@@ -18,6 +18,7 @@ tests/
   e2e/                 Chromium and public-API Playwright release evidence
 specs/
   003-offer-generation/ Product contract, architecture, tasks, and evidence matrices
+  004-ai-stream-studio/ Guided studio, dashboard, contracts, and expanded evidence
 docs/
   architecture.md      Implemented architecture and pending release gates
   adr/                 Decision history
@@ -32,8 +33,8 @@ docs/
 apps/api-spring/src/main/java/com/elcathon/offerengine/
   OfferEngineApplication.java
   v1/
-    api/                 PublicOfferApiController: 42 canonical operations
-    application/         OfferWorkflowService, WorkflowWorker, AuditService
+    api/                 Governed offer and stream-administration controllers: 50 operations
+    application/         Offer workflow plus Stream Studio orchestration, assistant, validator, worker, and runtime catalog
     common/              Problem responses, hashing, correlation, time
     config/              Security and production-disabled E2E actor filter
     identity/            Actor and role lookup
@@ -55,18 +56,19 @@ The logical business contexts are:
 
 These are enforced in the compact `v1` application and persistence layer rather than mirrored by a
 deep package tree. Flyway V4 owns the governed ledger; V5 owns model-versioned chunks, exact scoped
-retrieval snapshots, and offer-scoped evidence constraints. V1-V3 remain migration history with no
-active controllers.
+retrieval snapshots, and offer-scoped evidence constraints; V6 owns draft concurrency, immutable
+template analysis, configuration proposals, decisions, and derivation references. V1-V3 remain
+migration history with no active controllers.
 
 ## Canonical Angular Application
 
 ```text
 apps/frontend-vibe/src/app/
   app.component.ts       Navigation shell and actor context
-  app.routes.ts          Fifteen active route definitions
+  app.routes.ts          Sixteen active route definitions
   core/                  Generated-client wrapper, auth, guards, async state
   pages/                 Standalone route-level workflow pages
-  shared/                Page feedback and status badge primitives
+  shared/                Navigation, structured content, help, feedback, and status primitives
 ```
 
 | Page path | Workflow |
@@ -79,17 +81,24 @@ apps/frontend-vibe/src/app/
 | `exports.page.ts` | Export attempts, partial failure, retry, checksums, download |
 | `trace.page.ts` | Source, retrieval, generation, revision, decision, and package lineage |
 | `admin-streams.page.ts`, `admin-stream-version.page.ts` | Stream lifecycle administration |
+| `offer-overview.page.ts` | Offer progress, role-aware next action, activity, and web views |
 | `admin-users.page.ts`, `admin-audit.page.ts` | Roles and append-only audit evidence |
 | `error.page.ts` | Correlation-aware recovery without fabricated context |
 
 Prototype graph, flow, blueprint, training, analytics, fabricated viewer, WebSocket, and duplicate
 mobile/theme implementations are removed.
 
+The stream-version page is a guided typed studio rather than a generic JSON editor. Canonical fields
+connect immutable DOCX/XLSX template regions, safe calculations, generated content, web sections, and
+output bindings. AI design attempts create immutable reviewable proposals. Runtime presets are
+sanitized server projections whose concrete provider/model/version/hash are pinned on publication.
+
 ## API Client And Contracts
 
 | Path | Responsibility |
 | --- | --- |
 | `specs/003-offer-generation/contracts/public-api.yaml` | Canonical public contract |
+| `specs/004-ai-stream-studio/contracts/stream-studio-api.yaml` | Stream Studio contract design and traceability companion |
 | `apps/api-spring/src/main/resources/openapi/public-api.yaml` | Validated Spring owner copy |
 | `packages/api-client/src/schema.ts` | Generated TypeScript schema |
 | `packages/api-client/src/client.ts` | Typed Fetch transport |
@@ -128,9 +137,9 @@ tests/e2e/
   specs/                 Journeys, route states, accessibility, public API
 ```
 
-The suite has one Chromium project and one API project. It derives 42 public operations from the
-canonical YAML and owns 321 evidence IDs. Static ownership is not release completion; the final JSON
-result validator must observe each owner passing.
+The suite has one Chromium project and one API project. It derives 50 public operations from the
+canonical YAML and owns 418 evidence IDs across 16 routes. Static ownership is not release completion;
+the final JSON result validator must observe each owner passing.
 
 ## Runtime
 

@@ -7,7 +7,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.elcathon.offerengine.v1.application.AiRuntimeCatalog;
 import com.elcathon.offerengine.v1.application.OfferWorkflowService;
+import com.elcathon.offerengine.v1.integration.TestLiveGenerationClient;
 import com.elcathon.offerengine.v1.persistence.LedgerSeeder;
 import com.elcathon.offerengine.v1.persistence.RetrievalLedger;
 import com.elcathon.offerengine.v1.testsupport.ExecutionControl;
@@ -41,10 +43,14 @@ class OfferLifecycleIntegrationTest {
     @Autowired ExecutionControl controls;
     @Autowired RetrievalLedger retrieval;
     @Autowired NamedParameterJdbcTemplate jdbc;
+    @Autowired AiRuntimeCatalog runtimes;
+    @Autowired TestLiveGenerationClient liveClient;
 
     @BeforeEach
     void reset() {
         workflow.resetForE2e(Instant.parse("2026-07-10T10:00:00Z"));
+        runtimes.resetTestOverride();
+        liveClient.reset();
     }
 
     @Test
@@ -489,6 +495,52 @@ class OfferLifecycleIntegrationTest {
     }
 
     @Test
+    void liveTypedFieldsRequireExplicitOwnedRetrievedEvidence() throws Exception {
+        configureSeededStreamForLiveGrounding();
+        JsonNode offer = json(postJson("/api/v1/offers", "author.alex", "live-grounding-offer-001",
+            Map.of("streamVersionId", LedgerSeeder.STREAM_VERSION_ID.toString(),
+                "title", "Live grounding guard")), 201);
+        String offerId = offer.get("id").asText();
+        MockMultipartFile sourceFile = new MockMultipartFile("file", "requirements.txt", "text/plain",
+            "The verified response target is four hours.".getBytes(StandardCharsets.UTF_8));
+        JsonNode source = json(multipart("/api/v1/offers/{offerId}/source-versions", offerId)
+            .file(sourceFile).param("inputDefinitionKey", "requirements").param("logicalName", "Requirements")
+            .header("X-Test-Actor", "author.alex").header("Idempotency-Key", "live-grounding-source-001"), 202);
+        await("/api/v1/source-versions/" + source.get("id").asText(), "author.alex", "SUCCEEDED");
+
+        liveClient.unownedEvidenceNext();
+        JsonNode accepted = json(postJson("/api/v1/offers/" + offerId + "/generation-attempts",
+            "author.alex", "live-grounding-generation-001", Map.of("mode", "LIVE")), 202);
+        JsonNode completed = await("/api/v1/generation-attempts/" + accepted.get("id").asText(),
+            "author.alex", "SUCCEEDED");
+        JsonNode revision = json(get("/api/v1/revisions/{id}", completed.get("resultingRevisionId").asText())
+            .header("X-Test-Actor", "author.alex"), 200);
+
+        assertThat(revision.at("/normalizedContent/fields/executive_summary").asText())
+            .isEqualTo("Live generated executive_summary");
+        assertThat(revision.get("unsupportedCount").asInt()).isEqualTo(1);
+        JsonNode summary = find(revision.get("contentUnits"), "stableKey", "summary");
+        assertThat(summary.get("supportStatus").asText()).isEqualTo("UNSUPPORTED");
+        assertThat(summary.get("citations")).isEmpty();
+
+        liveClient.groundedEvidenceNext();
+        JsonNode groundedAccepted = json(postJson("/api/v1/offers/" + offerId + "/generation-attempts",
+            "author.alex", "live-grounding-generation-002", Map.of("mode", "LIVE")), 202);
+        String retrievedChunkId = groundedAccepted.at("/retrievalSnapshot/items/0/sourceChunkId").asText();
+        JsonNode groundedCompleted = await("/api/v1/generation-attempts/"
+            + groundedAccepted.get("id").asText(), "author.alex", "SUCCEEDED");
+        JsonNode groundedRevision = json(get("/api/v1/revisions/{id}",
+            groundedCompleted.get("resultingRevisionId").asText()).header("X-Test-Actor", "author.alex"), 200);
+
+        assertThat(groundedRevision.get("unsupportedCount").asInt()).isZero();
+        JsonNode groundedSummary = find(groundedRevision.get("contentUnits"), "stableKey", "summary");
+        assertThat(groundedSummary.get("supportStatus").asText()).isEqualTo("SUPPORTED");
+        assertThat(groundedSummary.get("citations")).hasSize(1);
+        assertThat(groundedSummary.at("/citations/0/sourceChunkId").asText()).isEqualTo(retrievedChunkId);
+        assertThat(groundedSummary.at("/citations/0/supportType").asText()).isEqualTo("DIRECT");
+    }
+
+    @Test
     void successfulRetrySatisfiesRequiredInputWithoutErasingFailedHistory() throws Exception {
         JsonNode offer = json(postJson("/api/v1/offers", "author.alex", "source-retry-offer-001",
             Map.of("streamVersionId", LedgerSeeder.STREAM_VERSION_ID.toString(), "title", "Source retry")), 201);
@@ -623,5 +675,23 @@ class OfferLifecycleIntegrationTest {
             evidence.add(copy);
         }
         return evidence;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void configureSeededStreamForLiveGrounding() throws Exception {
+        String payload = jdbc.queryForObject("SELECT payload FROM og_stream_versions WHERE id=:id",
+            Map.of("id", LedgerSeeder.STREAM_VERSION_ID), String.class);
+        Map<String, Object> stream = objectMapper.readValue(payload, Map.class);
+        stream.put("schemaVersion", 2);
+        stream.put("canonicalFields", List.of(Map.of("key", "executive_summary", "label", "Executive summary",
+            "dataType", "TEXT", "required", true, "sourcePolicy", "SOURCE_REQUIRED")));
+        stream.put("webView", Map.of("key", "offer", "name", "Offer", "sections", List.of(Map.of(
+            "key", "summary", "title", "Executive summary", "componentType", "RICH_TEXT",
+            "fieldKeys", List.of("executive_summary"), "displayOrder", 0))));
+        stream.put("templateBindings", List.of());
+        stream.put("calculations", List.of());
+        stream.put("generationRuntime", runtimes.resolve(null));
+        jdbc.update("UPDATE og_stream_versions SET payload=:payload WHERE id=:id", Map.of(
+            "payload", objectMapper.writeValueAsString(stream), "id", LedgerSeeder.STREAM_VERSION_ID));
     }
 }

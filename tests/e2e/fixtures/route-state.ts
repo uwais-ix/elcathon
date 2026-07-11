@@ -17,6 +17,33 @@ export const CORRELATION_ID = '00000000-0000-4000-8000-000000000701';
 const NOW = '2026-07-10T10:00:00Z';
 const SHA = 'a'.repeat(64);
 
+const RUNTIME_OPTION: Schemas['AiRuntimeOption'] = {
+  presetKey: 'spring-profile-default',
+  presetVersion: 1,
+  displayName: 'Application default (e2e)',
+  provider: 'test',
+  model: 'fixture-model-v1',
+  adapterVersion: 'spring-profile-v1',
+  default: true,
+  available: true,
+  parameterDefinitions: [
+    { key: 'temperature', displayName: 'Creativity', valueType: 'NUMBER', required: false, defaultValue: 0.2, minimum: 0, maximum: 2 },
+    { key: 'maxTokens', displayName: 'Maximum response length', valueType: 'INTEGER', required: false, defaultValue: 2048, minimum: 256, maximum: 8192 },
+    { key: 'timeoutSeconds', displayName: 'Timeout', valueType: 'INTEGER', required: false, defaultValue: 120, minimum: 1, maximum: 600 },
+  ],
+};
+
+const RUNTIME: Schemas['GenerationRuntimeConfiguration'] = {
+  presetKey: RUNTIME_OPTION.presetKey,
+  presetVersion: RUNTIME_OPTION.presetVersion,
+  displayName: RUNTIME_OPTION.displayName,
+  provider: RUNTIME_OPTION.provider,
+  model: RUNTIME_OPTION.model,
+  parameters: { temperature: 0.2, maxTokens: 2048, timeoutSeconds: 120 },
+  adapterVersion: RUNTIME_OPTION.adapterVersion,
+  configurationHash: SHA,
+};
+
 const actorProfiles: Record<string, { id: string; displayName: string; roles: Role[] }> = {
   'author.alex': {
     id: '00000000-0000-4000-8000-000000000011',
@@ -97,6 +124,30 @@ const DRAFT_STREAM_VERSION: Schemas['StreamVersion'] = {
   name: 'Light maintenance response draft',
   status: 'DRAFT',
   definitionHash: null,
+  draftRevision: 0,
+  schemaVersion: 2,
+  canonicalFields: [{
+    key: 'executive_summary',
+    label: 'Executive summary',
+    dataType: 'TEXT',
+    required: true,
+    sourcePolicy: 'SOURCE_REQUIRED',
+  }],
+  templates: [],
+  templateBindings: [],
+  calculations: [],
+  webView: {
+    key: 'offer',
+    name: 'Offer',
+    sections: [{
+      key: 'summary',
+      title: 'Executive summary',
+      componentType: 'RICH_TEXT',
+      fieldKeys: ['executive_summary'],
+      displayOrder: 0,
+    }],
+  },
+  generationRuntime: RUNTIME,
   publishedAt: null,
 };
 
@@ -109,6 +160,8 @@ const BLANK_STREAM_VERSION: Schemas['StreamVersion'] = {
   inputs: [],
   deliverables: [],
   gates: [],
+  canonicalFields: [],
+  webView: { key: 'offer', name: 'Offer', sections: [] },
 };
 
 const OFFER: Schemas['Offer'] = {
@@ -124,6 +177,54 @@ const OFFER: Schemas['Offer'] = {
   createdAt: NOW,
   createdBy: actorProfiles['author.alex'].id,
 };
+
+function offerDashboard(offer: Schemas['Offer'], empty: boolean): Schemas['OfferDashboard'] {
+  return {
+    offer,
+    progress: [
+      { key: 'SOURCES', label: 'Source files', status: empty ? 'NOT_STARTED' : 'COMPLETE' },
+      { key: 'GENERATION', label: 'Generation', status: empty ? 'NOT_STARTED' : 'COMPLETE' },
+      { key: 'REVIEW', label: 'Review', status: empty ? 'NOT_STARTED' : 'IN_PROGRESS' },
+      { key: 'GATES', label: 'Checks', status: 'NOT_STARTED' },
+      { key: 'APPROVAL', label: 'Approval', status: 'NOT_STARTED' },
+      { key: 'EXPORT', label: 'Export', status: 'NOT_STARTED' },
+    ],
+    sources: { required: 2, ready: empty ? 0 : 2, processing: 0, failed: 0 },
+    revisions: {
+      total: empty ? 0 : 1,
+      candidates: 0,
+      activeRevisionId: empty ? null : REVISION_ID,
+      activeRevisionNumber: empty ? null : 1,
+      unsupportedCount: empty ? null : 0,
+    },
+    feedback: { total: 0, blocking: 0 },
+    gates: { latestAttemptId: null, blockingFailures: 0, advisoryWarnings: 0, eligibleForApproval: false },
+    approval: { status: 'NOT_READY', decisionId: null, decidedAt: null },
+    exports: { status: 'NOT_READY', latestAttemptId: null, requiredAssets: 3, availableAssets: 0, failedAssets: 0 },
+    recentActivity: empty ? [] : [{
+      id: REVISION_ID,
+      kind: 'REVISION',
+      label: 'Revision 1 created',
+      actorDisplayName: 'Alex Author',
+      occurredAt: NOW,
+    }],
+    nextAction: {
+      key: empty ? 'ADD_SOURCES' : 'REVIEW',
+      label: empty ? 'Add source files' : 'Review active offer',
+      href: empty ? `/offers/${OFFER_ID}/sources` : `/offers/${OFFER_ID}/workspace`,
+      allowedRoles: empty ? ['AUTHOR'] : ['AUTHOR', 'REVIEWER'],
+    },
+    views: [
+      { key: 'OVERVIEW', label: 'Overview', href: `/offers/${OFFER_ID}/overview`, visible: true },
+      { key: 'OFFER', label: 'Offer', href: `/offers/${OFFER_ID}/workspace`, visible: true },
+      { key: 'SOURCES', label: 'Sources', href: `/offers/${OFFER_ID}/sources`, visible: true },
+      { key: 'REVIEW', label: 'Review', href: `/offers/${OFFER_ID}/workspace`, visible: true },
+      { key: 'CHECKS', label: 'Checks', href: `/offers/${OFFER_ID}/governance`, visible: true },
+      { key: 'EXPORTS', label: 'Exports', href: `/offers/${OFFER_ID}/exports`, visible: true },
+      { key: 'TRACE', label: 'Trace', href: `/offers/${OFFER_ID}/trace`, visible: true },
+    ],
+  };
+}
 
 const REVISION: Schemas['Revision'] = {
   id: REVISION_ID,
@@ -417,11 +518,39 @@ function responseFor(method: string, path: string, actorSubject: string, view: R
     return ok([DRAFT_STREAM_VERSION, STREAM_VERSION]);
   }
   if (method === 'POST' && path === '/api/v1/admin/streams') return created(DRAFT_STREAM_VERSION);
+  if (method === 'GET' && path === '/api/v1/admin/ai-runtime-options') return ok([RUNTIME_OPTION]);
+  if (method === 'GET' && /^\/api\/v1\/admin\/stream-versions\/[^/]+\/configuration-proposals$/.test(path)) {
+    return ok([]);
+  }
+  if (method === 'POST' && /^\/api\/v1\/admin\/stream-versions\/[^/]+\/validations$/.test(path)) {
+    const blank = view === 'blank-stream-version';
+    const version = blank ? BLANK_STREAM_VERSION : DRAFT_STREAM_VERSION;
+    const snapshot: Schemas['StreamVersionValidationSnapshot'] = {
+      id: '00000000-0000-4000-8000-000000000801',
+      streamVersionId: version.id,
+      draftRevision: version.draftRevision ?? 0,
+      valid: !blank,
+      configurationHash: SHA,
+      groups: blank ? [{
+        step: 'overview',
+        issues: [{ field: 'name', code: 'REQUIRED', message: 'Enter a stream name.' }],
+      }] : [],
+      validatedBy: profile.id,
+      validatedAt: NOW,
+    };
+    return created(snapshot);
+  }
   if (method === 'PUT' && /^\/api\/v1\/admin\/stream-versions\/[^/]+$/.test(path)) return ok(DRAFT_STREAM_VERSION);
   if (method === 'POST' && /^\/api\/v1\/admin\/stream-versions\/[^/]+\/(publish|retire)$/.test(path)) return ok(STREAM_VERSION);
 
   if (method === 'GET' && path === '/api/v1/offers') return ok(view === 'empty' ? [] : [offer]);
   if (method === 'POST' && path === '/api/v1/offers') return created({ ...OFFER, activeRevisionId: null, state: 'DRAFT' });
+  if (method === 'GET' && /^\/api\/v1\/offers\/[^/]+\/dashboard$/.test(path)) {
+    const dashboardOffer = view === 'empty'
+      ? { ...offer, activeRevisionId: null, state: 'DRAFT' as const }
+      : offer;
+    return ok(offerDashboard(dashboardOffer, view === 'empty'));
+  }
   if (method === 'GET' && /^\/api\/v1\/offers\/[^/]+$/.test(path)) {
     if (view === 'empty') return ok({ ...offer, activeRevisionId: null, state: 'READY_TO_GENERATE' });
     return ok(offer);
@@ -440,6 +569,7 @@ function responseFor(method: string, path: string, actorSubject: string, view: R
       mode: 'REPLAY',
       status: 'SUCCEEDED',
       generationPolicyVersionId: STREAM_VERSION.generationPolicyVersionId!,
+      generationRuntime: RUNTIME,
       retrievalSnapshotId: '00000000-0000-4000-8000-000000000332',
       retrievalSnapshot: {
         id: '00000000-0000-4000-8000-000000000332',

@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   selector: 'app-status-badge',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<span class="status" [attr.data-status]="value()">{{ label() || value() }}</span>`,
+  template: `<span class="status" [attr.data-status]="value()">{{ displayLabel() }}</span>`,
   styles: `
     .status {
       display: inline-flex;
@@ -44,4 +44,12 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 export class StatusBadgeComponent {
   readonly value = input.required<string>();
   readonly label = input<string>();
+
+  displayLabel(): string {
+    if (this.label()) return this.label()!;
+    const value = this.value();
+    if (!value.includes('_')) return value;
+    const lower = value.toLowerCase().replaceAll('_', ' ');
+    return lower.charAt(0).toUpperCase() + lower.slice(1);
+  }
 }

@@ -10,8 +10,10 @@ import type { ApiFailure} from '../core/api.service';
 import { ApiService } from '../core/api.service';
 import { AsyncResource } from '../core/async-resource';
 import { AuthStore } from '../core/auth.store';
+import { OfferNavigationComponent } from '../shared/offer-navigation.component';
 import { PageFeedbackComponent } from '../shared/page-feedback.component';
 import { StatusBadgeComponent } from '../shared/status-badge.component';
+import { StructuredContentComponent } from '../shared/structured-content.component';
 
 type Feedback = components['schemas']['Feedback'];
 type GenerationAttempt = components['schemas']['GenerationAttempt'];
@@ -28,7 +30,7 @@ interface WorkspaceData {
 
 @Component({
   standalone: true,
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, PageFeedbackComponent, StatusBadgeComponent],
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, OfferNavigationComponent, PageFeedbackComponent, StatusBadgeComponent, StructuredContentComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -49,6 +51,8 @@ interface WorkspaceData {
           <a class="button secondary" [routerLink]="['/offers', offerId, 'trace']">Trace</a>
         </div>
       </header>
+
+      <app-offer-navigation [offerId]="offerId" />
 
       <app-page-feedback
         [loading]="workspace.loading()"
@@ -110,37 +114,64 @@ interface WorkspaceData {
               }
             </div>
             @if (data.activeRevision; as revision) {
-              <div class="stack">
-                @for (unit of revision.contentUnits; track unit.id) {
-                  <article
-                    class="panel"
-                    [id]="'unit-' + unit.id"
-                    [attr.aria-labelledby]="'unit-heading-' + unit.id"
-                  >
-                    <div class="section-header">
-                      <div>
-                        <h3 [id]="'unit-heading-' + unit.id">{{ unit.stableKey }}</h3>
-                        <span class="technical">{{ unit.unitType }}</span>
-                      </div>
-                      <app-status-badge [value]="unit.supportStatus" />
+              @if (revision.schemaVersion >= 2) {
+                <app-structured-content class="web-offer" [value]="revision.normalizedContent" />
+                @if (revision.contentUnits.length) {
+                  <details class="evidence-details">
+                    <summary>Content support evidence</summary>
+                    <div class="details-content stack">
+                      @for (unit of revision.contentUnits; track unit.id) {
+                        <div [id]="'unit-' + unit.id" class="support-evidence">
+                          <div>
+                            <strong>{{ humanize(unit.stableKey) }}</strong>
+                            <app-status-badge [value]="unit.supportStatus" />
+                          </div>
+                          @if (unit.citations.length) {
+                            @for (citation of unit.citations; track citation.id; let citationNumber = $index) {
+                              <a
+                                [routerLink]="['/offers', offerId, 'revisions', revision.id]"
+                                [fragment]="'citation-' + citation.id"
+                              >Citation {{ citationNumber + 1 }}</a>
+                            }
+                          } @else {
+                            <span class="muted">No citation attached</span>
+                          }
+                        </div>
+                      }
                     </div>
-                    @for (entry of contentEntries(unit.content); track entry[0]) {
-                      <p><strong>{{ entry[0] }}:</strong> {{ entry[1] }}</p>
-                    }
-                    @if (unit.citations.length) {
-                      <div class="page-actions">
-                        @for (citation of unit.citations; track citation.id; let citationNumber = $index) {
-                          <a
-                            class="button text"
-                            [routerLink]="['/offers', offerId, 'revisions', revision.id]"
-                            [fragment]="'citation-' + citation.id"
-                          >View citation {{ citationNumber + 1 }} evidence for {{ unit.stableKey }}</a>
-                        }
-                      </div>
-                    }
-                  </article>
+                  </details>
                 }
-              </div>
+              } @else {
+                <div class="stack">
+                  @for (unit of revision.contentUnits; track unit.id) {
+                    <article
+                      class="panel"
+                      [id]="'unit-' + unit.id"
+                      [attr.aria-labelledby]="'unit-heading-' + unit.id"
+                    >
+                      <div class="section-header">
+                        <div>
+                          <h3 [id]="'unit-heading-' + unit.id">{{ humanize(unit.stableKey) }}</h3>
+                          <span class="technical">{{ unit.unitType }}</span>
+                        </div>
+                        <app-status-badge [value]="unit.supportStatus" />
+                      </div>
+                      <app-structured-content [value]="unit.content" />
+                      @if (unit.citations.length) {
+                        <div class="page-actions">
+                          @for (citation of unit.citations; track citation.id; let citationNumber = $index) {
+                            <a
+                              class="button text"
+                              [routerLink]="['/offers', offerId, 'revisions', revision.id]"
+                              [fragment]="'citation-' + citation.id"
+                            >View citation {{ citationNumber + 1 }} evidence for {{ humanize(unit.stableKey) }}</a>
+                          }
+                        </div>
+                      }
+                    </article>
+                  }
+                </div>
+              }
             } @else {
               <section class="empty-state" aria-labelledby="no-active-revision-title">
                 <i class="pi pi-file-edit" aria-hidden="true"></i>
@@ -203,8 +234,11 @@ interface WorkspaceData {
                           <dt>Prompt</dt><dd class="technical">{{ attempt.promptVersionId || 'Not recorded' }}</dd>
                           <dt>Skill</dt><dd class="technical">{{ attempt.skillVersionId || 'Not recorded' }}</dd>
                           <dt>Replay package</dt><dd class="technical">{{ attempt.replayPackageVersionId || 'Not applicable' }}</dd>
-                          <dt>Provider</dt><dd>{{ attempt.provider || 'Replay package' }}</dd>
-                          <dt>Model</dt><dd>{{ attempt.model || 'Not applicable' }}</dd>
+                          <dt>Provider</dt><dd>{{ attempt.generationRuntime.provider || attempt.provider || 'Replay package' }}</dd>
+                          <dt>Model</dt><dd>{{ attempt.generationRuntime.model || attempt.model || 'Not applicable' }}</dd>
+                          @if (attempt.generationRuntime.configurationHash) {
+                            <dt>Runtime configuration</dt><dd class="technical">{{ attempt.generationRuntime.configurationHash }}</dd>
+                          }
                           <dt>Input hash</dt><dd class="technical">{{ attempt.inputHash }}</dd>
                           <dt>Output hash</dt><dd class="technical">{{ attempt.outputHash || 'Not available' }}</dd>
                           <dt>Prompt tokens</dt><dd>{{ attempt.promptTokens ?? 'Not applicable' }}</dd>
@@ -317,6 +351,11 @@ export class WorkspacePage implements OnInit {
   ];
   readonly feedbackSeverities: readonly Feedback['severity'][] = ['LOW', 'MEDIUM', 'HIGH', 'BLOCKING'];
 
+  humanize(value: string): string {
+    const label = value.replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  }
+
   ngOnInit(): void {
     void this.load();
   }
@@ -394,13 +433,6 @@ export class WorkspacePage implements OnInit {
       this.actionError.set(error as ApiFailure);
       this.runningAction.set(null);
     }
-  }
-
-  contentEntries(content: Record<string, unknown>): [string, string][] {
-    return Object.entries(content).map(([key, value]) => [
-      key,
-      typeof value === 'string' ? value : JSON.stringify(value),
-    ]);
   }
 
   orderedRevisions(revisions: RevisionSummary[]): RevisionSummary[] {

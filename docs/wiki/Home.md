@@ -3,6 +3,11 @@
 Elcathon governs source-grounded offer preparation from ingestion through review, approval, and
 deterministic export.
 
+The web application includes a guided Stream Studio for typed DOCX/XLSX mappings, calculations,
+web views, safe AI configuration proposals, and profile-derived runtime presets. Offer dashboards
+project progress and the next legal action from the same traceable ledger used by focused workflow
+views and final exports.
+
 ## Quick Start
 
 ```bash

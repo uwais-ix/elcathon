@@ -35,6 +35,7 @@ interface CitationRecord {
 
 interface RevisionRecord {
   id: string;
+  normalizedContent: Record<string, unknown>;
   contentUnits: Array<{
     id: string;
     stableKey: string;
@@ -113,7 +114,7 @@ test('Author creates a pinned, cited offer and retains history through source re
   await expect(page.getByRole('heading', { name: 'Create offer' })).toBeVisible();
   await expect(page.getByLabel('Published stream version')).toHaveValue(streamVersionId);
   await page.getByLabel('Offer title').fill('Northstar maintenance response');
-  await page.getByRole('button', { name: 'Create offer' }).click();
+  await page.getByRole('button', { name: 'Create offer', exact: true }).click();
 
   await expect(page.getByRole('heading', { name: 'Source intake' })).toBeVisible();
   await expect(page.getByRole('table', { name: 'Source input requirements' })).toContainText(
@@ -161,9 +162,9 @@ test('Author creates a pinned, cited offer and retains history through source re
   const expectedCitation = executiveUnit!.citations[0]!;
   expect(expectedCitation.sourceSha256).toBe(firstSourceHash);
 
-  const activeUnit = page.getByRole('article', { name: 'executive_summary', exact: true });
+  const activeUnit = page.getByRole('article', { name: 'Executive summary', exact: true });
   const citationLink = activeUnit.getByRole('link', {
-    name: 'View citation 1 evidence for executive_summary',
+    name: 'View citation 1 evidence for Executive summary',
   });
   await expect(citationLink).toHaveAttribute(
     'href',
@@ -191,8 +192,8 @@ test('Author creates a pinned, cited offer and retains history through source re
   await backToUnit.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/offers/${offerId}/workspace#unit-${executiveUnit!.id}$`));
-  await expect(page.getByRole('article', { name: 'executive_summary', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Sources' }).click();
+  await expect(page.getByRole('article', { name: 'Executive summary', exact: true })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Offer views' }).getByRole('link', { name: 'Sources' }).click();
   await page.getByLabel('Replacement file').setInputFiles(resolve(sources, 'requirements-v2.txt'));
   const replaceSource = page.getByRole('button', { name: 'Replace source' });
   await expect(replaceSource).toBeEnabled();
@@ -215,19 +216,27 @@ test('Author creates a pinned, cited offer and retains history through source re
   await expect(retainedCitation.locator('dd.technical').first()).toHaveText(originalSourceVersion);
   const baseRevisionId = revisionHref!.split('/').at(-1)!;
   await page.getByLabel('Revision reason').fill('Clarify the reviewed maintenance scope.');
-  const content = JSON.parse(await page.getByLabel('Normalized content (JSON)').inputValue()) as Record<string, unknown>;
-  content.reviewNote = 'Author clarification retained as an immutable child.';
-  await page.getByLabel('Normalized content (JSON)').fill(JSON.stringify(content, null, 2));
+  const executiveSummary = page.getByLabel('Executive summary');
+  const clarifiedSummary = `${await executiveSummary.inputValue()} Author clarification retained as an immutable child.`;
+  await executiveSummary.fill(clarifiedSummary);
   await page.getByRole('button', { name: 'Create revision' }).click();
   await expect(page).toHaveURL(new RegExp(`/offers/.+/revisions/(?!${baseRevisionId}$).+`));
   await expect(page.getByText(baseRevisionId, { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Historical revision' })).toBeVisible();
+  await expect(page.getByLabel('Revision reason')).toHaveCount(0);
+  const manualRevisionId = page.url().split('/').at(-1)!;
+  const manualRevision = await expectJson<RevisionRecord>(
+    await author.get(`/api/v1/revisions/${manualRevisionId}`),
+    200,
+  );
+  expect(manualRevision.normalizedContent.executiveSummary).toBe(clarifiedSummary);
 
   await page.getByRole('link', { name: 'Offers' }).click();
   const persistedOfferRow = page.getByRole('table', { name: 'Offers' })
     .getByRole('row')
     .filter({ hasText: 'Northstar maintenance response' });
   await expect(persistedOfferRow).toBeVisible();
-  await expect(persistedOfferRow.getByRole('link', { name: /^Resume OFF-/ })).toBeVisible();
+  await expect(persistedOfferRow.getByRole('link', { name: /^Open offer OFF-/ })).toBeVisible();
 
   const persisted = await expectJson<OfferRecord>(
     await author.get(`/api/v1/offers/${offerId}`),

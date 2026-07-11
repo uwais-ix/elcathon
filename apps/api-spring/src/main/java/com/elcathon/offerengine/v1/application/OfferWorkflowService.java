@@ -14,8 +14,11 @@ import com.elcathon.offerengine.v1.persistence.LedgerRepository;
 import com.elcathon.offerengine.v1.persistence.LedgerSeeder;
 import com.elcathon.offerengine.v1.persistence.RetrievalLedger;
 import com.elcathon.offerengine.v1.testsupport.ExecutionControl;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -27,6 +30,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -41,6 +46,8 @@ public class OfferWorkflowService {
     private static final UUID SYSTEM_ACTOR = UUID.fromString("00000000-0000-0000-0000-000000000104");
     private static final UUID PROMPT_VERSION = UUID.fromString("10000000-0000-0000-0000-000000000021");
     private static final UUID SKILL_VERSION = UUID.fromString("10000000-0000-0000-0000-000000000022");
+    private static final Pattern SOURCE_NUMBER = Pattern.compile("[-+]?\\d+(?:[.,]\\d+)?");
+    private static final Pattern SOURCE_DATE = Pattern.compile("\\b\\d{4}-\\d{2}-\\d{2}\\b");
 
     private final LedgerRepository ledger;
     private final LedgerSeeder seeder;
@@ -54,11 +61,14 @@ public class OfferWorkflowService {
     private final SourceExtractor sourceExtractor;
     private final AuditService audits;
     private final RetrievalLedger retrieval;
+    private final AiRuntimeCatalog runtimes;
+    private final StreamDefinitionValidator definitionValidator;
 
     public OfferWorkflowService(LedgerRepository ledger, LedgerSeeder seeder, ActorService actors,
                                 ObjectStore objects, RenderClient renderer, LiveGenerationClient liveClient,
                                 TimeSource time, ExecutionControl executionControl, WorkflowWorker worker,
-                                SourceExtractor sourceExtractor, AuditService audits, RetrievalLedger retrieval) {
+                                SourceExtractor sourceExtractor, AuditService audits, RetrievalLedger retrieval,
+                                AiRuntimeCatalog runtimes, StreamDefinitionValidator definitionValidator) {
         this.ledger = ledger;
         this.seeder = seeder;
         this.actors = actors;
@@ -71,6 +81,8 @@ public class OfferWorkflowService {
         this.sourceExtractor = sourceExtractor;
         this.audits = audits;
         this.retrieval = retrieval;
+        this.runtimes = runtimes;
+        this.definitionValidator = definitionValidator;
     }
 
     @Transactional(readOnly = true)
@@ -108,7 +120,7 @@ public class OfferWorkflowService {
             ? "SELECT * FROM og_stream_versions ORDER BY stream_key, version_number DESC"
             : "SELECT * FROM og_stream_versions WHERE status=:status ORDER BY stream_key, version_number DESC";
         Map<String, ?> params = status == null || status.isBlank() ? Map.of() : Map.of("status", status);
-        return ledger.rows(sql, params).stream().map(ledger::payload).toList();
+        return ledger.rows(sql, params).stream().map(this::streamDefinitionProjection).toList();
     }
 
     @Transactional
@@ -127,11 +139,17 @@ public class OfferWorkflowService {
             Map<String, Object> payload = map(
                 "id", id.toString(), "streamKey", streamKey, "name", requiredText(request, "name"),
                 "description", request.get("description"), "versionNumber", 1, "predecessorId", null,
-                "status", "DRAFT", "definitionHash", null, "generationPolicyVersionId", null,
-                "replayPackageVersionId", null, "inputs", List.of(), "deliverables", List.of(), "gates", List.of(),
+                "status", "DRAFT", "definitionHash", null,
+                "generationPolicyVersionId", LedgerSeeder.POLICY_VERSION_ID.toString(),
+                "replayPackageVersionId", LedgerSeeder.REPLAY_PACKAGE_ID.toString(),
+                "inputs", studioInputs(), "deliverables", studioDeliverables(), "gates", studioGates(),
+                "draftRevision", 0L, "copiedFromVersionId", null, "schemaVersion", 2,
+                "canonicalFields", studioFields(), "templates", List.of(), "templateBindings", List.of(),
+                "calculations", List.of(), "webView", studioWebView(),
+                "generationRuntime", runtimes.resolve(null),
                 "publishedAt", null, "retiredAt", null);
             ledger.insert("og_stream_versions", id, Map.of("stream_key", streamKey, "version_number", 1,
-                "status", "DRAFT"), payload);
+                "status", "DRAFT", "draft_revision", 0L), payload);
             audit(actor, null, "CREATE_STREAM_DRAFT", "STREAM_VERSION", id, "SUCCEEDED", null,
                 Map.of("streamKey", streamKey), correlationId);
             return payload;
@@ -143,9 +161,12 @@ public class OfferWorkflowService {
                                                          UUID correlationId) {
         Actor actor = actors.current();
         requireRole(actor, "ADMIN", correlationId, "CREATE_STREAM_VERSION_DRAFT");
-        return idempotent(actor, key, "createStreamVersionDraft", request, correlationId, 201, () -> {
+        return idempotent(actor, key, "createStreamVersionDraft",
+            map("streamKey", streamKey, "request", request), correlationId, 201, () -> {
             UUID predecessorId = uuid(request.get("predecessorId"), "predecessorId");
-            Map<String, Object> predecessorRow = streamRow(predecessorId);
+            Map<String, Object> predecessorRow = ledger.requiredRow(
+                "SELECT * FROM og_stream_versions WHERE id=:id FOR UPDATE", Map.of("id", predecessorId),
+                "STREAM_VERSION_NOT_FOUND", "The stream version does not exist.");
             Map<String, Object> predecessor = ledger.payload(predecessorRow);
             if (!streamKey.equals(predecessor.get("streamKey"))) {
                 throw conflict("PREDECESSOR_STREAM_MISMATCH", "The predecessor belongs to another stream.");
@@ -160,10 +181,22 @@ public class OfferWorkflowService {
             payload.put("predecessorId", predecessorId.toString());
             payload.put("status", "DRAFT");
             payload.put("definitionHash", null);
+            payload.put("draftRevision", 0L);
+            payload.put("copiedFromVersionId", null);
+            initializeStudioDraft(payload);
             payload.put("publishedAt", null);
             payload.put("retiredAt", null);
             ledger.insert("og_stream_versions", id, map("stream_key", streamKey, "version_number", next,
-                "predecessor_id", predecessorId, "status", "DRAFT"), payload);
+                "predecessor_id", predecessorId, "status", "DRAFT", "draft_revision", 0L), payload);
+            for (Map<String, Object> ref : ledger.rows(
+                    "SELECT * FROM og_stream_version_template_refs WHERE stream_version_id=:id "
+                        + "ORDER BY created_at,id", Map.of("id", predecessorId))) {
+                UUID templateId = ledger.uuid(ref, "template_version_id");
+                ledger.insert("og_stream_version_template_refs", UUID.randomUUID(), map(
+                    "stream_version_id", id, "template_version_id", templateId, "purpose", ref.get("purpose")),
+                    map("streamVersionId", id.toString(), "templateVersionId", templateId.toString(),
+                        "purpose", ref.get("purpose"), "copiedFromVersionId", predecessorId.toString()));
+            }
             audit(actor, null, "CREATE_STREAM_VERSION_DRAFT", "STREAM_VERSION", id, "SUCCEEDED", null,
                 Map.of("predecessorId", predecessorId.toString()), correlationId);
             return payload;
@@ -175,10 +208,24 @@ public class OfferWorkflowService {
                                                  UUID correlationId) {
         Actor actor = actors.current();
         requireRole(actor, "ADMIN", correlationId, "UPDATE_STREAM_VERSION_DRAFT");
-        return idempotent(actor, key, "updateStreamVersionDraft", request, correlationId, 200, () -> {
-            Map<String, Object> row = streamRow(streamVersionId);
+        return idempotent(actor, key, "updateStreamVersionDraft",
+            map("streamVersionId", streamVersionId.toString(), "request", request), correlationId, 200, () -> {
+            Map<String, Object> row = ledger.requiredRow(
+                "SELECT * FROM og_stream_versions WHERE id=:id FOR UPDATE", Map.of("id", streamVersionId),
+                "STREAM_VERSION_NOT_FOUND", "The stream version does not exist.");
             requireState(String.valueOf(row.get("status")), Set.of("DRAFT"), "PUBLISHED_VERSION_IMMUTABLE",
                 "Only draft stream versions can be changed.");
+            long currentRevision = ((Number) row.get("draft_revision")).longValue();
+            Object requestedRevision = request.get("expectedDraftRevision");
+            if (!(requestedRevision instanceof Number expected) || expected.longValue() < 0
+                    || expected.doubleValue() != expected.longValue()) {
+                throw validation("EXPECTED_DRAFT_REVISION_REQUIRED",
+                    "expectedDraftRevision must be a non-negative integer.");
+            }
+            if (expected.longValue() != currentRevision) {
+                throw conflict("DRAFT_REVISION_STALE",
+                    "The stream draft changed. Reload it before saving.");
+            }
             Map<String, Object> payload = ledger.payload(row);
             payload.put("name", requiredText(request, "name"));
             payload.put("description", request.get("description"));
@@ -188,7 +235,25 @@ public class OfferWorkflowService {
             payload.put("inputs", requiredList(request, "inputs"));
             payload.put("deliverables", requiredList(request, "deliverables"));
             payload.put("gates", requiredList(request, "gates"));
-            ledger.update("og_stream_versions", streamVersionId, Map.of("status", "DRAFT"), payload);
+            if (request.containsKey("templates") && !Hashes.canonicalHash(payload.get("templates"))
+                    .equals(Hashes.canonicalHash(request.get("templates")))) {
+                throw validation("STREAM_TEMPLATES_READ_ONLY",
+                    "Template metadata is server-owned and cannot be changed through a draft update.");
+            }
+            if (Integer.valueOf(2).equals(payload.get("schemaVersion")) && request.containsKey("schemaVersion")
+                    && !Integer.valueOf(2).equals(request.get("schemaVersion"))) {
+                throw validation("STREAM_SCHEMA_DOWNGRADE_NOT_ALLOWED",
+                    "Schema-two stream drafts cannot be downgraded.");
+            }
+            copyIfPresent(request, payload, "schemaVersion", "canonicalFields", "templateBindings",
+                "calculations", "webView", "generationRuntime");
+            if (Integer.valueOf(2).equals(payload.get("schemaVersion"))) {
+                payload.put("generationRuntime", runtimes.resolve(payload.get("generationRuntime")));
+            }
+            long nextRevision = currentRevision + 1;
+            payload.put("draftRevision", nextRevision);
+            ledger.update("og_stream_versions", streamVersionId,
+                Map.of("status", "DRAFT", "draft_revision", nextRevision), payload);
             audit(actor, null, "UPDATE_STREAM_VERSION_DRAFT", "STREAM_VERSION", streamVersionId, "SUCCEEDED", null,
                 Map.of(), correlationId);
             return payload;
@@ -201,19 +266,26 @@ public class OfferWorkflowService {
         requireRole(actor, "ADMIN", correlationId, "PUBLISH_STREAM_VERSION");
         return idempotent(actor, key, "publishStreamVersion", Map.of("streamVersionId", streamVersionId),
             correlationId, 200, () -> {
-                Map<String, Object> row = streamRow(streamVersionId);
+                Map<String, Object> row = ledger.requiredRow(
+                    "SELECT * FROM og_stream_versions WHERE id=:id FOR UPDATE", Map.of("id", streamVersionId),
+                    "STREAM_VERSION_NOT_FOUND", "The stream version does not exist.");
                 requireState(String.valueOf(row.get("status")), Set.of("DRAFT"), "STREAM_NOT_DRAFT",
                     "Only a draft stream version can be published.");
                 Map<String, Object> payload = ledger.payload(row);
-                List<Map<String, String>> violations = validateStreamDefinition(payload);
-                if (!violations.isEmpty()) {
+                if (Integer.valueOf(2).equals(payload.get("schemaVersion"))) {
+                    payload.put("generationRuntime", runtimes.resolve(payload.get("generationRuntime")));
+                }
+                StreamDefinitionValidator.Validation validation = definitionValidator.validate(payload);
+                if (!validation.valid()) {
                     audits.recordRejected(actor, null, "PUBLISH_STREAM_VERSION", "STREAM_VERSION",
                         streamVersionId, "STREAM_DEFINITION_INVALID",
-                        Map.of("violationCount", violations.size()), correlationId);
+                        Map.of("violationCount", validation.issues().size()), correlationId);
                     throw new ApiProblemException(HttpStatus.UNPROCESSABLE_ENTITY,
                         "STREAM_DEFINITION_INVALID", "The stream definition is not publishable.",
-                        "Correct every listed definition field and retry with a new idempotency key.", violations);
+                        "Correct every listed definition field and retry with a new idempotency key.",
+                        problemViolations(validation));
                 }
+                payload.put("templates", definitionValidator.authoritativeTemplates(streamVersionId));
                 Map<String, Object> hashInput = new LinkedHashMap<>(payload);
                 hashInput.remove("definitionHash");
                 hashInput.remove("publishedAt");
@@ -226,7 +298,46 @@ public class OfferWorkflowService {
                 audit(actor, null, "PUBLISH_STREAM_VERSION", "STREAM_VERSION", streamVersionId, "SUCCEEDED", null,
                     Map.of("definitionHash", hash), correlationId);
                 return payload;
-            });
+        });
+    }
+
+    @Transactional
+    public Map<String, Object> validateStreamVersion(UUID streamVersionId, String key,
+                                                     Map<String, Object> request, UUID correlationId) {
+        Actor actor = actors.current();
+        requireRole(actor, "ADMIN", correlationId, "VALIDATE_STREAM_VERSION_DRAFT");
+        Map<String, Object> fingerprint = map("streamVersionId", streamVersionId.toString(), "request", request);
+        return idempotent(actor, key, "validateStreamVersionDraft", fingerprint, correlationId, 201, () -> {
+            Map<String, Object> row = ledger.requiredRow(
+                "SELECT * FROM og_stream_versions WHERE id=:id FOR UPDATE", Map.of("id", streamVersionId),
+                "STREAM_VERSION_NOT_FOUND", "The stream version does not exist.");
+            requireState(String.valueOf(row.get("status")), Set.of("DRAFT"), "STREAM_NOT_DRAFT",
+                "Only draft stream versions can be validated.");
+            Object expectedValue = request.get("expectedDraftRevision");
+            if (!(expectedValue instanceof Number expected) || expected.longValue() < 0
+                    || expected.doubleValue() != expected.longValue()) {
+                throw validation("EXPECTED_DRAFT_REVISION_REQUIRED",
+                    "expectedDraftRevision must be a non-negative integer.");
+            }
+            long draftRevision = ((Number) row.get("draft_revision")).longValue();
+            if (expected.longValue() != draftRevision) {
+                throw conflict("DRAFT_REVISION_STALE", "The stream draft changed. Reload it before validating.");
+            }
+            Map<String, Object> definition = streamDefinitionProjection(row);
+            if (Integer.valueOf(2).equals(definition.get("schemaVersion"))) {
+                definition.put("generationRuntime", runtimes.resolve(definition.get("generationRuntime")));
+            }
+            StreamDefinitionValidator.Validation validation = definitionValidator.validate(definition);
+            UUID validationId = UUID.randomUUID();
+            Map<String, Object> snapshot = map("id", validationId.toString(),
+                "streamVersionId", streamVersionId.toString(), "draftRevision", draftRevision,
+                "valid", validation.valid(), "configurationHash", Hashes.canonicalHash(definition),
+                "groups", validation.groups(), "validatedBy", actor.id().toString(),
+                "validatedAt", time.now().toString());
+            audit(actor, null, "VALIDATE_STREAM_VERSION_DRAFT", "STREAM_VERSION_VALIDATION", validationId,
+                "SUCCEEDED", null, map("validationSnapshot", snapshot), correlationId);
+            return snapshot;
+        });
     }
 
     @Transactional
@@ -234,7 +345,8 @@ public class OfferWorkflowService {
                                                    UUID correlationId) {
         Actor actor = actors.current();
         requireRole(actor, "ADMIN", correlationId, "RETIRE_STREAM_VERSION");
-        return idempotent(actor, key, "retireStreamVersion", request, correlationId, 200, () -> {
+        return idempotent(actor, key, "retireStreamVersion",
+            map("streamVersionId", streamVersionId.toString(), "request", request), correlationId, 200, () -> {
             requiredText(request, "reason");
             Map<String, Object> row = streamRow(streamVersionId);
             requireState(String.valueOf(row.get("status")), Set.of("PUBLISHED"), "STREAM_NOT_PUBLISHED",
@@ -310,7 +422,8 @@ public class OfferWorkflowService {
                                                      UUID correlationId) {
         Actor actor = actors.current();
         requireRole(actor, "ADMIN", correlationId, "REVOKE_ROLE_ASSIGNMENT");
-        return idempotent(actor, key, "revokeRoleAssignment", request, correlationId, 200, () -> {
+        return idempotent(actor, key, "revokeRoleAssignment",
+            map("assignmentId", assignmentId.toString(), "request", request), correlationId, 200, () -> {
             String reason = requiredText(request, "reason");
             Map<String, Object> row = ledger.requiredRow("SELECT * FROM og_role_assignments WHERE id=:id",
                 Map.of("id", assignmentId), "ROLE_ASSIGNMENT_NOT_FOUND", "The role assignment does not exist.");
@@ -545,7 +658,8 @@ public class OfferWorkflowService {
         } else {
             requireRole(actor, "REVIEWER", correlationId, "CREATE_FEEDBACK_GENERATION_ATTEMPT");
         }
-        return idempotent(actor, key, "createGenerationAttempt", request, correlationId, 202, () -> {
+        return idempotent(actor, key, "createGenerationAttempt",
+            map("offerId", offerId.toString(), "request", request), correlationId, 202, () -> {
             Map<String, Object> offerRow = offerRowForUpdate(offerId);
             String previousState = String.valueOf(offerRow.get("state"));
             if (!mandatorySourcesReady(offerRow)) {
@@ -575,12 +689,15 @@ public class OfferWorkflowService {
             RetrievalLedger.Snapshot retrievalSnapshot = retrieval.createSnapshot(offerId, policyVersionId,
                 sourceVersionIds, retrievalQuery(offerRow, base, feedbackIds), time.now());
             UUID requestedReplayPackage = nullableUuidValue(request.get("replayPackageVersionId"));
+            Map<String, Object> generationRuntime = Integer.valueOf(2).equals(stream.get("schemaVersion"))
+                ? runtimes.pinned(stream.get("generationRuntime")) : runtimes.resolve(null);
             Map<String, Object> inputEvidence = map("offerId", offerId.toString(), "streamVersionId",
                 stream.get("id"), "mode", mode, "baseRevisionId", baseRevisionId,
                 "feedbackIds", feedbackIds.stream().map(UUID::toString).toList(), "sources",
                 sources.stream().map(source -> Map.of("id", id(source, "id"), "sha256", source.get("sha256"))).toList(),
                 "retrievalSnapshotHash", retrievalSnapshot.snapshotHash(),
-                "embeddingModelKey", RetrievalLedger.MODEL_KEY);
+                "embeddingModelKey", RetrievalLedger.MODEL_KEY,
+                "runtimeHash", generationRuntime.get("configurationHash"));
             String inputHash = Hashes.canonicalHash(inputEvidence);
             UUID attemptId = UUID.randomUUID();
             Instant created = time.now();
@@ -590,6 +707,7 @@ public class OfferWorkflowService {
                 "retrievalSnapshotId", retrievalSnapshot.id().toString(),
                 "retrievalSnapshot", retrievalSnapshot.payload(),
                 "promptVersionId", PROMPT_VERSION.toString(), "skillVersionId", SKILL_VERSION.toString(),
+                "generationRuntime", generationRuntime,
                 "replayPackageVersionId", "REPLAY".equals(mode)
                     ? String.valueOf(stream.get("replayPackageVersionId")) : null,
                 "provider", null, "model", null, "inputHash", inputHash, "outputHash", null,
@@ -668,8 +786,19 @@ public class OfferWorkflowService {
                 generatedText = replayText(offer, chunks, base, feedbackIds);
             } else {
                 executionControl.checkpoint("LIVE_AI");
-                LiveGenerationClient.LiveResult live = liveClient.generate(livePrompt(offer, chunks, base,
-                    feedbackIds));
+                Map<String, Object> generationRuntime = attempt.get("generationRuntime") instanceof Map<?, ?> runtime
+                    ? (Integer.valueOf(2).equals(stream.get("schemaVersion"))
+                        ? runtimes.pinned(runtime) : stringMap(runtime))
+                    : (Integer.valueOf(2).equals(stream.get("schemaVersion"))
+                        ? runtimes.pinned(stream.get("generationRuntime")) : runtimes.resolve(null));
+                String prompt = Integer.valueOf(2).equals(stream.get("schemaVersion"))
+                    ? configuredLivePrompt(offer, stream, chunks, base, feedbackIds)
+                    : livePrompt(offer, chunks, base, feedbackIds);
+                LiveGenerationClient.LiveResult live = liveClient.generate(prompt, generationRuntime);
+                if (!String.valueOf(generationRuntime.get("provider")).equals(live.provider())
+                        || !String.valueOf(generationRuntime.get("model")).equals(live.model())) {
+                    throw LiveGenerationException.invalidOutput();
+                }
                 generatedText = live.content();
                 attempt.put("provider", live.provider());
                 attempt.put("model", live.model());
@@ -742,32 +871,338 @@ public class OfferWorkflowService {
                                                     UUID correlationId) {
         Actor actor = actors.current();
         requireRole(actor, "AUTHOR", correlationId, "CREATE_MANUAL_REVISION");
-        return idempotent(actor, key, "createManualRevision", request, correlationId, 201, () -> {
+        return idempotent(actor, key, "createManualRevision",
+            map("baseRevisionId", baseRevisionId.toString(), "request", request), correlationId, 201, () -> {
             Map<String, Object> baseRow = revisionRow(baseRevisionId);
             UUID offerId = ledger.uuid(baseRow, "offer_id");
             UUID expected = uuid(request.get("expectedActiveRevisionId"), "expectedActiveRevisionId");
             Map<String, Object> lockedOffer = offerRowForUpdate(offerId);
             assertActiveRevision(lockedOffer, expected);
-            requiredText(request, "reason");
+            String reason = requiredText(request, "reason");
             Object normalized = request.get("normalizedContent");
-            if (!(normalized instanceof Map<?, ?>)) {
+            if (!(normalized instanceof Map<?, ?> requestedContent)) {
                 throw validation("NORMALIZED_CONTENT_REQUIRED", "normalizedContent must be an object.");
             }
+            Map<String, Object> basePayload = ledger.payload(baseRow);
+            int schemaVersion = basePayload.get("schemaVersion") instanceof Number value ? value.intValue() : 1;
             int number = nextRevisionNumber(offerId);
             UUID revisionId = UUID.randomUUID();
-            String contentHash = Hashes.canonicalHash(normalized);
+            ManualRevisionProjection projection;
+            if (schemaVersion >= 2) {
+                if (!baseRevisionId.equals(expected)) {
+                    throw conflict("MANUAL_BASE_NOT_ACTIVE",
+                        "Manual corrections must start from the active revision.");
+                }
+                projection = projectConfiguredManualRevision(basePayload, streamForOffer(lockedOffer),
+                    stringMap(requestedContent));
+            } else {
+                projection = new ManualRevisionProjection(stringMap(requestedContent), List.of(), 0,
+                    List.of(), List.of(), List.of());
+            }
+            String contentHash = Hashes.canonicalHash(projection.normalizedContent());
             Map<String, Object> payload = map("id", revisionId.toString(), "offerId", offerId.toString(),
                 "parentRevisionId", baseRevisionId.toString(), "revisionNumber", number, "origin", "MANUAL",
-                "status", "CANDIDATE", "contentHash", contentHash, "unsupportedCount", 0,
-                "createdAt", time.now().toString(), "createdBy", actor.id().toString(), "schemaVersion", 1,
-                "normalizedContent", normalized, "contentUnits", List.of());
+                "status", "CANDIDATE", "contentHash", contentHash,
+                "unsupportedCount", projection.unsupportedCount(),
+                "createdAt", time.now().toString(), "createdBy", actor.id().toString(), "schemaVersion", schemaVersion,
+                "normalizedContent", projection.normalizedContent(), "contentUnits", projection.contentUnits(),
+                "changeReason", reason, "changedFieldKeys", projection.changedFieldKeys(),
+                "affectedSectionKeys", projection.affectedSectionKeys(),
+                "removedCitationIds", projection.removedCitationIds());
             ledger.insert("og_revisions", revisionId, map("offer_id", offerId, "parent_revision_id", baseRevisionId,
                 "revision_number", number, "status", "CANDIDATE", "created_by", actor.id(),
                 "content_hash", contentHash), payload);
             audit(actor, offerId, "CREATE_MANUAL_REVISION", "REVISION", revisionId, "SUCCEEDED", null,
-                Map.of("reason", request.get("reason"), "baseRevisionId", baseRevisionId.toString()), correlationId);
+                map("reason", reason, "baseRevisionId", baseRevisionId.toString(),
+                    "changedFieldKeys", projection.changedFieldKeys(),
+                    "affectedSectionKeys", projection.affectedSectionKeys(),
+                    "removedCitationIds", projection.removedCitationIds(),
+                    "baseContentHash", basePayload.get("contentHash"), "resultContentHash", contentHash),
+                correlationId);
             return payload;
         });
+    }
+
+    private ManualRevisionProjection projectConfiguredManualRevision(Map<String, Object> baseRevision,
+                                                                      Map<String, Object> stream,
+                                                                      Map<String, Object> requestedContent) {
+        Map<String, Object> baseContent = object(baseRevision.get("normalizedContent"),
+            "The base revision has no canonical content.");
+        Map<String, Object> baseFields = object(baseContent.get("fields"),
+            "The base revision has no canonical fields.");
+        Map<String, Object> requestedFields = object(requestedContent.get("fields"),
+            "normalizedContent.fields must be an object.");
+        validateManualDocumentShape(baseContent, requestedContent, requestedFields);
+
+        Map<String, Map<String, Object>> definitions = requiredList(stream, "canonicalFields").stream()
+            .collect(java.util.stream.Collectors.toMap(field -> String.valueOf(field.get("key")), field -> field,
+                (left, right) -> left, LinkedHashMap::new));
+        if (!baseFields.keySet().equals(requestedFields.keySet())) {
+            throw validation("MANUAL_FIELD_SET_INVALID",
+                "Manual corrections cannot add, remove, or rename canonical fields.");
+        }
+        if (!definitions.keySet().equals(baseFields.keySet())) {
+            throw validation("MANUAL_BASE_EVIDENCE_INVALID",
+                "The base revision fields do not match its pinned stream definition.");
+        }
+
+        Map<String, Object> validatedFields = new LinkedHashMap<>(baseFields);
+        Set<String> requestedChanges = new LinkedHashSet<>();
+        for (Map.Entry<String, Object> entry : requestedFields.entrySet()) {
+            if (sameCanonicalValue(baseFields.get(entry.getKey()), entry.getValue())) {
+                continue;
+            }
+            Map<String, Object> definition = definitions.get(entry.getKey());
+            String type = String.valueOf(definition.get("dataType"));
+            if (entry.getValue() instanceof Map<?, ?> || entry.getValue() instanceof Collection<?>
+                    || Set.of("LIST", "TABLE").contains(type)) {
+                throw validation("MANUAL_COMPLEX_FIELD_NOT_EDITABLE",
+                    "List and table fields must be regenerated through reviewer feedback.");
+            }
+            if ("CALCULATED".equals(definition.get("sourcePolicy"))) {
+                throw validation("MANUAL_CALCULATED_FIELD_NOT_EDITABLE",
+                    "Calculated fields are derived from their configured inputs and cannot be edited directly.");
+            }
+            Object value;
+            try {
+                value = coerceTypedValue(type, entry.getValue());
+            } catch (RuntimeException exception) {
+                throw validation("MANUAL_FIELD_TYPE_INVALID",
+                    "The value for " + entry.getKey() + " does not match its configured type.");
+            }
+            if (Boolean.TRUE.equals(definition.get("required")) && value instanceof String text && text.isBlank()) {
+                throw validation("MANUAL_REQUIRED_FIELD_BLANK",
+                    "Required canonical fields cannot be blank.");
+            }
+            validatedFields.put(entry.getKey(), value);
+            requestedChanges.add(entry.getKey());
+        }
+        if (requestedChanges.isEmpty()) {
+            throw validation("MANUAL_REVISION_NO_CHANGES",
+                "Change at least one canonical field before creating a manual revision.");
+        }
+
+        List<Map<String, Object>> baseUnits = requiredList(baseRevision, "contentUnits");
+        Map<String, Map<String, Object>> baseUnitsByKey = baseUnits.stream().collect(
+            java.util.stream.Collectors.toMap(unit -> String.valueOf(unit.get("stableKey")), unit -> unit,
+                (left, right) -> left, LinkedHashMap::new));
+        Map<String, List<Map<String, Object>>> fieldCitations = fieldCitations(stream, baseUnitsByKey);
+        Map<String, FieldResolution> resolved = new LinkedHashMap<>();
+        definitions.forEach((fieldKey, definition) -> resolved.put(fieldKey,
+            new FieldResolution(validatedFields.get(fieldKey), fieldCitations.getOrDefault(fieldKey, List.of()))));
+
+        Set<String> affectedCalculated = affectedCalculatedFields(stream, requestedChanges);
+        affectedCalculated.forEach(field -> resolved.put(field, FieldResolution.empty()));
+        List<String> calculationBlockers = new ArrayList<>();
+        evaluateCalculations(stream, definitions, resolved, false, UUID.randomUUID().toString(), calculationBlockers);
+        if (!calculationBlockers.isEmpty()) {
+            throw validation("MANUAL_CALCULATION_FAILED",
+                "The configured calculations could not be recomputed from the corrected values.");
+        }
+        affectedCalculated.forEach(field -> {
+            FieldResolution result = resolved.get(field);
+            if (result != null) {
+                resolved.put(field, new FieldResolution(result.value(), List.of()));
+            }
+        });
+
+        Map<String, Object> finalFields = new LinkedHashMap<>();
+        definitions.keySet().forEach(field -> finalFields.put(field, resolved.get(field).value()));
+        Set<String> changedFields = new LinkedHashSet<>();
+        finalFields.forEach((field, value) -> {
+            if (!sameCanonicalValue(baseFields.get(field), value)) {
+                changedFields.add(field);
+            }
+        });
+        changedFields.addAll(requestedChanges);
+
+        List<Map<String, Object>> sectionDefinitions = new ArrayList<>(requiredList(
+            object(stream.get("webView"), "The pinned stream has no web view."), "sections"));
+        sectionDefinitions.sort(java.util.Comparator.comparingInt(section -> number(section.get("displayOrder"))));
+        List<Map<String, Object>> normalizedSections = new ArrayList<>();
+        List<Map<String, Object>> contentUnits = new ArrayList<>();
+        Set<String> sectionKeys = new LinkedHashSet<>();
+        Set<String> representedChanges = new LinkedHashSet<>();
+        List<String> affectedSections = new ArrayList<>();
+        List<String> removedCitationIds = new ArrayList<>();
+
+        for (Map<String, Object> section : sectionDefinitions) {
+            String stableKey = String.valueOf(section.get("key"));
+            sectionKeys.add(stableKey);
+            List<String> fieldKeys = stringList(section.get("fieldKeys"));
+            Map<String, Object> values = new LinkedHashMap<>();
+            fieldKeys.forEach(field -> values.put(field, finalFields.get(field)));
+            boolean affected = fieldKeys.stream().anyMatch(changedFields::contains);
+            if (affected) {
+                affectedSections.add(stableKey);
+                representedChanges.addAll(fieldKeys.stream().filter(changedFields::contains).toList());
+            }
+            Map<String, Object> baseUnit = baseUnitsByKey.get(stableKey);
+            if (baseUnit == null) {
+                throw validation("MANUAL_BASE_EVIDENCE_INVALID",
+                    "The base revision is missing evidence for configured section " + stableKey + ".");
+            }
+            List<Map<String, Object>> citations = affected ? List.of() : collectUnitCitations(baseUnit);
+            if (affected) {
+                collectUnitCitations(baseUnit).stream().map(item -> String.valueOf(item.get("id")))
+                    .forEach(removedCitationIds::add);
+            }
+            String component = String.valueOf(section.get("componentType"));
+            normalizedSections.add(map("key", stableKey, "title", section.get("title"),
+                "componentType", component, "fields", values, "citations", citations));
+            contentUnits.add(map("id", baseUnit.get("id"), "stableKey", stableKey,
+                "unitType", baseUnit.get("unitType"), "content", map("title", section.get("title"),
+                    "componentType", component, "fields", values),
+                "supportStatus", affected ? "UNSUPPORTED" : baseUnit.get("supportStatus"),
+                "citations", citations));
+        }
+
+        for (Map<String, Object> unit : baseUnits) {
+            if (!sectionKeys.contains(String.valueOf(unit.get("stableKey")))) {
+                contentUnits.add(deepCopy(unit));
+            }
+        }
+        for (String field : changedFields) {
+            if (representedChanges.contains(field)) {
+                continue;
+            }
+            String stableKey = "manual_field_" + field;
+            Map<String, Object> existing = baseUnitsByKey.get(stableKey);
+            Map<String, Object> definition = definitions.get(field);
+            contentUnits.removeIf(unit -> stableKey.equals(unit.get("stableKey")));
+            contentUnits.add(map("id", existing == null ? UUID.randomUUID().toString() : existing.get("id"),
+                "stableKey", stableKey, "unitType", "FIELD", "content", map(
+                    "title", definition.get("label"), "componentType", "KEY_VALUE",
+                    "fields", map(field, finalFields.get(field))),
+                "supportStatus", "UNSUPPORTED", "citations", List.of()));
+        }
+
+        Map<String, Object> normalizedContent = deepCopy(baseContent);
+        normalizedContent.put("fields", finalFields);
+        normalizedContent.put("sections", normalizedSections);
+        int unsupportedCount = (int) contentUnits.stream()
+            .filter(unit -> "UNSUPPORTED".equals(unit.get("supportStatus"))).count();
+        return new ManualRevisionProjection(normalizedContent, List.copyOf(contentUnits), unsupportedCount,
+            List.copyOf(changedFields), List.copyOf(affectedSections), removedCitationIds.stream().distinct().toList());
+    }
+
+    private void validateManualDocumentShape(Map<String, Object> baseContent,
+                                             Map<String, Object> requestedContent,
+                                             Map<String, Object> requestedFields) {
+        if (!baseContent.keySet().equals(requestedContent.keySet())) {
+            throw validation("MANUAL_STRUCTURE_IMMUTABLE",
+                "Manual corrections cannot add or remove normalized-content properties.");
+        }
+        for (String key : baseContent.keySet()) {
+            if (!Set.of("fields", "sections").contains(key)
+                    && !sameCanonicalValue(baseContent.get(key), requestedContent.get(key))) {
+                throw validation("MANUAL_STRUCTURE_IMMUTABLE",
+                    "Manual corrections cannot change " + key + ".");
+            }
+        }
+        List<Map<String, Object>> baseSections = requiredList(baseContent, "sections");
+        List<Map<String, Object>> requestedSections = requiredList(requestedContent, "sections");
+        if (baseSections.size() != requestedSections.size()) {
+            throw validation("MANUAL_STRUCTURE_IMMUTABLE",
+                "Manual corrections cannot add or remove web sections.");
+        }
+        for (int index = 0; index < baseSections.size(); index++) {
+            Map<String, Object> baseSection = baseSections.get(index);
+            Map<String, Object> requestedSection = requestedSections.get(index);
+            if (!baseSection.keySet().equals(requestedSection.keySet())) {
+                throw validation("MANUAL_STRUCTURE_IMMUTABLE",
+                    "Manual corrections cannot change web section structure.");
+            }
+            for (String key : baseSection.keySet()) {
+                if (!"fields".equals(key)
+                        && !sameCanonicalValue(baseSection.get(key), requestedSection.get(key))) {
+                    throw validation("MANUAL_STRUCTURE_IMMUTABLE",
+                        "Manual corrections cannot change web section metadata or citations.");
+                }
+            }
+            Map<String, Object> baseSectionFields = object(baseSection.get("fields"),
+                "The base revision has an invalid web section projection.");
+            Map<String, Object> requestedSectionFields = object(requestedSection.get("fields"),
+                "Every web section must retain its projected fields.");
+            if (!baseSectionFields.keySet().equals(requestedSectionFields.keySet())) {
+                throw validation("MANUAL_STRUCTURE_IMMUTABLE",
+                    "Manual corrections cannot change the fields assigned to a web section.");
+            }
+            for (String field : requestedSectionFields.keySet()) {
+                if (!requestedFields.containsKey(field)
+                        || !sameCanonicalValue(requestedFields.get(field), requestedSectionFields.get(field))) {
+                    throw validation("MANUAL_SECTION_PROJECTION_INVALID",
+                        "Web section field values must match their canonical field values.");
+                }
+            }
+        }
+    }
+
+    private Map<String, List<Map<String, Object>>> fieldCitations(
+            Map<String, Object> stream, Map<String, Map<String, Object>> baseUnitsByKey) {
+        Map<String, List<Map<String, Object>>> result = new LinkedHashMap<>();
+        Map<String, Object> webView = object(stream.get("webView"), "The pinned stream has no web view.");
+        for (Map<String, Object> section : requiredList(webView, "sections")) {
+            Map<String, Object> unit = baseUnitsByKey.get(String.valueOf(section.get("key")));
+            List<Map<String, Object>> citations = unit == null ? List.of() : collectUnitCitations(unit);
+            for (String field : stringList(section.get("fieldKeys"))) {
+                result.merge(field, citations, (left, right) -> mergeCitations(List.of(left, right)));
+            }
+        }
+        return result;
+    }
+
+    private Set<String> affectedCalculatedFields(Map<String, Object> stream, Set<String> changedFields) {
+        List<Map<String, Object>> calculations = requiredList(stream, "calculations");
+        Set<String> affected = new LinkedHashSet<>(changedFields);
+        boolean changed;
+        do {
+            changed = false;
+            for (Map<String, Object> calculation : calculations) {
+                String output = String.valueOf(calculation.get("outputFieldKey"));
+                if (!affected.contains(output)
+                        && expressionReferencesAny(object(calculation.get("expression"),
+                            "A pinned calculation expression is invalid."), affected)) {
+                    changed |= affected.add(output);
+                }
+            }
+        } while (changed);
+        affected.removeAll(changedFields);
+        return affected;
+    }
+
+    private boolean expressionReferencesAny(Map<String, Object> expression, Set<String> fieldKeys) {
+        if (fieldKeys.contains(String.valueOf(expression.get("fieldKey")))) {
+            return true;
+        }
+        Object operands = expression.get("operands");
+        if (!(operands instanceof Collection<?> collection)) {
+            return false;
+        }
+        return collection.stream().filter(Map.class::isInstance).map(Map.class::cast)
+            .map(this::stringMap).anyMatch(operand -> expressionReferencesAny(operand, fieldKeys));
+    }
+
+    private List<String> stringList(Object value) {
+        if (!(value instanceof Collection<?> collection)) {
+            throw validation("MANUAL_BASE_EVIDENCE_INVALID", "A configured field list is invalid.");
+        }
+        return collection.stream().map(String::valueOf).toList();
+    }
+
+    private Map<String, Object> object(Object value, String detail) {
+        if (!(value instanceof Map<?, ?> map)) {
+            throw validation("MANUAL_BASE_EVIDENCE_INVALID", detail);
+        }
+        return stringMap(map);
+    }
+
+    private boolean sameCanonicalValue(Object left, Object right) {
+        return Hashes.canonicalHash(map("value", left)).equals(Hashes.canonicalHash(map("value", right)));
+    }
+
+    private Map<String, Object> deepCopy(Map<String, Object> value) {
+        return ledger.parseJson(ledger.json(value));
     }
 
     @Transactional(readOnly = true)
@@ -783,7 +1218,8 @@ public class OfferWorkflowService {
                                               UUID correlationId) {
         Actor actor = actors.current();
         requireRole(actor, "REVIEWER", correlationId, "CREATE_FEEDBACK");
-        return idempotent(actor, key, "createFeedback", request, correlationId, 201, () -> {
+        return idempotent(actor, key, "createFeedback",
+            map("revisionId", revisionId.toString(), "request", request), correlationId, 201, () -> {
             Map<String, Object> revision = revisionRow(revisionId);
             UUID offerId = ledger.uuid(revision, "offer_id");
             String category = requiredEnum(request, "category", Set.of("ACCURACY", "COMPLETENESS", "COMPLIANCE",
@@ -842,7 +1278,9 @@ public class OfferWorkflowService {
                                               UUID correlationId) {
         Actor actor = actors.current();
         requireRole(actor, "REVIEWER", correlationId, "DECIDE_REVISION");
-        return idempotent(actor, key, "decideRevision", request, correlationId, 201, () -> {
+        return idempotent(actor, key, "decideRevision",
+            map("candidateRevisionId", candidateRevisionId.toString(), "request", request),
+            correlationId, 201, () -> {
             Map<String, Object> candidateRow = revisionRow(candidateRevisionId);
             UUID offerId = ledger.uuid(candidateRow, "offer_id");
             Map<String, Object> offer = offerRowForUpdate(offerId);
@@ -1000,7 +1438,8 @@ public class OfferWorkflowService {
                                                UUID correlationId) {
         Actor actor = actors.current();
         requireAnyRole(actor, Set.of("REVIEWER", "APPROVER"), correlationId, "ACKNOWLEDGE_ADVISORY_GATE");
-        return idempotent(actor, key, "acknowledgeAdvisoryGate", request, correlationId, 201, () -> {
+        return idempotent(actor, key, "acknowledgeAdvisoryGate",
+            map("gateResultId", gateResultId.toString(), "request", request), correlationId, 201, () -> {
             String reason = requiredText(request, "reason");
             Map<String, Object> resultRow = ledger.requiredRow("SELECT * FROM og_gate_results WHERE id=:id",
                 Map.of("id", gateResultId), "GATE_RESULT_NOT_FOUND", "The gate result does not exist.");
@@ -1038,7 +1477,8 @@ public class OfferWorkflowService {
                                                        UUID correlationId) {
         Actor actor = actors.current();
         requireRole(actor, "APPROVER", correlationId, "CREATE_APPROVAL_DECISION");
-        return idempotent(actor, key, "createApprovalDecision", request, correlationId, 201, () -> {
+        return idempotent(actor, key, "createApprovalDecision",
+            map("revisionId", revisionId.toString(), "request", request), correlationId, 201, () -> {
             Map<String, Object> revisionRow = revisionRow(revisionId);
             UUID offerId = ledger.uuid(revisionRow, "offer_id");
             Map<String, Object> offer = offerRowForUpdate(offerId);
@@ -1090,7 +1530,8 @@ public class OfferWorkflowService {
                                                    UUID correlationId) {
         Actor actor = actors.current();
         requireRole(actor, "APPROVER", correlationId, "CREATE_EXPORT_ATTEMPT");
-        return idempotent(actor, key, "createExportAttempt", request, correlationId, 202, () -> {
+        return idempotent(actor, key, "createExportAttempt",
+            map("revisionId", revisionId.toString(), "request", request), correlationId, 202, () -> {
             Map<String, Object> revisionRow = revisionRow(revisionId);
             UUID offerId = ledger.uuid(revisionRow, "offer_id");
             Map<String, Object> offer = offerRowForUpdate(offerId);
@@ -1165,11 +1606,11 @@ public class OfferWorkflowService {
         String completedManifestSha256 = null;
         String projectedCompletedAt = null;
         for (String kind : List.of("DOCX", "XLSX")) {
+            TemplateSelection template = templateSelection(stream, kind);
             UUID assetId = UUID.randomUUID();
             Map<String, Object> asset = map("id", assetId.toString(), "kind", kind, "status", "PENDING",
                 "fileName", null, "mediaType", null, "sizeBytes", null, "sha256", null,
-                "rendererVersion", null, "templateVersionId", "DOCX".equals(kind)
-                    ? LedgerSeeder.DOCX_TEMPLATE_ID.toString() : LedgerSeeder.XLSX_TEMPLATE_ID.toString(),
+                "rendererVersion", null, "templateVersionId", template.id().toString(),
                 "failureCode", null, "failureMessage", null);
             ledger.insert("og_export_assets", assetId, Map.of("export_attempt_id", attemptId,
                 "offer_id", offerId, "kind", kind, "status", "PENDING"), asset);
@@ -1177,6 +1618,7 @@ public class OfferWorkflowService {
                 executionControl.checkpoint("RENDER_" + kind);
                 Map<String, Object> renderRequest = new LinkedHashMap<>(resolved);
                 renderRequest.put("deliverableKind", kind);
+                renderRequest.put("template", template.rendererIdentity());
                 renderRequest.put("payloadSha256", Hashes.canonicalHash(renderRequest));
                 RenderClient.RenderedAsset rendered = renderer.render(kind, renderRequest, correlationId);
                 String objectKey = "offers/" + offerId + "/exports/" + attemptId + "/" + rendered.fileName();
@@ -1603,6 +2045,80 @@ public class OfferWorkflowService {
         ledger.update("og_offers", offerId, columns, offer);
     }
 
+    private Map<String, Object> streamDefinitionProjection(Map<String, Object> row) {
+        Map<String, Object> payload = ledger.payload(row);
+        payload.put("status", String.valueOf(row.get("status")));
+        payload.put("draftRevision", ((Number) row.get("draft_revision")).longValue());
+        payload.put("copiedFromVersionId", row.get("copied_from_version_id") == null
+            ? null : id(row, "copied_from_version_id"));
+        return payload;
+    }
+
+    private void initializeStudioDraft(Map<String, Object> payload) {
+        boolean predecessorWasStudio = Integer.valueOf(2).equals(payload.get("schemaVersion"));
+        payload.put("schemaVersion", 2);
+        payload.putIfAbsent("canonicalFields", studioFields());
+        payload.putIfAbsent("templates", List.of());
+        payload.putIfAbsent("templateBindings", List.of());
+        payload.putIfAbsent("calculations", List.of());
+        payload.putIfAbsent("webView", studioWebView());
+        payload.putIfAbsent("generationRuntime", runtimes.resolve(null));
+        if (payload.get("generationPolicyVersionId") == null) {
+            payload.put("generationPolicyVersionId", LedgerSeeder.POLICY_VERSION_ID.toString());
+        }
+        if (payload.get("replayPackageVersionId") == null) {
+            payload.put("replayPackageVersionId", LedgerSeeder.REPLAY_PACKAGE_ID.toString());
+        }
+        if (!(payload.get("inputs") instanceof Collection<?> inputs) || inputs.isEmpty()) {
+            payload.put("inputs", studioInputs());
+        }
+        if (!predecessorWasStudio || !(payload.get("deliverables") instanceof Collection<?> deliverables)
+                || deliverables.isEmpty()) {
+            payload.put("deliverables", studioDeliverables());
+        }
+        if (!(payload.get("gates") instanceof Collection<?> gates) || gates.isEmpty()) {
+            payload.put("gates", studioGates());
+        }
+    }
+
+    private void copyIfPresent(Map<String, Object> source, Map<String, Object> target, String... fields) {
+        for (String field : fields) {
+            if (source.containsKey(field)) {
+                target.put(field, source.get(field));
+            }
+        }
+    }
+
+    private List<Map<String, Object>> studioInputs() {
+        return List.of(Map.of("key", "requirements", "name", "Customer requirements", "required", true,
+            "acceptedMediaTypes", List.of("text/plain", "text/markdown", "application/pdf",
+                SourceExtractor.DOCX, SourceExtractor.XLSX), "maxSizeBytes", 26_214_400));
+    }
+
+    private List<Map<String, Object>> studioDeliverables() {
+        return List.of(
+            Map.of("key", "web_offer", "kind", "WEB_OFFER", "required", true),
+            map("key", "offer_docx", "kind", "DOCX", "required", true, "templateVersionId", null),
+            map("key", "pricing_xlsx", "kind", "XLSX", "required", true, "templateVersionId", null),
+            Map.of("key", "traceability_manifest", "kind", "TRACEABILITY_MANIFEST", "required", true));
+    }
+
+    private List<Map<String, Object>> studioGates() {
+        return List.of(Map.of("key", "source_grounding", "name", "Source grounding", "severity", "BLOCKING",
+            "ruleType", "NO_UNSUPPORTED_CONTENT", "ruleConfig", Map.of()));
+    }
+
+    private List<Map<String, Object>> studioFields() {
+        return List.of(Map.of("key", "executive_summary", "label", "Executive summary", "dataType", "TEXT",
+            "required", true, "sourcePolicy", "SOURCE_REQUIRED"));
+    }
+
+    private Map<String, Object> studioWebView() {
+        return Map.of("key", "offer", "name", "Offer", "sections", List.of(Map.of("key", "summary",
+            "title", "Executive summary", "componentType", "RICH_TEXT",
+            "fieldKeys", List.of("executive_summary"), "displayOrder", 0)));
+    }
+
     private boolean mandatorySourcesReady(Map<String, Object> offerRow) {
         Map<String, Object> stream = streamForOffer(offerRow);
         Map<String, List<String>> latestStatuses = new LinkedHashMap<>();
@@ -1622,146 +2138,11 @@ public class OfferWorkflowService {
         return ledger.rows("SELECT * FROM (SELECT source.*, ROW_NUMBER() OVER ("
                 + "PARTITION BY source_resource_id ORDER BY version_number DESC, created_at DESC, id DESC) AS rank "
                 + "FROM og_source_versions source WHERE offer_id=:offerId) current_source "
-                + "WHERE rank=1 ORDER BY created_at, id", Map.of("offerId", offerId));
-    }
-
-    private List<Map<String, String>> validateStreamDefinition(Map<String, Object> stream) {
-        List<Map<String, String>> violations = new ArrayList<>();
-        if (blank(stream.get("name"))) {
-            violation(violations, "name", "A stream name is required.");
-        }
-        if (!uuidReference(stream.get("generationPolicyVersionId"))) {
-            violation(violations, "generationPolicyVersionId", "A valid generation policy version is required.");
-        }
-        if (!uuidReference(stream.get("replayPackageVersionId"))) {
-            violation(violations, "replayPackageVersionId", "A valid replay package version is required.");
-        }
-
-        List<Map<String, Object>> inputs = definitionItems(stream.get("inputs"), "inputs", violations);
-        if (inputs.isEmpty()) {
-            violation(violations, "inputs", "At least one source input is required.");
-        }
-        boolean requiredInput = false;
-        for (int index = 0; index < inputs.size(); index++) {
-            Map<String, Object> input = inputs.get(index);
-            String field = "inputs[" + index + "]";
-            if (blank(input.get("key"))) {
-                violation(violations, field + ".key", "An input key is required.");
-            }
-            if (blank(input.get("name"))) {
-                violation(violations, field + ".name", "An input name is required.");
-            }
-            if (!(input.get("acceptedMediaTypes") instanceof Collection<?> accepted) || accepted.isEmpty()) {
-                violation(violations, field + ".acceptedMediaTypes", "At least one accepted media type is required.");
-            }
-            if (!(input.get("maxSizeBytes") instanceof Number maximum) || maximum.longValue() <= 0) {
-                violation(violations, field + ".maxSizeBytes", "A positive source size limit is required.");
-            }
-            requiredInput |= Boolean.TRUE.equals(input.get("required"));
-        }
-        if (!inputs.isEmpty() && !requiredInput) {
-            violation(violations, "inputs", "At least one source input must be required.");
-        }
-
-        List<Map<String, Object>> deliverables = definitionItems(stream.get("deliverables"), "deliverables",
-            violations);
-        if (deliverables.isEmpty()) {
-            violation(violations, "deliverables", "At least one deliverable is required.");
-        }
-        Set<String> requiredKinds = Set.of("WEB_OFFER", "DOCX", "XLSX", "TRACEABILITY_MANIFEST");
-        for (String kind : requiredKinds.stream().sorted().toList()) {
-            List<Map<String, Object>> matching = deliverables.stream()
-                .filter(deliverable -> kind.equals(String.valueOf(deliverable.get("kind")))).toList();
-            if (matching.isEmpty()) {
-                violation(violations, "deliverables." + kind,
-                    "The " + kind + " deliverable is required for the first stream.");
-                continue;
-            }
-            if (matching.size() > 1) {
-                violation(violations, "deliverables." + kind, "A deliverable kind may only be defined once.");
-            }
-            Map<String, Object> deliverable = matching.get(0);
-            if (!Boolean.TRUE.equals(deliverable.get("required"))) {
-                violation(violations, "deliverables." + kind + ".required",
-                    "This deliverable must be required.");
-            }
-            if (("DOCX".equals(kind) || "XLSX".equals(kind))
-                    && !uuidReference(deliverable.get("templateVersionId"))) {
-                violation(violations, "deliverables." + kind + ".templateVersionId",
-                    "A valid template version is required.");
-            }
-        }
-        for (int index = 0; index < deliverables.size(); index++) {
-            if (blank(deliverables.get(index).get("key"))) {
-                violation(violations, "deliverables[" + index + "].key", "A deliverable key is required.");
-            }
-        }
-
-        List<Map<String, Object>> gates = definitionItems(stream.get("gates"), "gates", violations);
-        if (gates.isEmpty()) {
-            violation(violations, "gates", "At least one gate is required.");
-        }
-        boolean blockingGate = false;
-        for (int index = 0; index < gates.size(); index++) {
-            Map<String, Object> gate = gates.get(index);
-            String field = "gates[" + index + "]";
-            if (blank(gate.get("key"))) {
-                violation(violations, field + ".key", "A gate key is required.");
-            }
-            if (blank(gate.get("name"))) {
-                violation(violations, field + ".name", "A gate name is required.");
-            }
-            String severity = String.valueOf(gate.get("severity"));
-            if (!Set.of("BLOCKING", "ADVISORY").contains(severity)) {
-                violation(violations, field + ".severity", "Gate severity must be BLOCKING or ADVISORY.");
-            }
-            blockingGate |= "BLOCKING".equals(severity);
-            if (blank(gate.get("ruleType"))) {
-                violation(violations, field + ".ruleType", "A gate rule type is required.");
-            }
-        }
-        if (!gates.isEmpty() && !blockingGate) {
-            violation(violations, "gates", "At least one blocking gate is required.");
-        }
-        return violations;
-    }
-
-    private List<Map<String, Object>> definitionItems(Object value, String field,
-                                                       List<Map<String, String>> violations) {
-        if (!(value instanceof Collection<?> collection)) {
-            return List.of();
-        }
-        List<Map<String, Object>> result = new ArrayList<>();
-        int index = 0;
-        for (Object item : collection) {
-            if (item instanceof Map<?, ?> map) {
-                result.add(stringMap(map));
-            } else {
-                violation(violations, field + "[" + index + "]", "The definition entry must be an object.");
-            }
-            index++;
-        }
-        return result;
-    }
-
-    private void violation(List<Map<String, String>> violations, String field, String message) {
-        violations.add(Map.of("field", field, "message", message));
+            + "WHERE rank=1 ORDER BY created_at, id", Map.of("offerId", offerId));
     }
 
     private boolean blank(Object value) {
         return value == null || String.valueOf(value).isBlank() || "null".equals(String.valueOf(value));
-    }
-
-    private boolean uuidReference(Object value) {
-        if (blank(value)) {
-            return false;
-        }
-        try {
-            UUID.fromString(String.valueOf(value));
-            return true;
-        } catch (IllegalArgumentException exception) {
-            return false;
-        }
     }
 
     private void validateSource(Map<String, Object> input, String logicalName, MultipartFile file) {
@@ -1819,9 +2200,34 @@ public class OfferWorkflowService {
             + "; base=" + (base == null ? "none" : base.get("contentHash")) + "; feedback=" + feedbackIds;
     }
 
+    private String configuredLivePrompt(Map<String, Object> offerRow, Map<String, Object> stream,
+                                        List<SourceChunk> chunks, Map<String, Object> base,
+                                        List<UUID> feedbackIds) {
+        String fieldSchema = requiredList(stream, "canonicalFields").stream()
+            .map(field -> field.get("key") + ":" + field.get("dataType") + ":" + field.get("sourcePolicy"))
+            .collect(java.util.stream.Collectors.joining(","));
+        Map<String, Object> input = map("offerTitle", ledger.payload(offerRow).get("title"),
+            "sources", chunks.stream().map(chunk -> map("sourceChunkId", chunk.id().toString(),
+                "sourceVersionId", chunk.sourceVersionId().toString(), "text", chunk.text(),
+                "locator", chunk.locator())).toList(),
+            "baseContentHash", base == null ? null : base.get("contentHash"),
+            "feedbackIds", feedbackIds.stream().map(UUID::toString).toList());
+        return "OFFER_FIELD_VALUES_JSON\nFields=" + fieldSchema
+            + ";\nReturn only JSON {\"fields\":{canonicalKey:typedValue},"
+            + "\"evidence\":{canonicalKey:[sourceChunkId]}}. Evidence is optional per field and must contain only "
+            + "sourceChunkId values that directly support that field. Do not infer evidence from prompt context, "
+            + "return HTML, or return unknown field keys. Input="
+            + ledger.json(input);
+    }
+
     private RevisionBuild buildRevision(Map<String, Object> offerRow, Actor actor, UUID attemptId,
                                         UUID baseRevisionId, List<UUID> feedbackIds, String mode,
                                         String inputHash, String text, List<SourceChunk> chunks) {
+        Map<String, Object> stream = streamForOffer(offerRow);
+        if (Integer.valueOf(2).equals(stream.get("schemaVersion"))) {
+            return buildConfiguredRevision(offerRow, stream, actor, attemptId, baseRevisionId, feedbackIds,
+                mode, inputHash, text, chunks);
+        }
         UUID offerId = ledger.uuid(offerRow, "id");
         UUID revisionId = UUID.randomUUID();
         int number = nextRevisionNumber(offerId);
@@ -1871,6 +2277,469 @@ public class OfferWorkflowService {
             "contentUnits", contentUnits,
             "generationAttemptId", attemptId.toString());
         return new RevisionBuild(revisionId, number, payload);
+    }
+
+    private RevisionBuild buildConfiguredRevision(Map<String, Object> offerRow, Map<String, Object> stream,
+                                                   Actor actor, UUID attemptId, UUID baseRevisionId,
+                                                   List<UUID> feedbackIds, String mode, String inputHash,
+                                                   String text, List<SourceChunk> chunks) {
+        UUID offerId = ledger.uuid(offerRow, "id");
+        UUID revisionId = UUID.randomUUID();
+        int number = nextRevisionNumber(offerId);
+        boolean deterministic = "REPLAY".equals(mode);
+        String evidenceSeed = Hashes.canonicalHash(map("mode", mode, "inputHash", inputHash, "output", text));
+        List<String> unsupportedClaims = chunks.stream().map(SourceChunk::text)
+            .filter(value -> value.startsWith("UNSUPPORTED_CLAIM:"))
+            .map(value -> value.substring("UNSUPPORTED_CLAIM:".length()).strip())
+            .filter(value -> !value.isBlank()).toList();
+        List<SourceChunk> supportedChunks = chunks.stream()
+            .filter(chunk -> !chunk.text().startsWith("UNSUPPORTED_CLAIM:")).toList();
+        List<Map<String, Object>> fieldDefinitions = requiredList(stream, "canonicalFields");
+        Map<String, Map<String, Object>> fieldsByKey = fieldDefinitions.stream().collect(
+            java.util.stream.Collectors.toMap(field -> String.valueOf(field.get("key")), field -> field,
+                (left, right) -> left, LinkedHashMap::new));
+        Map<String, FieldResolution> resolved = new LinkedHashMap<>();
+        fieldsByKey.keySet().forEach(key -> resolved.put(key, FieldResolution.empty()));
+        applyTemplateExtractions(stream, fieldsByKey, supportedChunks, deterministic, evidenceSeed, resolved);
+        if ("LIVE".equals(mode)) {
+            applyLiveFieldValues(text, fieldsByKey, supportedChunks, deterministic, evidenceSeed, resolved);
+        } else {
+            applyReplayFieldValues(text, fieldsByKey, supportedChunks, deterministic, evidenceSeed, resolved);
+        }
+        List<String> configurationBlockers = new ArrayList<>();
+        evaluateCalculations(stream, fieldsByKey, resolved, deterministic, evidenceSeed, configurationBlockers);
+        for (Map.Entry<String, Map<String, Object>> entry : fieldsByKey.entrySet()) {
+            Map<String, Object> definition = entry.getValue();
+            FieldResolution resolution = resolved.get(entry.getKey());
+            if (resolution.value() != null && resolution.citations().isEmpty()) {
+                configurationBlockers.add("No owned source evidence was produced for " + entry.getKey() + ".");
+            } else if (resolution.value() == null
+                    && (Boolean.TRUE.equals(definition.get("required"))
+                        || Set.of("SOURCE_REQUIRED", "CALCULATED").contains(definition.get("sourcePolicy")))) {
+                configurationBlockers.add("No supported " + definition.get("dataType")
+                    + " value was produced for " + entry.getKey() + ".");
+            }
+        }
+        Map<String, Object> fieldValues = new LinkedHashMap<>();
+        resolved.forEach((key, value) -> fieldValues.put(key, value.value()));
+        List<Map<String, Object>> contentUnits = new ArrayList<>();
+        Map<String, Object> webView = stringMap((Map<?, ?>) stream.get("webView"));
+        List<Map<String, Object>> sections = new ArrayList<>(requiredList(webView, "sections"));
+        sections.sort(java.util.Comparator.comparingInt(section -> number(section.get("displayOrder"))));
+        List<Map<String, Object>> normalizedSections = new ArrayList<>();
+        for (int index = 0; index < sections.size(); index++) {
+            Map<String, Object> section = sections.get(index);
+            String stableKey = String.valueOf(section.get("key"));
+            List<String> fieldKeys = section.get("fieldKeys") instanceof Collection<?> collection
+                ? collection.stream().map(String::valueOf).toList() : List.of();
+            Map<String, Object> values = new LinkedHashMap<>();
+            fieldKeys.forEach(field -> values.put(field, fieldValues.get(field)));
+            List<Map<String, Object>> citations = mergeCitations(fieldKeys.stream()
+                .map(resolved::get).filter(Objects::nonNull).map(FieldResolution::citations).toList());
+            String component = String.valueOf(section.get("componentType"));
+            boolean populated = values.values().stream().anyMatch(Objects::nonNull);
+            boolean missingRequired = fieldKeys.stream().map(fieldsByKey::get).filter(Objects::nonNull)
+                .anyMatch(field -> Boolean.TRUE.equals(field.get("required"))
+                    && resolved.get(String.valueOf(field.get("key"))).value() == null);
+            boolean missingEvidence = fieldKeys.stream().map(resolved::get).filter(Objects::nonNull)
+                .anyMatch(field -> field.value() != null && field.citations().isEmpty());
+            String support = missingRequired || missingEvidence ? "UNSUPPORTED"
+                : populated && !citations.isEmpty() ? "SUPPORTED" : populated ? "PARTIAL" : "SUPPORTED";
+            Map<String, Object> normalizedSection = map("key", stableKey, "title", section.get("title"),
+                "componentType", component, "fields", values, "citations", citations);
+            normalizedSections.add(normalizedSection);
+            contentUnits.add(map("id", evidenceId(deterministic, evidenceSeed, "content-unit", stableKey),
+                "stableKey", stableKey, "unitType",
+                Set.of("TABLE", "PRICING_TABLE").contains(component) ? "TABLE" : "SECTION",
+                "content", map("title", section.get("title"), "componentType", component, "fields", values),
+                "supportStatus", unsupportedClaims.isEmpty() ? support : "PARTIAL", "citations", citations));
+        }
+        List<String> blockers = new ArrayList<>(unsupportedClaims);
+        blockers.addAll(configurationBlockers);
+        for (int index = 0; index < blockers.size(); index++) {
+            String stableKey = index < unsupportedClaims.size() ? "unsupported_claim_" + (index + 1)
+                : "configuration_blocker_" + (index - unsupportedClaims.size() + 1);
+            contentUnits.add(map("id", evidenceId(deterministic, evidenceSeed, "content-unit", stableKey),
+                "stableKey", stableKey, "unitType", "CLAIM",
+                "content", Map.of("text", blockers.get(index)),
+                "supportStatus", "UNSUPPORTED", "citations", List.of()));
+        }
+        int unsupportedCount = blockers.size();
+        Map<String, Object> normalized = map("title", ledger.payload(offerRow).get("title"),
+            "schemaVersion", 2, "webViewKey", webView.get("key"), "fields", fieldValues,
+            "sections", normalizedSections,
+            "feedbackIds", feedbackIds.stream().map(UUID::toString).toList(),
+            "unsupportedClaims", blockers);
+        String contentHash = Hashes.canonicalHash(normalized);
+        Map<String, Object> payload = map("id", revisionId.toString(), "offerId", offerId.toString(),
+            "parentRevisionId", baseRevisionId == null ? null : baseRevisionId.toString(),
+            "revisionNumber", number, "origin", baseRevisionId == null ? "GENERATION" : "FEEDBACK",
+            "status", baseRevisionId == null ? "ACTIVE" : "CANDIDATE", "contentHash", contentHash,
+            "unsupportedCount", unsupportedCount, "createdAt", time.now().toString(),
+            "createdBy", actor.id().toString(), "schemaVersion", 2, "normalizedContent", normalized,
+            "contentUnits", contentUnits, "generationAttemptId", attemptId.toString());
+        return new RevisionBuild(revisionId, number, payload);
+    }
+
+    private void applyTemplateExtractions(Map<String, Object> stream,
+                                          Map<String, Map<String, Object>> fieldDefinitions,
+                                          List<SourceChunk> chunks, boolean deterministic, String evidenceSeed,
+                                          Map<String, FieldResolution> resolved) {
+        for (Map<String, Object> binding : requiredList(stream, "templateBindings")) {
+            if (!"EXTRACTS_TO".equals(binding.get("direction"))) {
+                continue;
+            }
+            String fieldKey = String.valueOf(binding.get("canonicalFieldKey"));
+            Map<String, Object> field = fieldDefinitions.get(fieldKey);
+            if (field == null || resolved.get(fieldKey).value() != null) {
+                continue;
+            }
+            UUID templateId = nullableUuidValue(binding.get("templateVersionId"));
+            if (templateId == null) {
+                continue;
+            }
+            var templateRow = ledger.row("SELECT * FROM og_template_versions WHERE id=:id",
+                Map.of("id", templateId));
+            if (templateRow.isEmpty()) {
+                continue;
+            }
+            Map<String, Object> template = ledger.payload(templateRow.get());
+            String regionKey = String.valueOf(binding.get("regionKey"));
+            var region = requiredList(template, "regions").stream()
+                .filter(item -> regionKey.equals(item.get("regionKey"))).findFirst();
+            if (region.isEmpty() || !(region.get().get("locator") instanceof Map<?, ?> locator)) {
+                continue;
+            }
+            List<SourceChunk> matching = chunks.stream()
+                .filter(chunk -> locatorMatches(stringMap(locator), chunk.locator())).toList();
+            Object value = sourceValue(String.valueOf(field.get("dataType")), matching, null);
+            if (value != null) {
+                resolved.put(fieldKey, new FieldResolution(value,
+                    citationsForChunks(matching, deterministic, evidenceSeed, fieldKey)));
+            }
+        }
+    }
+
+    private void applyReplayFieldValues(String generatedText,
+                                        Map<String, Map<String, Object>> fieldDefinitions,
+                                        List<SourceChunk> chunks, boolean deterministic, String evidenceSeed,
+                                        Map<String, FieldResolution> resolved) {
+        for (Map.Entry<String, Map<String, Object>> entry : fieldDefinitions.entrySet()) {
+            String key = entry.getKey();
+            Map<String, Object> field = entry.getValue();
+            if (resolved.get(key).value() != null || !"SOURCE_REQUIRED".equals(field.get("sourcePolicy"))) {
+                continue;
+            }
+            String type = String.valueOf(field.get("dataType"));
+            Object value = sourceValue(type, chunks, "TEXT".equals(type) ? generatedText : null);
+            if (value != null) {
+                resolved.put(key, new FieldResolution(value,
+                    citationsForChunks(chunks, deterministic, evidenceSeed, key)));
+            }
+        }
+    }
+
+    private void applyLiveFieldValues(String generatedJson,
+                                      Map<String, Map<String, Object>> fieldDefinitions,
+                                      List<SourceChunk> chunks, boolean deterministic, String evidenceSeed,
+                                      Map<String, FieldResolution> resolved) {
+        try {
+            Map<String, Object> output = ledger.parseJson(generatedJson);
+            if (!(output.get("fields") instanceof Map<?, ?> rawFields)) {
+                throw new IllegalArgumentException("Missing fields object");
+            }
+            Map<String, Object> values = stringMap(rawFields);
+            if (!fieldDefinitions.keySet().containsAll(values.keySet())) {
+                throw new IllegalArgumentException("Unknown canonical field");
+            }
+            Map<String, Object> evidence = output.get("evidence") instanceof Map<?, ?> rawEvidence
+                ? stringMap(rawEvidence) : Map.of();
+            for (Map.Entry<String, Object> entry : values.entrySet()) {
+                if (entry.getValue() == null || resolved.get(entry.getKey()).value() != null) {
+                    continue;
+                }
+                Object value = coerceTypedValue(String.valueOf(fieldDefinitions.get(entry.getKey()).get("dataType")),
+                    entry.getValue());
+                List<SourceChunk> ownedEvidence = ownedEvidenceChunks(evidence.get(entry.getKey()), chunks);
+                resolved.put(entry.getKey(), new FieldResolution(value,
+                    citationsForChunks(ownedEvidence, deterministic, evidenceSeed, entry.getKey())));
+            }
+        } catch (Exception exception) {
+            throw new ExecutionFailure("LIVE_PROVIDER_INVALID_OUTPUT",
+                "The live provider did not return valid typed field values.");
+        }
+    }
+
+    private List<SourceChunk> ownedEvidenceChunks(Object requestedEvidence, List<SourceChunk> retrievedChunks) {
+        if (!(requestedEvidence instanceof Collection<?> references)) {
+            return List.of();
+        }
+        Map<UUID, SourceChunk> retrievedById = retrievedChunks.stream().collect(
+            java.util.stream.Collectors.toMap(SourceChunk::id, chunk -> chunk));
+        Map<UUID, SourceChunk> owned = new LinkedHashMap<>();
+        for (Object reference : references) {
+            try {
+                UUID id = UUID.fromString(String.valueOf(reference));
+                SourceChunk chunk = retrievedById.get(id);
+                if (chunk != null) {
+                    owned.putIfAbsent(id, chunk);
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Unparseable and foreign identifiers cannot establish source ownership.
+            }
+        }
+        return List.copyOf(owned.values());
+    }
+
+    private Object sourceValue(String type, List<SourceChunk> chunks, String generatedText) {
+        if (chunks.isEmpty() && generatedText == null) {
+            return null;
+        }
+        return switch (type) {
+            case "TEXT" -> generatedText != null ? generatedText
+                : chunks.stream().map(SourceChunk::text).collect(java.util.stream.Collectors.joining("\n"));
+            case "LIST" -> chunks.stream().map(SourceChunk::text).toList();
+            case "TABLE" -> chunks.stream().map(chunk -> map("text", chunk.text(), "locator", chunk.locator()))
+                .toList();
+            case "NUMBER", "CURRENCY", "PERCENT" -> chunks.stream().map(SourceChunk::text)
+                .map(SOURCE_NUMBER::matcher).filter(Matcher::find)
+                .map(matcher -> new BigDecimal(matcher.group().replace(',', '.'))).findFirst().orElse(null);
+            case "BOOLEAN" -> chunks.stream().map(SourceChunk::text).map(String::strip).map(String::toLowerCase)
+                .filter(value -> Set.of("true", "false", "yes", "no").contains(value))
+                .map(value -> Set.of("true", "yes").contains(value)).findFirst().orElse(null);
+            case "DATE" -> chunks.stream().map(SourceChunk::text).map(SOURCE_DATE::matcher)
+                .filter(Matcher::find).map(matcher -> matcher.group()).filter(this::validIsoDate)
+                .findFirst().orElse(null);
+            default -> null;
+        };
+    }
+
+    private Object coerceTypedValue(String type, Object value) {
+        return switch (type) {
+            case "TEXT" -> {
+                if (value instanceof String text) {
+                    yield text;
+                }
+                throw new IllegalArgumentException("Expected text");
+            }
+            case "NUMBER", "CURRENCY", "PERCENT" -> {
+                if (value instanceof Number number) {
+                    yield new BigDecimal(number.toString());
+                }
+                throw new IllegalArgumentException("Expected number");
+            }
+            case "DATE" -> {
+                if (value instanceof String text && validIsoDate(text)) {
+                    yield text;
+                }
+                throw new IllegalArgumentException("Expected ISO date");
+            }
+            case "BOOLEAN" -> {
+                if (value instanceof Boolean flag) {
+                    yield flag;
+                }
+                throw new IllegalArgumentException("Expected boolean");
+            }
+            case "LIST" -> {
+                if (value instanceof Collection<?> collection) {
+                    yield List.copyOf(collection);
+                }
+                throw new IllegalArgumentException("Expected list");
+            }
+            case "TABLE" -> {
+                if (value instanceof Collection<?> collection
+                        && collection.stream().allMatch(Map.class::isInstance)) {
+                    yield collection.stream().map(item -> stringMap((Map<?, ?>) item)).toList();
+                }
+                throw new IllegalArgumentException("Expected table rows");
+            }
+            default -> throw new IllegalArgumentException("Unsupported canonical type");
+        };
+    }
+
+    private void evaluateCalculations(Map<String, Object> stream,
+                                      Map<String, Map<String, Object>> fieldDefinitions,
+                                      Map<String, FieldResolution> resolved, boolean deterministic,
+                                      String evidenceSeed, List<String> blockers) {
+        Map<String, Map<String, Object>> calculations = requiredList(stream, "calculations").stream()
+            .collect(java.util.stream.Collectors.toMap(item -> String.valueOf(item.get("outputFieldKey")),
+                item -> item, (left, right) -> left, LinkedHashMap::new));
+        for (String output : calculations.keySet()) {
+            calculateField(output, calculations, fieldDefinitions, resolved, new LinkedHashSet<>(), blockers);
+        }
+    }
+
+    private FieldResolution calculateField(String output, Map<String, Map<String, Object>> calculations,
+                                           Map<String, Map<String, Object>> fieldDefinitions,
+                                           Map<String, FieldResolution> resolved, Set<String> stack,
+                                           List<String> blockers) {
+        FieldResolution existing = resolved.get(output);
+        if (existing != null && existing.value() != null) {
+            return existing;
+        }
+        Map<String, Object> calculation = calculations.get(output);
+        if (calculation == null) {
+            return FieldResolution.empty();
+        }
+        if (!stack.add(output)) {
+            addBlocker(blockers, "Calculation cycle detected for " + output + ".");
+            return FieldResolution.empty();
+        }
+        String missing = String.valueOf(calculation.get("missingInputBehavior"));
+        try {
+            Evaluation evaluation = evaluateExpression(stringMap((Map<?, ?>) calculation.get("expression")),
+                calculations, fieldDefinitions, resolved, stack, blockers, "ZERO".equals(missing),
+                calculation.get("roundingScale") instanceof Number scale ? scale.intValue() : null);
+            Object value = evaluation.value() == null ? null
+                : coerceTypedValue(String.valueOf(fieldDefinitions.get(output).get("dataType")), evaluation.value());
+            FieldResolution result = new FieldResolution(value, evaluation.citations());
+            resolved.put(output, result);
+            return result;
+        } catch (MissingCalculationInput exception) {
+            if ("FAIL".equals(missing)) {
+                addBlocker(blockers, "Calculation " + calculation.get("key") + " is missing input "
+                    + exception.fieldKey + ".");
+            }
+            return FieldResolution.empty();
+        } catch (RuntimeException exception) {
+            addBlocker(blockers, "Calculation " + calculation.get("key") + " could not be evaluated safely.");
+            return FieldResolution.empty();
+        } finally {
+            stack.remove(output);
+        }
+    }
+
+    private Evaluation evaluateExpression(Map<String, Object> expression,
+                                          Map<String, Map<String, Object>> calculations,
+                                          Map<String, Map<String, Object>> fieldDefinitions,
+                                          Map<String, FieldResolution> resolved, Set<String> stack,
+                                          List<String> blockers, boolean zeroMissing, Integer roundingScale) {
+        String operator = String.valueOf(expression.get("operator"));
+        if ("INPUT".equals(operator)) {
+            String fieldKey = String.valueOf(expression.get("fieldKey"));
+            if (calculations.containsKey(fieldKey) && resolved.get(fieldKey).value() == null) {
+                calculateField(fieldKey, calculations, fieldDefinitions, resolved, stack, blockers);
+            }
+            FieldResolution input = resolved.get(fieldKey);
+            if (input == null || input.value() == null) {
+                if (zeroMissing) {
+                    return new Evaluation(BigDecimal.ZERO, List.of());
+                }
+                throw new MissingCalculationInput(fieldKey);
+            }
+            return new Evaluation(input.value(), input.citations());
+        }
+        if ("CONSTANT".equals(operator)) {
+            Object value = expression.get("numberValue") != null
+                ? new BigDecimal(String.valueOf(expression.get("numberValue")))
+                : expression.get("textValue") != null ? expression.get("textValue")
+                : expression.get("booleanValue");
+            if (value == null) {
+                throw new MissingCalculationInput("constant");
+            }
+            return new Evaluation(value, List.of());
+        }
+        List<Evaluation> operands = requiredList(expression, "operands").stream()
+            .map(operand -> evaluateExpression(operand, calculations, fieldDefinitions, resolved, stack, blockers,
+                zeroMissing, roundingScale)).toList();
+        List<Map<String, Object>> citations = mergeCitations(operands.stream().map(Evaluation::citations).toList());
+        Object value = switch (operator) {
+            case "ADD", "SUM" -> operands.stream().map(Evaluation::value).map(this::decimalValue)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+            case "SUBTRACT" -> requireOperands(operands, 1).stream().skip(1).map(Evaluation::value)
+                .map(this::decimalValue).reduce(decimalValue(operands.getFirst().value()), BigDecimal::subtract);
+            case "MULTIPLY" -> operands.stream().map(Evaluation::value).map(this::decimalValue)
+                .reduce(BigDecimal.ONE, BigDecimal::multiply);
+            case "DIVIDE" -> decimalValue(requireOperands(operands, 2).getFirst().value()).divide(
+                decimalValue(operands.get(1).value()), 12, RoundingMode.HALF_UP);
+            case "PERCENT" -> operands.size() == 1 ? decimalValue(operands.getFirst().value())
+                .divide(BigDecimal.valueOf(100), 12, RoundingMode.HALF_UP)
+                : decimalValue(requireOperands(operands, 2).getFirst().value())
+                    .multiply(decimalValue(operands.get(1).value()))
+                    .divide(BigDecimal.valueOf(100), 12, RoundingMode.HALF_UP);
+            case "ROUND" -> decimalValue(requireOperands(operands, 1).getFirst().value())
+                .setScale(roundingScale == null ? 0 : roundingScale, RoundingMode.HALF_UP);
+            case "MIN" -> operands.stream().map(Evaluation::value).map(this::decimalValue)
+                .min(BigDecimal::compareTo).orElseThrow();
+            case "MAX" -> operands.stream().map(Evaluation::value).map(this::decimalValue)
+                .max(BigDecimal::compareTo).orElseThrow();
+            case "IF" -> Boolean.TRUE.equals(requireOperands(operands, 3).getFirst().value())
+                ? operands.get(1).value() : operands.get(2).value();
+            default -> throw new IllegalArgumentException("Unsupported calculation operator");
+        };
+        return new Evaluation(value, citations);
+    }
+
+    private List<Evaluation> requireOperands(List<Evaluation> operands, int minimum) {
+        if (operands.size() < minimum) {
+            throw new IllegalArgumentException("Not enough calculation operands");
+        }
+        return operands;
+    }
+
+    private BigDecimal decimalValue(Object value) {
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        if (value instanceof Number number) {
+            return new BigDecimal(number.toString());
+        }
+        throw new IllegalArgumentException("Expected a numeric calculation value");
+    }
+
+    private boolean locatorMatches(Map<String, Object> template, Map<String, Object> source) {
+        if (template.get("paragraphIndex") instanceof Number paragraph) {
+            return "docx-paragraph".equals(source.get("kind"))
+                && number(source.get("paragraph")) == paragraph.intValue() + 1;
+        }
+        if (template.get("tableIndex") instanceof Number table) {
+            return "docx-table-cell".equals(source.get("kind"))
+                && number(source.get("table")) == table.intValue() + 1;
+        }
+        if (template.get("sheetName") != null && template.get("cellReference") != null) {
+            return "xlsx-cell".equals(source.get("kind"))
+                && template.get("sheetName").equals(source.get("sheet"))
+                && template.get("cellReference").equals(source.get("cell"));
+        }
+        if (template.get("sheetName") != null) {
+            return "xlsx-cell".equals(source.get("kind"))
+                && template.get("sheetName").equals(source.get("sheet"));
+        }
+        return false;
+    }
+
+    private List<Map<String, Object>> citationsForChunks(List<SourceChunk> chunks, boolean deterministic,
+                                                          String evidenceSeed, String fieldKey) {
+        return chunks.stream().limit(20).map(chunk -> {
+            String excerpt = chunk.text().length() > 500 ? chunk.text().substring(0, 500) : chunk.text();
+            return map("id", evidenceId(deterministic, evidenceSeed, "citation",
+                    fieldKey + ":" + chunk.sourceVersionId() + ":" + chunk.id()),
+                "sourceVersionId", chunk.sourceVersionId().toString(), "sourceChunkId", chunk.id().toString(),
+                "locator", chunk.locator(), "excerpt", excerpt, "supportType", "DIRECT",
+                "sourceSha256", chunk.sourceSha256());
+        }).toList();
+    }
+
+    private List<Map<String, Object>> mergeCitations(List<List<Map<String, Object>>> groups) {
+        Map<String, Map<String, Object>> result = new LinkedHashMap<>();
+        groups.stream().flatMap(Collection::stream)
+            .forEach(citation -> result.putIfAbsent(String.valueOf(citation.get("id")), citation));
+        return List.copyOf(result.values());
+    }
+
+    private boolean validIsoDate(String value) {
+        try {
+            LocalDate.parse(value);
+            return true;
+        } catch (RuntimeException exception) {
+            return false;
+        }
+    }
+
+    private void addBlocker(List<String> blockers, String blocker) {
+        if (!blockers.contains(blocker)) {
+            blockers.add(blocker);
+        }
     }
 
     private String evidenceId(boolean deterministic, String seed, String kind, String identity) {
@@ -2084,6 +2953,11 @@ public class OfferWorkflowService {
     private Map<String, Object> resolvedRenderBase(Map<String, Object> offerRow, Map<String, Object> stream,
                                                     Map<String, Object> revision, Map<String, Object> approval) {
         Map<String, Object> offer = offerProjection(offerRow);
+        Map<String, Object> templateEvidence = map("DOCX", templateSelection(stream, "DOCX").rendererIdentity(),
+            "XLSX", templateSelection(stream, "XLSX").rendererIdentity());
+        String streamConfigurationHash = Hashes.canonicalHash(map("canonicalFields", stream.get("canonicalFields"),
+            "webView", stream.get("webView"), "templateBindings", stream.get("templateBindings"),
+            "calculations", stream.get("calculations")));
         return map("contractVersion", "1.0", "offer", Map.of("id", offer.get("id"),
                 "reference", offer.get("reference"), "title", offer.get("title")),
             "streamVersion", Map.of("id", stream.get("id"), "key", stream.get("streamKey"),
@@ -2092,11 +2966,44 @@ public class OfferWorkflowService {
                 "contentSha256", revision.get("contentHash")),
             "approval", Map.of("id", approval.get("id"), "decidedAt", approval.get("decidedAt"),
                 "decidedBy", approval.get("decidedBy")),
-            "template", Map.of("key", "light_maintenance_response", "version", 1,
-                "contentSha256", LedgerSeeder.DEFINITION_HASH, "options", Map.of()),
             "contentUnits", renderContentUnits(revision), "gateSummary", latestGateSummary(ledger.uuid(offerRow, "id")),
             "traceSummary", Map.of("sourceVersionCount", ledger.count("og_source_versions", "offer_id",
-                ledger.uuid(offerRow, "id"))));
+                ledger.uuid(offerRow, "id")), "templates", templateEvidence,
+                "streamConfigurationHash", streamConfigurationHash));
+    }
+
+    private TemplateSelection templateSelection(Map<String, Object> stream, String kind) {
+        Map<String, Object> deliverable = requiredList(stream, "deliverables").stream()
+            .filter(item -> kind.equals(item.get("kind"))).findFirst()
+            .orElseThrow(() -> new ExecutionFailure("DELIVERABLE_NOT_CONFIGURED",
+                "The pinned stream has no " + kind + " deliverable."));
+        UUID id = uuid(deliverable.get("templateVersionId"), "templateVersionId");
+        var stored = ledger.row("SELECT * FROM og_template_versions WHERE id=:id", Map.of("id", id));
+        if (stored.isPresent()) {
+            Map<String, Object> template = ledger.payload(stored.get());
+            if (!kind.equals(template.get("kind"))) {
+                throw new ExecutionFailure("TEMPLATE_KIND_MISMATCH",
+                    "The pinned template kind does not match the deliverable.");
+            }
+            byte[] bytes = objects.get(String.valueOf(stored.get().get("object_key")));
+            verifyChecksum(bytes, String.valueOf(template.get("sha256")));
+            return new TemplateSelection(id, map("key", template.get("templateKey"), "version", 1,
+                "contentSha256", template.get("sha256"), "options", map("templateVersionId", id.toString(),
+                    "analysisHash", template.get("analysisHash"))));
+        }
+        if (Integer.valueOf(2).equals(stream.get("schemaVersion"))) {
+            throw new ExecutionFailure("TEMPLATE_VERSION_NOT_FOUND",
+                "The pinned schema-two stream template version does not exist.");
+        }
+        boolean builtIn = id.equals("DOCX".equals(kind) ? LedgerSeeder.DOCX_TEMPLATE_ID
+            : LedgerSeeder.XLSX_TEMPLATE_ID);
+        if (!builtIn) {
+            throw new ExecutionFailure("TEMPLATE_VERSION_NOT_FOUND",
+                "The pinned legacy stream template version does not exist.");
+        }
+        return new TemplateSelection(id, map("key", stream.get("streamKey") + "_" + kind.toLowerCase(),
+            "version", stream.get("versionNumber"), "contentSha256", stream.get("definitionHash"),
+            "options", map("templateVersionId", id.toString())));
     }
 
     private List<Map<String, Object>> renderContentUnits(Map<String, Object> revision) {
@@ -2340,6 +3247,11 @@ public class OfferWorkflowService {
         return new ApiProblemException(HttpStatus.FORBIDDEN, code, detail);
     }
 
+    private List<Map<String, String>> problemViolations(StreamDefinitionValidator.Validation validation) {
+        return validation.issues().stream()
+            .map(issue -> Map.of("field", issue.field(), "message", issue.message())).toList();
+    }
+
     private Object valueOrEmpty(Object value) {
         return value == null ? "" : value;
     }
@@ -2369,8 +3281,36 @@ public class OfferWorkflowService {
     private record RevisionBuild(UUID id, int number, Map<String, Object> payload) {
     }
 
+    private record ManualRevisionProjection(Map<String, Object> normalizedContent,
+                                            List<Map<String, Object>> contentUnits,
+                                            int unsupportedCount,
+                                            List<String> changedFieldKeys,
+                                            List<String> affectedSectionKeys,
+                                            List<String> removedCitationIds) {
+    }
+
+    private record TemplateSelection(UUID id, Map<String, Object> rendererIdentity) {
+    }
+
+    private record FieldResolution(Object value, List<Map<String, Object>> citations) {
+        private static FieldResolution empty() {
+            return new FieldResolution(null, List.of());
+        }
+    }
+
+    private record Evaluation(Object value, List<Map<String, Object>> citations) {
+    }
+
     private record SourceChunk(UUID id, UUID sourceVersionId, String sourceSha256, String text,
                                Map<String, Object> locator) {
+    }
+
+    private static final class MissingCalculationInput extends RuntimeException {
+        private final String fieldKey;
+
+        private MissingCalculationInput(String fieldKey) {
+            this.fieldKey = fieldKey;
+        }
     }
 
     private static final class ExecutionFailure extends RuntimeException {

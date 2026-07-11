@@ -13,8 +13,42 @@ CREATE TABLE og_role_assignments (
 CREATE TABLE og_stream_versions (
   id UUID PRIMARY KEY, stream_key VARCHAR(100) NOT NULL, version_number INTEGER NOT NULL,
   predecessor_id UUID, status VARCHAR(20) NOT NULL, definition_hash CHAR(64),
+  draft_revision BIGINT DEFAULT 0 NOT NULL, copied_from_version_id UUID,
   payload VARCHAR(1000000) NOT NULL, created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
   UNIQUE(stream_key, version_number)
+);
+CREATE TABLE og_template_versions (
+  id UUID PRIMARY KEY, stream_version_id UUID NOT NULL, template_key VARCHAR(100) NOT NULL,
+  name VARCHAR(200) NOT NULL, purpose VARCHAR(20) NOT NULL, kind VARCHAR(10) NOT NULL,
+  status VARCHAR(30) NOT NULL CHECK (status IN ('READY', 'NEEDS_ATTENTION')),
+  object_key VARCHAR(700) NOT NULL, media_type VARCHAR(200) NOT NULL,
+  size_bytes BIGINT NOT NULL, sha256 CHAR(64) NOT NULL, analysis_hash CHAR(64) NOT NULL,
+  analyzer_version VARCHAR(100) NOT NULL, created_by UUID NOT NULL, payload VARCHAR(1000000) NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+CREATE TABLE og_stream_version_template_refs (
+  id UUID PRIMARY KEY, stream_version_id UUID NOT NULL, template_version_id UUID NOT NULL,
+  purpose VARCHAR(20) NOT NULL, payload VARCHAR(1000000) NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+  UNIQUE(stream_version_id, template_version_id)
+);
+CREATE TABLE og_stream_configuration_proposals (
+  id UUID PRIMARY KEY, stream_version_id UUID NOT NULL, base_draft_revision BIGINT NOT NULL,
+  mode VARCHAR(10) NOT NULL, status VARCHAR(30) NOT NULL, runtime_hash CHAR(64) NOT NULL,
+  input_hash CHAR(64) NOT NULL, output_hash CHAR(64), created_by UUID NOT NULL,
+  payload VARCHAR(1000000) NOT NULL, created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+CREATE TABLE og_stream_configuration_proposal_inputs (
+  id UUID PRIMARY KEY, proposal_id UUID NOT NULL, template_version_id UUID NOT NULL,
+  ordinal INTEGER NOT NULL, template_sha256 CHAR(64) NOT NULL, payload VARCHAR(1000000) NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+  UNIQUE(proposal_id, ordinal), UNIQUE(proposal_id, template_version_id)
+);
+CREATE TABLE og_stream_configuration_decisions (
+  id UUID PRIMARY KEY, proposal_id UUID UNIQUE NOT NULL, stream_version_id UUID NOT NULL,
+  outcome VARCHAR(20) NOT NULL, expected_draft_revision BIGINT NOT NULL, resulting_draft_revision BIGINT,
+  decided_by UUID NOT NULL, payload VARCHAR(1000000) NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 CREATE TABLE og_offers (
   id UUID PRIMARY KEY, stream_version_id UUID NOT NULL, state VARCHAR(40) NOT NULL, active_revision_id UUID,
