@@ -6,9 +6,6 @@ spring:
     url: ${JDBC_DATABASE_URL:jdbc:postgresql://localhost:55432/elcathon}
     username: ${POSTGRES_USER:elcathon}
     password: ${POSTGRES_PASSWORD:elcathon_dev}
-  jpa:
-    show-sql: true
-
 app:
   object-storage:
     endpoint: http://localhost:9000

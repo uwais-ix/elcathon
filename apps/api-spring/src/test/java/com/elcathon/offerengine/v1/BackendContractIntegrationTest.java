@@ -1,8 +1,8 @@
 package com.elcathon.offerengine.v1;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -10,8 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.LinkedHashSet;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -86,5 +86,19 @@ class BackendContractIntegrationTest {
 
         mvc.perform(get("/api/v1/not-a-resource").header("X-Test-Actor", "author.alex"))
             .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void retiredPrototypeRoutesAreNotMapped() throws Exception {
+        for (String path : List.of(
+                "/api/runs",
+                "/api/documents/00000000-0000-0000-0000-000000000000",
+                "/api/calculations/graphs",
+                "/api/admin/training",
+                "/api/admin/blueprints/prototype/register",
+                "/api/config/document-viewer")) {
+            mvc.perform(get(path).header("X-Test-Actor", "admin.sam"))
+                .andExpect(status().isNotFound());
+        }
     }
 }
