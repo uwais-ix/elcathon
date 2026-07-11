@@ -3,6 +3,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const apiPort = process.env.E2E_API_PORT ?? '8080';
+const rendererPort = process.env.E2E_RENDERER_PORT ?? '8090';
+const frontendPort = process.env.E2E_FRONTEND_PORT ?? '4200';
+const apiUrl = process.env.E2E_API_URL ?? `http://127.0.0.1:${apiPort}`;
+const rendererUrl = process.env.E2E_RENDERER_URL ?? `http://127.0.0.1:${rendererPort}`;
+const frontendUrl = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${frontendPort}`;
+const reuseExistingServer = process.env.E2E_REUSE_SERVERS === 'true';
 
 export default defineConfig({
   testDir: './specs',
@@ -24,7 +31,7 @@ export default defineConfig({
         ['html', { open: 'never' }],
       ],
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:4200',
+    baseURL: frontendUrl,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
@@ -38,37 +45,37 @@ export default defineConfig({
     {
       name: 'api',
       testMatch: /public-api\.spec\.ts/,
-      use: { baseURL: process.env.E2E_API_URL ?? 'http://127.0.0.1:8080' },
+      use: { baseURL: apiUrl },
     },
   ],
   webServer: [
     {
       name: 'Spring',
-      command: './mvnw spring-boot:run -Dspring-boot.run.profiles=e2e',
+      command: `FASTAPI_BASE_URL=${rendererUrl} ./mvnw spring-boot:run -Dspring-boot.run.profiles=e2e -Dspring-boot.run.arguments=--server.port=${apiPort}`,
       cwd: join(repositoryRoot, 'apps/api-spring'),
-      url: 'http://127.0.0.1:8080/actuator/health',
+      url: `${apiUrl}/actuator/health`,
       timeout: 180_000,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer,
       stdout: 'ignore',
       stderr: 'pipe',
     },
     {
       name: 'Renderer',
-      command: 'uv run uvicorn app.main:app --host 127.0.0.1 --port 8090',
+      command: `uv run uvicorn app.main:app --host 127.0.0.1 --port ${rendererPort}`,
       cwd: join(repositoryRoot, 'apps/docgen-fastapi'),
-      url: 'http://127.0.0.1:8090/health',
+      url: `${rendererUrl}/health`,
       timeout: 90_000,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer,
       stdout: 'ignore',
       stderr: 'pipe',
     },
     {
       name: 'Angular',
-      command: 'npm run start -- --host 127.0.0.1 --port 4200',
+      command: `ELCATHON_API_URL=${apiUrl} npm run start -- --host 127.0.0.1 --port ${frontendPort}`,
       cwd: join(repositoryRoot, 'apps/frontend-vibe'),
-      url: 'http://127.0.0.1:4200',
+      url: frontendUrl,
       timeout: 180_000,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer,
       stdout: 'ignore',
       stderr: 'pipe',
     },

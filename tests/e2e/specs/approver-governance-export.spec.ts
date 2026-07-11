@@ -12,6 +12,7 @@ import {
   createOfferWithProcessedSource,
   evaluateAndAcknowledge,
   expectJson,
+  exportApprovedRevision,
   promoteCandidate,
   resetPlatform,
   waitForAttempt,
@@ -28,7 +29,7 @@ test('Approver verifies governance and downloads one revision-consistent package
   asActor,
   switchActor,
 }, testInfo) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   recordEvidence(testInfo, [
     'PW-FR-008',
     'PW-FR-009',
@@ -123,9 +124,59 @@ test('Approver verifies governance and downloads one revision-consistent package
     if (asset.kind === 'TRACEABILITY_MANIFEST') {
       const manifest = JSON.parse(bytes.toString('utf8')) as Record<string, unknown>;
       expect(manifest).toMatchObject({
+        schemaVersion: 2,
         offerId: review.offer.id,
         revisionId: promoted.candidate.id,
+        approvalDecisionId: expect.any(String),
         exportAttemptId: attempts[0].id,
+        offer: { id: review.offer.id },
+        streamVersion: { id: review.offer.streamVersionId, definitionHash: expect.stringMatching(/^[a-f0-9]{64}$/) },
+        exportedRevision: { id: promoted.candidate.id, contentHash: promoted.candidate.contentHash },
+        exportAttempt: { id: attempts[0].id, status: 'SUCCEEDED', assets: expect.any(Array) },
+        manifestAsset: {
+          id: asset.id,
+          kind: 'TRACEABILITY_MANIFEST',
+          sha256: null,
+          sha256Authority: 'ExportAsset.sha256',
+        },
+        auditCoverage: {
+          completionEvent: { action: 'COMPLETE_EXPORT_ATTEMPT', recordedAfterManifest: true },
+        },
+      });
+      for (const collection of [
+        'revisionHistory',
+        'sources',
+        'generationAttempts',
+        'citations',
+        'citationHistory',
+        'feedback',
+        'revisionDecisions',
+        'gateEvaluations',
+        'approvalDecisions',
+        'exportAttempts',
+        'assets',
+        'auditEvents',
+      ]) {
+        expect(manifest[collection], `${collection} is retained in the manifest`).toEqual(expect.any(Array));
+        expect((manifest[collection] as unknown[]).length, `${collection} is not an empty placeholder`)
+          .toBeGreaterThan(0);
+      }
+      expect((manifest.assets as Array<Record<string, unknown>>).map((entry) => entry.kind).sort())
+        .toEqual(['DOCX', 'XLSX']);
+      expect((manifest.exportAttempt as Record<string, unknown>).assets).toEqual(expect.arrayContaining([
+        expect.objectContaining({ kind: 'DOCX', status: 'AVAILABLE' }),
+        expect.objectContaining({ kind: 'XLSX', status: 'AVAILABLE' }),
+        expect.objectContaining({ kind: 'TRACEABILITY_MANIFEST', status: 'AVAILABLE' }),
+      ]));
+      const integrity = manifest.integrity as Record<string, unknown>;
+      expect(integrity).toMatchObject({
+        streamDefinitionSha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+        revisionContentSha256: promoted.candidate.contentHash,
+        renderPayloadSha256: attempts[0].renderPayloadHash,
+        assetSha256: {
+          DOCX: attempts[0].assets?.find((entry) => entry.kind === 'DOCX')?.sha256,
+          XLSX: attempts[0].assets?.find((entry) => entry.kind === 'XLSX')?.sha256,
+        },
       });
     } else {
       expect(bytes.subarray(0, 2).toString('ascii')).toBe('PK');
@@ -135,8 +186,8 @@ test('Approver verifies governance and downloads one revision-consistent package
   await page.getByRole('link', { name: 'Trace' }).click();
   await expect(page.getByRole('heading', { name: 'Chronological lineage' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Integrity summary' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Traceability manifest' })).toBeVisible();
-  await expect(page.getByText(promoted.candidate.id, { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Current traceability manifest' })).toBeVisible();
+  await expect(page.getByRole('link', { name: promoted.candidate.id, exact: true })).toBeVisible();
 
   const completedOffer = await expectJson<OfferRecord>(
     await approver.get(`/api/v1/offers/${review.offer.id}`),
@@ -150,7 +201,7 @@ test('Approver verifies governance and downloads one revision-consistent package
   };
   const successorA = await createFeedbackCandidate(requestAs, successorBase);
   const successorB = await createFeedbackCandidate(requestAs, successorBase);
-  await promoteCandidate(requestAs, successorA);
+  const successorPromoted = await promoteCandidate(requestAs, successorA);
   const staleDecision = await requestAs(actors.reviewer).post(
     `/api/v1/revisions/${successorB.candidate.id}/decisions`,
     {
@@ -182,6 +233,42 @@ test('Approver verifies governance and downloads one revision-consistent package
     200,
   );
   expect(historicalExports[0].id).toBe(attempts[0].id);
+
+  const traceBeforeSuccessorExport = await expectJson<{
+    activeRevisionId: string;
+    currentExportAttempt: AttemptRecord | null;
+    exportAttempts: AttemptRecord[];
+  }>(await approver.get(`/api/v1/offers/${review.offer.id}/trace`), 200);
+  expect(traceBeforeSuccessorExport.activeRevisionId).toBe(successorA.candidate.id);
+  expect(traceBeforeSuccessorExport.currentExportAttempt).toBeNull();
+  expect(traceBeforeSuccessorExport.exportAttempts.map((attempt) => attempt.id)).toContain(attempts[0].id);
+
+  const successorGoverned = await evaluateAndAcknowledge(requestAs, successorPromoted);
+  const successorApproved = await approveRevision(requestAs, successorGoverned);
+  const successorExport = await exportApprovedRevision(requestAs, successorApproved);
+  expect(successorExport.status).toBe('SUCCEEDED');
+  expect(successorExport.id).not.toBe(attempts[0].id);
+
+  const traceAfterSuccessorExport = await expectJson<{
+    activeRevisionId: string;
+    currentExportAttempt: AttemptRecord | null;
+    exportAttempts: AttemptRecord[];
+  }>(await approver.get(`/api/v1/offers/${review.offer.id}/trace`), 200);
+  expect(traceAfterSuccessorExport.activeRevisionId).toBe(successorA.candidate.id);
+  expect(traceAfterSuccessorExport.currentExportAttempt).toMatchObject({
+    id: successorExport.id,
+    revisionId: successorA.candidate.id,
+    status: 'SUCCEEDED',
+  });
+  expect(traceAfterSuccessorExport.exportAttempts.map((attempt) => attempt.id)).toEqual(
+    expect.arrayContaining([attempts[0].id, successorExport.id]),
+  );
+
+  await page.goto(`/offers/${review.offer.id}/trace`);
+  await expect(page.getByRole('heading', { name: 'Current traceability manifest' })).toBeVisible();
+  await expect(page.getByRole('link', { name: successorA.candidate.id, exact: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Offer lineage' })).toContainText(attempts[0].id);
+  await expect(page.getByRole('list', { name: 'Offer lineage' })).toContainText(successorExport.id);
 });
 
 test('Blocking gates, rejection, and actor separation cannot advance governance', async ({

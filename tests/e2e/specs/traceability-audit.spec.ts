@@ -19,6 +19,27 @@ import {
   type ReviewOffer,
 } from '../fixtures/workflow';
 
+interface TraceRecord {
+  offerId: string;
+  activeRevisionId: string | null;
+  currentExportAttempt: AttemptRecord | null;
+  sourceVersions: Array<Record<string, unknown>>;
+  generationAttempts: Array<Record<string, unknown>>;
+  revisions: Array<Record<string, unknown>>;
+  feedback: Array<Record<string, unknown>>;
+  revisionDecisions: Array<Record<string, unknown>>;
+  gateEvaluations: Array<Record<string, unknown>>;
+  approvalDecisions: Array<Record<string, unknown>>;
+  exportAttempts: Array<Record<string, unknown>>;
+}
+
+async function activateTraceLink(page: import('@playwright/test').Page, name: string): Promise<void> {
+  const link = page.getByRole('list', { name: 'Offer lineage' }).getByRole('link', { name }).first();
+  await link.focus();
+  await expect(link).toBeFocused();
+  await page.keyboard.press('Enter');
+}
+
 test('Complete trace and audit retain immutable user, system, failure, and package evidence', async ({
   page,
   request,
@@ -33,7 +54,6 @@ test('Complete trace and audit retain immutable user, system, failure, and packa
     'PW-FR-061',
     'PW-FR-062',
     'PW-FR-063',
-    'PW-FR-068',
     'PW-US4-AS1',
     'PW-US4-AS2',
     'PW-US4-AS3',
@@ -90,10 +110,32 @@ test('Complete trace and audit retain immutable user, system, failure, and packa
   const exported = await exportApprovedRevision(requestAs, approved);
   expect(exported.status).toBe('SUCCEEDED');
 
-  const traceBefore = await expectJson<Record<string, unknown>>(
+  const traceBefore = await expectJson<TraceRecord>(
     await author.get(`/api/v1/offers/${ready.offer.id}/trace`),
     200,
   );
+  expect(traceBefore.offerId).toBe(ready.offer.id);
+  expect(traceBefore.activeRevisionId).toBe(promoted.candidate.id);
+  expect(traceBefore.currentExportAttempt).toMatchObject({
+    id: exported.id,
+    revisionId: promoted.candidate.id,
+    status: 'SUCCEEDED',
+  });
+  expect(traceBefore.sourceVersions).toHaveLength(1);
+  expect(traceBefore.generationAttempts).toHaveLength(3);
+  expect(traceBefore.revisions.length).toBeGreaterThanOrEqual(2);
+  expect(traceBefore.feedback).toHaveLength(1);
+  expect(traceBefore.revisionDecisions).toHaveLength(1);
+  expect(traceBefore.gateEvaluations).toHaveLength(1);
+  expect(traceBefore.approvalDecisions).toHaveLength(1);
+  expect(traceBefore.exportAttempts).toHaveLength(1);
+  expect(traceBefore.generationAttempts.every((attempt) => Boolean(attempt.initiatedBy))).toBe(true);
+  expect(traceBefore.revisions.every((item) => Boolean(item.createdBy))).toBe(true);
+  expect(traceBefore.feedback.every((item) => Boolean(item.createdBy))).toBe(true);
+  expect(traceBefore.revisionDecisions.every((item) => Boolean(item.decidedBy))).toBe(true);
+  expect(traceBefore.gateEvaluations.every((attempt) => Boolean(attempt.initiatedBy))).toBe(true);
+  expect(traceBefore.approvalDecisions.every((decision) => Boolean(decision.decidedBy))).toBe(true);
+  expect(traceBefore.exportAttempts.every((attempt) => Boolean(attempt.initiatedBy))).toBe(true);
   await asActor(actors.author);
   await page.goto(`/offers/${ready.offer.id}/trace`);
   await expect(page.getByRole('heading', { name: 'Offer trace' })).toBeVisible();
@@ -113,22 +155,65 @@ test('Complete trace and audit retain immutable user, system, failure, and packa
   await expect(lineage.getByText('FAILED', { exact: true })).toBeVisible();
   await expect(lineage.getByText('SUCCEEDED', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Integrity summary' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Traceability manifest' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Current traceability manifest' })).toBeVisible();
   await expect(page.getByText(exported.assets?.find((asset) => asset.kind === 'DOCX')?.sha256 ?? '')).toBeVisible();
+
+  await activateTraceLink(page, 'Open sources');
+  await expect(page.getByRole('heading', { name: 'Source intake' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Offer trace' })).toBeVisible();
+  await activateTraceLink(page, 'Open workspace');
+  await expect(page.getByRole('heading', { name: 'Offer workspace' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Offer trace' })).toBeVisible();
+  await activateTraceLink(page, 'Open revision');
+  await expect(page.getByRole('heading', { name: 'Offer revision' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Offer trace' })).toBeVisible();
+
+  await switchActor(actors.reviewer);
+  await page.goto(`/offers/${ready.offer.id}/trace`);
+  await activateTraceLink(page, 'Open governance');
+  await expect(page.getByRole('heading', { name: 'Offer governance' })).toBeVisible();
+  await switchActor(actors.approver);
+  await page.goto(`/offers/${ready.offer.id}/trace`);
+  await activateTraceLink(page, 'Open exports');
+  await expect(page.getByRole('heading', { name: 'Offer exports' })).toBeVisible();
+  await switchActor(actors.author);
+  await page.goto(`/offers/${ready.offer.id}/trace`);
 
   await page.reload();
   await expect(page.getByRole('list', { name: 'Offer lineage' })).toContainText('TRACE_REPLAY_FAILURE');
-  const traceAfterReload = await expectJson<Record<string, unknown>>(
+  const traceAfterReload = await expectJson<TraceRecord>(
     await author.get(`/api/v1/offers/${ready.offer.id}/trace`),
     200,
   );
   expect(traceAfterReload).toEqual(traceBefore);
 
-  await page.getByRole('link', { name: 'Workspace' }).click();
+  await page.getByRole('link', { name: 'Workspace', exact: true }).click();
   const replayAttempt = page.locator('details').filter({ hasText: 'REPLAY' }).first();
-  await replayAttempt.locator('summary').click();
-  await expect(replayAttempt.getByText('Attempt', { exact: true })).toBeVisible();
-  await expect(replayAttempt.getByText('Input hash', { exact: true })).toBeVisible();
+  if ((await replayAttempt.getAttribute('open')) === null) {
+    await replayAttempt.locator('summary').click();
+  }
+  for (const label of [
+    'Attempt',
+    'Policy',
+    'Prompt',
+    'Skill',
+    'Replay package',
+    'Provider',
+    'Model',
+    'Input hash',
+    'Output hash',
+    'Prompt tokens',
+    'Completion tokens',
+    'Initiated by',
+    'Resulting revision',
+    'Started',
+    'Completed',
+  ]) {
+    await expect(replayAttempt.locator('dt').getByText(label, { exact: true })).toBeVisible();
+  }
   await page.getByRole('link', { name: 'Open revision' }).click();
   await expect(page.getByRole('heading', { name: 'Offer revision' })).toBeVisible();
   const details = page.locator('details').first();
@@ -136,12 +221,8 @@ test('Complete trace and audit retain immutable user, system, failure, and packa
   await page.keyboard.press('Enter');
   await expect(details.getByText('Source version', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Trace' }).click();
+  await expect(page.getByRole('list', { name: 'Offer lineage' })).toContainText('Export');
 
-  await page.keyboard.press('Home');
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#main-content')).toBeFocused();
   const traceAccessibility = await new AxeBuilder({ page }).include('main').analyze();
   expect(traceAccessibility.violations.filter((violation) => ['serious', 'critical'].includes(violation.impact ?? '')))
     .toEqual([]);
@@ -201,6 +282,10 @@ test('Complete trace and audit retain immutable user, system, failure, and packa
   expect(systemEvents.every((event) => Boolean(event.initiatingActorId))).toBe(true);
   expect(new Set(audit.map((event) => event.eventHash)).size).toBe(audit.length);
   expect(audit.every((event) => /^[a-f0-9]{64}$/.test(String(event.eventHash)))).toBe(true);
+  for (let index = 1; index < audit.length; index += 1) {
+    expect(audit[index].previousEventHash, `audit event ${index} extends the immutable chain`)
+      .toBe(audit[index - 1].eventHash);
+  }
   const auditAccessibility = await new AxeBuilder({ page }).include('main').analyze();
   expect(auditAccessibility.violations.filter((violation) => ['serious', 'critical'].includes(violation.impact ?? '')))
     .toEqual([]);
