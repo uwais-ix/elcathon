@@ -2,6 +2,7 @@ package com.elcathon.offerengine.v1;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -76,5 +77,14 @@ class BackendContractIntegrationTest {
         mvc.perform(get("/actuator/health"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    @Test
+    void authenticatedMethodAndPathMissesDoNotBecomeAuthenticationFailures() throws Exception {
+        mvc.perform(delete("/api/v1/session").header("X-Test-Actor", "author.alex"))
+            .andExpect(status().isMethodNotAllowed());
+
+        mvc.perform(get("/api/v1/not-a-resource").header("X-Test-Actor", "author.alex"))
+            .andExpect(status().isNotFound());
     }
 }
