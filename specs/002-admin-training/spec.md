@@ -2,8 +2,13 @@
 
 **Feature Branch**: `002-admin-training`
 **Created**: 2026-07-08
-**Status**: Draft
+**Status**: Superseded by `003-offer-generation`
 **Input**: Admin/training section with user management, traceability, feedback loops, and interactive suggestions for the Offer Stream Platform
+
+> This prototype specification is retained as history. Its dual-frontend administration,
+> suggestion, and training assumptions are not an active delivery contract. Governed roles,
+> stream versions, feedback-created candidate revisions, audit evidence, and release coverage are
+> specified by [`003-offer-generation`](../003-offer-generation/spec.md).
 
 ## User Stories & Testing
 

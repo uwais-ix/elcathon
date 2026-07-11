@@ -1,7 +1,7 @@
 # ADR-0011: Blueprint Visual Scripting Editor
 
 Date: 2026-07-08
-Status: Accepted
+Status: Superseded by ADR-0015
 
 ## Context
 

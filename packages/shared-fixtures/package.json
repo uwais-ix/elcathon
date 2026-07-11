@@ -1,0 +1,8 @@
+{
+  "name": "@elcathon/shared-fixtures",
+  "version": "1.0.0",
+  "private": true,
+  "files": [
+    "light-maintenance-response-v1"
+  ]
+}

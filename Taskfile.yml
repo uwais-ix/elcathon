@@ -2,146 +2,135 @@ version: "3"
 
 vars:
   COMPOSE_FILE: infra/compose/docker-compose.yml
+  FULL_COMPOSE_FILE: infra/compose/docker-compose.full.yml
   COMPOSE_PROJECT: elcathon
 
 tasks:
-
   doctor:
     desc: Check all prerequisites
     cmds:
       - bash scripts/doctor.sh
 
   env:init:
-    desc: Initialise .env from .env.example if not exists
+    desc: Initialise .env from .env.example if it does not exist
     cmds:
       - bash scripts/env-init.sh
 
-  infra:up:
-    desc: Start core infrastructure services
+  api:generate:
+    desc: Generate the TypeScript client from the canonical OpenAPI contract
     cmds:
-      - docker compose -f {{.COMPOSE_FILE}} -p {{.COMPOSE_PROJECT}} up -d postgres minio minio-init
+      - npm run api:generate
 
-  infra:up:all:
-    desc: Start all infrastructure services including optional ones
+  api:check:
+    desc: Verify that the generated TypeScript client is current
     cmds:
-      - docker compose -f {{.COMPOSE_FILE}} -p {{.COMPOSE_PROJECT}} --profile optional up -d
+      - npm run api:check
+
+  infra:up:
+    desc: Start PostgreSQL and MinIO
+    cmds:
+      - npm run infra:up
 
   infra:down:
-    desc: Stop all infrastructure services
+    desc: Stop PostgreSQL and MinIO
     cmds:
-      - docker compose -f {{.COMPOSE_FILE}} -p {{.COMPOSE_PROJECT}} down
+      - npm run infra:down
 
   infra:reset:
-    desc: Stop infrastructure, remove volumes, and start fresh
+    desc: Recreate PostgreSQL and MinIO volumes
     cmds:
-      - docker compose -f {{.COMPOSE_FILE}} -p {{.COMPOSE_PROJECT}} down -v
-      - docker compose -f {{.COMPOSE_FILE}} -p {{.COMPOSE_PROJECT}} up -d postgres minio minio-init
+      - npm run infra:reset
+
+  infra:check:
+    desc: Validate core and full Docker Compose configurations
+    cmds:
+      - npm run infra:check
+
+  infra:up:full:
+    desc: Build and start the full application stack
+    cmds:
+      - npm run infra:full
+
+  infra:down:full:
+    desc: Stop the full application stack
+    cmds:
+      - npm run infra:full:down
+
+  infra:logs:full:
+    desc: Follow full-stack logs
+    cmds:
+      - docker compose -f {{.FULL_COMPOSE_FILE}} logs -f
 
   dev:spring:
-    desc: Run Spring Boot API with hot reload
+    desc: Run the Spring Boot API with hot reload
+    deps: [infra:up]
     cmds:
-      - cd apps/api-spring && ./mvnw spring-boot:run
+      - set -a; [ ! -f .env ] || . ./.env; set +a; cd apps/api-spring && ./mvnw spring-boot:run
 
   dev:docgen:
-    desc: Run FastAPI document producer with hot reload
+    desc: Run the deterministic renderer with hot reload
     cmds:
-      - cd apps/docgen-fastapi && uvicorn app.main:app --reload --port 8090
+      - cd apps/docgen-fastapi && uv run uvicorn app.main:app --reload --port 8090
 
-  dev:vibe:
-    desc: Run Angular Vibe frontend
+  dev:frontend:
+    desc: Run the canonical Angular frontend
     cmds:
-      - cd apps/frontend-vibe && pnpm start
-
-  dev:crafted:
-    desc: Run Angular Crafted frontend
-    cmds:
-      - cd apps/frontend-crafted && pnpm start
+      - npm run start --workspace=@elcathon/frontend-vibe
 
   dev:
-    desc: Run all dev commands in background
+    desc: Run the native application services and containerized dependencies
     deps: [infra:up]
     cmds:
       - task: dev:spring
         background: true
       - task: dev:docgen
         background: true
-      - task: dev:vibe
+      - task: dev:frontend
         background: true
-      - task: dev:crafted
-        background: true
-      - echo "All dev services started. Check each terminal for output."
 
   test:spring:
-    desc: Run Spring Boot tests
+    desc: Run Spring Boot verification
     cmds:
-      - cd apps/api-spring && ./mvnw test
+      - npm run test:backend
 
   test:docgen:
-    desc: Run FastAPI tests
+    desc: Run renderer tests and coverage thresholds
     cmds:
-      - cd apps/docgen-fastapi && pytest
+      - npm run test:renderer
 
-  infra:up:full:
-    desc: Start full stack (dependencies + all apps)
+  test:frontend:
+    desc: Run Angular unit tests
     cmds:
-      - docker compose -f infra/compose/docker-compose.full.yml up -d --build
-
-  infra:down:full:
-    desc: Stop full stack
-    cmds:
-      - docker compose -f infra/compose/docker-compose.full.yml down
-
-  infra:logs:full:
-    desc: View full stack logs
-    cmds:
-      - docker compose -f infra/compose/docker-compose.full.yml logs -f
+      - npm run test:frontend
 
   test:e2e:
-    desc: Run Playwright E2E tests
+    desc: Run canonical-frontend Playwright tests against a running stack
     cmds:
-      - cd tests/e2e && npx playwright test
+      - npm run test:e2e
 
   test:all:
-    desc: Run all tests (backend, docgen, e2e)
+    desc: Run backend, renderer, and frontend test suites
     cmds:
-      - task test:spring
-      - task test:docgen
+      - npm test
 
-  test:vibe:
-    desc: Run Angular Vibe frontend tests
+  verify:
+    desc: Run generated-client, tests, build, and Compose checks
     cmds:
-      - cd apps/frontend-vibe && pnpm test
-
-  test:load-smoke:
-    desc: Run load smoke tests
-    cmds:
-      - cd tests/load && npm run test:smoke
-
-  test:load-full:
-    desc: Run full load test suite
-    cmds:
-      - cd tests/load && npm run test:load && npm run test:stress
+      - npm run verify
 
   clean:
-    desc: Clean all build artifacts
+    desc: Remove local build and test output
     cmds:
-      - cd apps/api-spring && ./mvnw clean 2>/dev/null || true
-      - cd apps/docgen-fastapi && find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
-      - cd apps/frontend-vibe && pnpm clean 2>/dev/null || true
-      - cd apps/frontend-crafted && pnpm clean 2>/dev/null || true
-      - echo "Clean complete."
+      - cd apps/api-spring && ./mvnw clean
+      - cd apps/docgen-fastapi && rm -rf .coverage coverage.json .pytest_cache
+      - npm run clean --workspace=@elcathon/frontend-vibe --if-present
 
   urls:
-    desc: Print all service URLs
+    desc: Print local service URLs
     cmds:
-      - echo "=== Elcathon Service URLs ==="
-      - echo "PostgreSQL     : postgresql://${POSTGRES_USER:-elcathon}:${POSTGRES_PASSWORD:-elcathon_dev}@localhost:${POSTGRES_PORT:-55432}/${POSTGRES_DB:-elcathon}"
-      - echo "MinIO API      : http://localhost:${MINIO_API_PORT:-9000}"
-      - echo "MinIO Console  : http://localhost:${MINIO_CONSOLE_PORT:-9001}"
-      - echo "Spring Boot    : ${SPRING_API_BASE_URL:-http://localhost:8080}"
-      - echo "FastAPI        : ${FASTAPI_BASE_URL:-http://localhost:8090}"
-      - echo "Frontend Vibe  : http://localhost:4200"
-      - echo "Frontend Crafted: http://localhost:4201"
-      - echo "Ollama         : ${OLLAMA_BASE_URL:-http://localhost:11434}"
-      - echo "Neo4j Browser  : http://localhost:${NEO4J_HTTP_PORT:-7475}"
-      - echo "Neo4j Bolt     : bolt://localhost:${NEO4J_BOLT_PORT:-7688}"
+      - echo "PostgreSQL    postgresql://localhost:${POSTGRES_PORT:-55432}/${POSTGRES_DB:-elcathon}"
+      - echo "MinIO API     http://localhost:${MINIO_API_PORT:-9000}"
+      - echo "MinIO Console http://localhost:${MINIO_CONSOLE_PORT:-9001}"
+      - echo "Spring API    http://localhost:${SPRING_API_PORT:-8080}"
+      - echo "Renderer      http://localhost:${DOCGEN_PORT:-8090}"
+      - echo "Angular       http://localhost:${FRONTEND_PORT:-4200}"

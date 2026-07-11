@@ -28,6 +28,12 @@ tmp/
 node_modules/
 .venv/
 venv/
+playwright-report/
+test-results/
+blob-report/
+coverage/
+apps/docgen-fastapi/.coverage
+apps/docgen-fastapi/coverage.json
 
 # IDE and OS noise.
 .vscode/

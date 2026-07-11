@@ -2,34 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main, lane/*]
-    paths:
-      - apps/api-spring/**
-      - apps/docgen-fastapi/**
-      - apps/frontend-vibe/**
-      - packages/theme-catppuccin/**
-      - apps/frontend-crafted/**
-      - infra/**
-      - docs/**
-      - '*.md'
-      - .github/workflows/ci.yml
-      - .github/dependabot.yml
+    branches: [main, "lane/**", "003/**"]
   pull_request:
-    branches: [main, lane/*]
-    paths:
-      - apps/api-spring/**
-      - apps/docgen-fastapi/**
-      - apps/frontend-vibe/**
-      - packages/theme-catppuccin/**
-      - apps/frontend-crafted/**
-      - infra/**
-      - docs/**
-      - '*.md'
-      - .github/workflows/ci.yml
-      - .github/dependabot.yml
+    branches: [main, "lane/**", "003/**"]
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -37,81 +15,26 @@ defaults:
     shell: bash
 
 env:
-  NODE_VERSION: 22
-  JAVA_VERSION: 21
-  PYTHON_VERSION: '3.12'
+  JAVA_VERSION: "21"
+  NODE_VERSION: "22"
+  PYTHON_VERSION: "3.12"
 
 jobs:
-  changes:
+  api-contract:
     runs-on: ubuntu-latest
-    outputs:
-      backend: ${{ steps.filter.outputs.backend }}
-      docgen: ${{ steps.filter.outputs.docgen }}
-      frontend-vibe: ${{ steps.filter.outputs.frontend-vibe }}
-      frontend-crafted: ${{ steps.filter.outputs.frontend-crafted }}
-      compose: ${{ steps.filter.outputs.compose }}
-      docs: ${{ steps.filter.outputs.docs }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          fetch-depth: 0
-
-      - name: Detect changed paths
-        id: filter
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            BASE="${{ github.event.pull_request.base.sha }}"
-            HEAD="${{ github.event.pull_request.head.sha }}"
-            CHANGED=$(git diff --name-only "$BASE" "$HEAD" 2>/dev/null || echo "")
-          else
-            BASE="${{ github.event.before }}"
-            HEAD="${{ github.sha }}"
-            if [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
-              CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || git log --name-only --format="" -1)
-            elif git diff --name-only "$BASE" "$HEAD" >/dev/null 2>&1; then
-              CHANGED=$(git diff --name-only "$BASE" "$HEAD")
-            else
-              CHANGED=$(git log --name-only --format="" -1 2>/dev/null || echo "")
-            fi
-          fi
-
-          for group in backend docgen frontend-vibe frontend-crafted compose docs; do
-            printf '%s=false\n' "$group" >> "$GITHUB_OUTPUT"
-          done
-
-          if [ -z "$CHANGED" ]; then
-            echo "No changed files detected"
-            exit 0
-          fi
-
-          while IFS= read -r file; do
-            [ -z "$file" ] && continue
-            case "$file" in
-              apps/api-spring/*)
-                echo "backend=true" >> "$GITHUB_OUTPUT" ;;
-              apps/docgen-fastapi/*)
-                echo "docgen=true" >> "$GITHUB_OUTPUT" ;;
-              apps/frontend-vibe/*|packages/theme-catppuccin/*)
-                echo "frontend-vibe=true" >> "$GITHUB_OUTPUT" ;;
-              apps/frontend-crafted/*)
-                echo "frontend-crafted=true" >> "$GITHUB_OUTPUT" ;;
-              infra/*)
-                echo "compose=true" >> "$GITHUB_OUTPUT" ;;
-              docs/*|*.md)
-                echo "docs=true" >> "$GITHUB_OUTPUT" ;;
-              .github/workflows/*|.github/dependabot.yml)
-                echo "backend=true" >> "$GITHUB_OUTPUT"
-                echo "docgen=true" >> "$GITHUB_OUTPUT"
-                echo "frontend-vibe=true" >> "$GITHUB_OUTPUT"
-                echo "frontend-crafted=true" >> "$GITHUB_OUTPUT"
-                echo "compose=true" >> "$GITHUB_OUTPUT"
-                echo "docs=true" >> "$GITHUB_OUTPUT" ;;
-            esac
-          done <<< "$CHANGED"
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Check generated TypeScript client
+        run: npm run api:check
+      - name: Build generated TypeScript client
+        run: npm run build:api
 
   backend:
-    needs: changes
-    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -120,88 +43,109 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: temurin
           cache: maven
-      - name: Build and test
-        run: ./mvnw verify -B -DskipTests=false
+      - name: Verify Spring Boot API
+        run: ./mvnw verify -B
         working-directory: apps/api-spring
 
-  docgen:
-    needs: changes
-    if: needs.changes.outputs.docgen == 'true'
+  renderer:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-          cache: pip
-          cache-dependency-path: apps/docgen-fastapi/pyproject.toml
-      - name: Install dependencies
+      - name: Install uv
+        run: python -m pip install --disable-pip-version-check uv
+      - name: Sync locked dependencies
+        run: uv sync --frozen --group dev
+        working-directory: apps/docgen-fastapi
+      - name: Lint and format check
+        run: uv run ruff check app tests scripts && uv run ruff format --check app tests scripts
+        working-directory: apps/docgen-fastapi
+      - name: Test deterministic renderer
+        run: uv run pytest && uv run python scripts/check_coverage.py
+        working-directory: apps/docgen-fastapi
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Build generated TypeScript client
+        run: npm run build:api
+      - name: Run Angular tests
+        run: npm run test:frontend
+      - name: Build canonical Angular application
+        run: npm run build:frontend
+
+  runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate core Compose topology
+        run: docker compose -f infra/compose/docker-compose.yml config --quiet
+      - name: Validate full Compose topology
+        run: docker compose -f infra/compose/docker-compose.full.yml config --quiet
+
+  e2e:
+    needs: [api-contract, backend, renderer, frontend, runtime]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: npm ci
+      - name: Install renderer and browser dependencies
         run: |
-          python -m pip install --upgrade pip --quiet
-          pip install -e ".[dev]" --quiet
-        working-directory: apps/docgen-fastapi
-      - name: Lint
-        run: python -m ruff check apps/docgen-fastapi/ || echo "Lint warnings (non-blocking)"
-      - name: Test
-        run: python -m pytest -v --tb=short
-        working-directory: apps/docgen-fastapi
-
-  frontend-vibe:
-    needs: changes
-    if: needs.changes.outputs.frontend-vibe == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
-      - name: Build
-        run: npm run build --workspace=apps/frontend-vibe
-
-  frontend-crafted:
-    needs: changes
-    if: needs.changes.outputs.frontend-crafted == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
-      - name: Build
-        run: npm run build --workspace=apps/frontend-crafted
-
-  compose:
-    needs: changes
-    if: needs.changes.outputs.compose == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Validate Docker Compose
-        run: docker compose -f infra/compose/docker-compose.yml config
+          python -m pip install --disable-pip-version-check uv
+          uv sync --frozen --group dev --project apps/docgen-fastapi
+          npx playwright install --with-deps chromium
+      - name: Start stateful dependencies
+        run: npm run infra:up
+      - name: Run complete release suite
+        run: npm run test:e2e
+      - name: Stop stateful dependencies
+        if: always()
+        run: npm run infra:down
 
   docs:
-    needs: changes
-    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check markdown files
+      - name: Reject empty Markdown files
         run: |
-          errors=0
-          while IFS= read -r f; do
-            if [ ! -s "$f" ]; then
-              echo "ERROR: Empty or missing: $f"
-              errors=$((errors + 1))
+          status=0
+          while IFS= read -r file; do
+            if [ ! -s "$file" ]; then
+              echo "Empty Markdown file: $file"
+              status=1
             fi
-          done < <(find docs/ -name '*.md' 2>/dev/null; find . -maxdepth 1 -name '*.md' 2>/dev/null)
-          if [ "$errors" -gt 0 ]; then
-            echo "Found $errors issue(s)"
-            exit 1
-          fi
-          echo "All markdown files OK"
+          done < <(find . -path './.git' -prune -o -name '*.md' -type f -print)
+          exit "$status"
+
+  verify:
+    if: always()
+    needs: [api-contract, backend, renderer, frontend, runtime, e2e, docs]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all verification jobs
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          printf '%s\n' "$RESULTS" | jq .
+          jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"

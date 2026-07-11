@@ -1,34 +1,37 @@
 spring:
+  profiles:
+    active: test
   datasource:
-    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:mem:offerledger;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
     driver-class-name: org.h2.Driver
     username: sa
     password:
-  jpa:
-    hibernate:
-      ddl-auto: create-drop
-    open-in-view: false
-    properties:
-      hibernate:
-        auto_quote_keyword: true
-        dialect: org.hibernate.dialect.H2Dialect
   flyway:
     enabled: false
-  ai:
-    provider: fixture
-    fallback-to-fixture: true
-    openai:
-      api-key: test-dummy-key
-    ollama:
-      base-url: http://localhost:11434
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema-test.sql
 
 app:
   object-storage:
     endpoint: http://localhost:9000
     region: us-east-1
-    bucket: elcathon-local
+    bucket: elcathon-test
     path-style-access: true
-    access-key: minioadmin
-    secret-key: minioadmin
+    access-key: test
+    secret-key: test
   fastapi:
-    base-url: http://localhost:8000
+    base-url: http://localhost:8090
+  ai:
+    live:
+      base-url: http://localhost:11434
+      provider: test
+      model: test-model
+  security:
+    jwt-secret: test-secret-is-never-used-in-test-mode
+
+logging:
+  level:
+    org.springframework: WARN
+    com.elcathon: INFO

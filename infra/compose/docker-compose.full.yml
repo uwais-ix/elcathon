@@ -22,21 +22,21 @@ services:
       dockerfile: Dockerfile
     container_name: elcathon-api-spring
     ports:
-      - "8080:8080"
+      - "${SPRING_API_PORT:-8080}:8080"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/elcathon
-      SPRING_DATASOURCE_USERNAME: elcathon
-      SPRING_DATASOURCE_PASSWORD: elcathon_dev
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-elcathon}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-elcathon}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-elcathon_dev}
       SPRING_FLYWAY_ENABLED: "true"
-      OBJECT_STORAGE_ENDPOINT: http://minio:9000
-      OBJECT_STORAGE_ACCESS_KEY: minioadmin
-      OBJECT_STORAGE_SECRET_KEY: minioadmin
-      OBJECT_STORAGE_BUCKET: elcathon-local
-      OBJECT_STORAGE_REGION: us-east-1
-      OBJECT_STORAGE_FORCE_PATH_STYLE: "true"
-      FASTAPI_BASE_URL: http://docgen:8090
-      AI_PROVIDER: fixture
-      CORS_ALLOWED_ORIGINS: http://localhost:4200,http://localhost:4201
+      APP_OBJECT_STORAGE_ENDPOINT: http://minio:9000
+      APP_OBJECT_STORAGE_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      APP_OBJECT_STORAGE_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      APP_OBJECT_STORAGE_BUCKET: ${APP_OBJECT_STORAGE_BUCKET:-elcathon-local}
+      APP_OBJECT_STORAGE_REGION: ${APP_OBJECT_STORAGE_REGION:-us-east-1}
+      APP_OBJECT_STORAGE_PATH_STYLE_ACCESS: "true"
+      APP_FASTAPI_BASE_URL: http://docgen:8090
+      APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+      AI_PROVIDER: ${AI_PROVIDER:-fixture}
     depends_on:
       postgres:
         condition: service_healthy
@@ -44,6 +44,8 @@ services:
         condition: service_healthy
       minio-init:
         condition: service_completed_successfully
+      docgen:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
       interval: 30s
@@ -59,10 +61,7 @@ services:
       dockerfile: Dockerfile
     container_name: elcathon-docgen
     ports:
-      - "8090:8090"
-    depends_on:
-      api-spring:
-        condition: service_started
+      - "${DOCGEN_PORT:-8090}:8090"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8090/health"]
       interval: 30s
@@ -78,23 +77,10 @@ services:
       dockerfile: apps/frontend-vibe/Dockerfile
     container_name: elcathon-frontend-vibe
     ports:
-      - "4200:80"
+      - "${FRONTEND_PORT:-4200}:80"
     depends_on:
       api-spring:
-        condition: service_started
-    networks:
-      - elcathon-net
-
-  frontend-crafted:
-    build:
-      context: ../../apps/frontend-crafted
-      dockerfile: Dockerfile
-    container_name: elcathon-frontend-crafted
-    ports:
-      - "4201:80"
-    depends_on:
-      api-spring:
-        condition: service_started
+        condition: service_healthy
     networks:
       - elcathon-net
 

@@ -28,12 +28,12 @@ spec:
           valueFrom:
             secretKeyRef:
               name: elcathon-secrets
-              key: OBJECT_STORAGE_ACCESS_KEY
+              key: MINIO_ROOT_USER
         - name: MINIO_ROOT_PASSWORD
           valueFrom:
             secretKeyRef:
               name: elcathon-secrets
-              key: OBJECT_STORAGE_SECRET_KEY
+              key: MINIO_ROOT_PASSWORD
         readinessProbe:
           httpGet:
             path: /minio/health/live

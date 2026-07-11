@@ -1,0 +1,17 @@
+{
+  "transitions": [
+    {"id":"TR-01","from":"DRAFT","action":"submit-sources","to":"SOURCES_PROCESSING"},
+    {"id":"TR-02","from":"SOURCES_PROCESSING","action":"complete-ingestion","to":"READY_TO_GENERATE"},
+    {"id":"TR-03","from":"READY_TO_GENERATE","action":"start-generation","to":"GENERATING"},
+    {"id":"TR-04","from":"GENERATING","action":"complete-revision","to":"IN_REVIEW"},
+    {"id":"TR-05","from":"IN_REVIEW","action":"regenerate-from-feedback","to":"GENERATING"},
+    {"id":"TR-06","from":"IN_REVIEW","action":"promote-candidate","to":"GATES_PENDING"},
+    {"id":"TR-07","from":"GATES_PENDING","action":"complete-gates","to":"AWAITING_APPROVAL"},
+    {"id":"TR-08","from":"AWAITING_APPROVAL","action":"approve","to":"APPROVED"},
+    {"id":"TR-09","from":"AWAITING_APPROVAL","action":"reject","to":"CHANGES_REQUESTED"},
+    {"id":"TR-10","from":"APPROVED","action":"start-export","to":"EXPORTING"},
+    {"id":"TR-11","from":"EXPORTING","action":"complete-export","to":"COMPLETE"},
+    {"id":"TR-12","from":"NONTERMINAL","action":"retry","to":"PRIOR_OPERATION_STATE"},
+    {"id":"TR-13","from":"APPROVED_OR_COMPLETE","action":"promote-newer-revision","to":"GATES_PENDING"}
+  ]
+}

@@ -1,8 +1,0 @@
-spring:
-  ai:
-    provider: openai
-  jpa:
-    show-sql: false
-logging:
-  level:
-    org.springframework.ai: DEBUG

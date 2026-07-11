@@ -1,32 +1,27 @@
-# Full Stack Docker Compose
+# Docker Compose Runtime
 
-## Quick Start
+`docker-compose.yml` runs PostgreSQL/pgvector, MinIO, and the bucket initializer. Start it with:
+
 ```bash
-docker compose -f infra/compose/docker-compose.full.yml up -d --build
+npm run infra:up
 ```
 
-## Services
-| Service | URL | Description |
-|---------|-----|-------------|
-| PostgreSQL | localhost:55432 | Database with pgvector |
-| MinIO API | http://localhost:9000 | Object storage |
-| MinIO Console | http://localhost:9001 | Storage admin UI |
-| API Spring | http://localhost:8080 | Offer Engine REST API (OpenAPI: /swagger-ui.html) |
-| Docgen | http://localhost:8090 | Document renderer |
-| Frontend Vibe | http://localhost:4200 | PrimeNG Angular app |
-| Frontend Crafted | http://localhost:4201 | Polished Angular app |
+`docker-compose.full.yml` adds Spring Boot, the deterministic FastAPI renderer, and the canonical
+Angular app:
 
-## Commands
 ```bash
-# Start everything
-docker compose -f infra/compose/docker-compose.full.yml up -d --build
-
-# Stop everything
-docker compose -f infra/compose/docker-compose.full.yml down
-
-# View logs
+npm run infra:full
 docker compose -f infra/compose/docker-compose.full.yml logs -f
-
-# Reset everything (removes volumes)
-docker compose -f infra/compose/docker-compose.full.yml down -v
+npm run infra:full:down
 ```
+
+| Service | Address |
+|---------|---------|
+| PostgreSQL | `localhost:55432` |
+| MinIO API | `http://localhost:9000` |
+| MinIO console | `http://localhost:9001` |
+| Spring Boot | `http://localhost:8080` |
+| Renderer health | `http://localhost:8090/health` |
+| Angular | `http://localhost:4200` |
+
+Validate both topologies without starting containers with `npm run infra:check`.

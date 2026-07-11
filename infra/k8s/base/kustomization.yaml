@@ -10,7 +10,6 @@ resources:
   - api-spring.yaml
   - docgen.yaml
   - frontend-vibe.yaml
-  - frontend-crafted.yaml
   - ingress.yaml
   - hpa.yaml
   - pdb.yaml

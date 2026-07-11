@@ -1,231 +1,262 @@
 # Architecture
 
-## Objective
+## Document Status
 
-Build a top-down MVP that first establishes all runtime components and contracts, then uses SpecKit to refine the exact feature depth.
+This document describes the approved target architecture for
+`003-offer-generation`. It is not a statement that the current prototype already
+implements the target. The migration gaps and phases below are part of the architecture.
 
-The first demo stream is:
+The first supported stream is:
 
 ```text
 domain: light
 stream: light_maintenance_response
-shared with: strategic_normal
+required deliverables: reviewed web offer, DOCX, XLSX, traceability manifest
 ```
 
-## System Context
+The web offer is the primary authoring and review representation. DOCX, XLSX, and the
+manifest are final outputs produced from one approved web-offer revision.
+
+## Target System Context
 
 ```mermaid
-flowchart TD
-  Vibe[Angular Vibe App<br/>PrimeNG + Catppuccin]
-  Crafted[Angular Crafted App<br/>Polished Demo UX]
-  Spring[Spring Boot Offer Engine]
-  Pg[(PostgreSQL + pgvector)]
-  Minio[(MinIO)]
-  Docgen[FastAPI Document Producer]
-  AI[Spring AI Provider<br/>Ollama/OpenRouter/Fixture]
-  Neo[(Optional Neo4j Projection)]
+flowchart LR
+  Browser[Browser]
+  UI[Canonical Angular UI<br/>frontend-vibe]
+  Client[Generated TypeScript client<br/>from Spring OpenAPI]
 
-  Vibe --> Spring
-  Crafted --> Spring
-  Spring --> Pg
-  Spring --> Minio
-  Spring --> Docgen
-  Spring --> AI
-  Spring -. projection .-> Neo
-  Docgen --> Minio
+  subgraph Spring[Spring Boot Offer Engine]
+    Definition[Offer Definition]
+    Intake[Source Intake and Retrieval]
+    Execution[Offer Execution]
+    Governance[Governance]
+    Learning[Governed Learning]
+    Export[Export Orchestration]
+    Identity[Identity and Audit]
+  end
+
+  Pg[(PostgreSQL + pgvector<br/>authoritative ledger and retrieval)]
+  Objects[(S3-compatible object storage<br/>source and deliverable bytes)]
+  Renderer[FastAPI deterministic renderer]
+  Live[Configured live AI provider]
+  Replay[Versioned replay packages]
+
+  Browser --> UI
+  UI --> Client
+  Client --> Spring
+  Definition --> Pg
+  Intake --> Pg
+  Intake --> Objects
+  Execution --> Pg
+  Governance --> Pg
+  Learning --> Pg
+  Identity --> Pg
+  Export --> Pg
+  Execution -->|LIVE| Live
+  Execution -->|REPLAY| Replay
+  Export --> Renderer
+  Export --> Objects
 ```
 
-## Component List
+There is no browser-to-FastAPI, browser-to-storage, or browser-to-AI business path.
+Temporary presigned object URLs may be issued by Spring after authorization.
 
-### `apps/api-spring`
+Neo4j is not part of the active product topology. Traceability comes from the relational
+revision ledger. A graph projection would require a future ADR and must never become the
+source of truth.
 
-Spring Boot Offer Engine. It is the only public backend API in Phase 1.
+## Ownership Boundaries
 
-Responsibilities:
+| Owner | Owns | Does not own |
+| --- | --- | --- |
+| Canonical Angular UI | Human workflow, accessible interaction, visible state and recovery | Business authorization, transition legality, fabricated fallback state |
+| Spring Boot | Public API, business rules, state machine, AI orchestration, governance, audit, export authorization | Binary rendering or a second frontend contract |
+| PostgreSQL + pgvector | Authoritative relational state, immutable lineage, retrieval chunks and embeddings | Source or export file bytes |
+| S3-compatible storage | Versioned source bytes, replay packages, generated assets | Current business state or approval decisions |
+| FastAPI renderer | Deterministic DOCX/XLSX rendering from a resolved payload | AI, retrieval, gates, approval, durable business state |
+| Live AI provider | One requested live inference | Silent replay or durable product decisions |
+| Replay package | Deterministic development, CI, and historical execution input | An implicit fallback for a failed live attempt |
 
-- domain and stream registry
-- stream versions and sharing
-- resource upload metadata
-- ingestion orchestration
-- document parsing coordination
-- Spring AI skills and fixture fallback
-- stream run lifecycle
-- artifacts and source traces
-- calculation graph evaluation
-- gates, approvals, audit, feedback
-- export orchestration
-- calls to FastAPI document producer
-- PostgreSQL persistence
-- optional Neo4j projection writes
+## Backend Bounded Contexts
 
-Initial implementation:
+### Offer Definition
 
-1. Create Spring Boot app with Java 21.
-2. Add health endpoint and OpenAPI.
-3. Add domain/stream seed model.
-4. Add stream run creation.
-5. Add fixture-backed artifact generation.
-6. Add MinIO and PostgreSQL wiring.
-7. Add FastAPI client after docgen exists.
+- Domain and stream registry.
+- Draft, validation, publication, successor, retirement, and immutable `StreamVersion`.
+- Versioned source requirements, generation/citation policies, gate definitions,
+  deliverable definitions, prompt/skill references, and template references.
 
-### `apps/docgen-fastapi`
+### Source Intake And Retrieval
 
-Python renderer. Internal service only.
+- Logical source resources and immutable `SourceVersion` records.
+- Integrity identifiers, object keys, media metadata, extraction attempts, chunks,
+  locators, and embeddings.
+- Readiness and failure evidence for mandatory source inputs.
+- Retrieval restricted to the offer's pinned stream and source versions.
 
-Responsibilities:
+### Offer Execution
 
-- receive resolved render payloads
-- generate DOCX/XLSX/PDF draft files
-- return manifest, checksum, and object key
-- optionally upload generated file to MinIO
+- `Offer` creation pinned to one published stream version.
+- Explicit `LIVE` or `REPLAY` generation attempts recorded before invocation.
+- Immutable offer revisions, content units, structured citations, and unsupported-content
+  markers.
+- Parent/base lineage, stale-candidate detection, and one explicit current-revision pointer.
 
-Non-responsibilities:
+### Governance
 
-- AI
-- RAG
-- business decisions
-- gates
-- approvals
-- persistent business state
+- Structured feedback against an exact revision and content unit.
+- Candidate generation, base-to-candidate comparison, reasoned promotion or rejection.
+- Revision-specific blocking and advisory gate evaluations.
+- Approval and rejection with actor-level separation of duties.
+- Server-enforced lifecycle transitions and authorization.
 
-Initial implementation:
+### Governed Learning
 
-1. Create FastAPI app with `/health`.
-2. Add `/produce` with deterministic fixture payload.
-3. Generate a simple XLSX first.
-4. Add DOCX after export contract stabilizes.
+- Reviewed datasets or configuration revisions created through an explicit administrative
+  workflow.
+- Accepted offer feedback is evidence, not automatic global training.
+- Prompts, skills, templates, replay packages, and model policy remain versioned inputs.
 
-### `apps/frontend-vibe`
+### Export
 
-Fast Angular MVP for vibecoding.
+- Export eligibility for one approved revision.
+- Resolved renderer payload construction and versioned renderer contract.
+- Export attempts, deterministic assets, integrity identifiers, object keys, and manifest.
+- Current-package selection only after every required deliverable succeeds.
 
-Stack:
+### Identity And Audit
 
-- Angular 21.2.x
-- PrimeNG 21.1.x
-- `@primeng/themes`
-- PrimeIcons
-- custom Catppuccin token preset
+- Author, Reviewer, Approver, and Admin role assignments.
+- Initiating actor and accountable system process for asynchronous work.
+- Append-only audit evidence for mutations, automated decisions, failures, and denied
+  protected actions.
+- Correlation identities across commands, attempts, revisions, decisions, and exports.
 
-Responsibilities:
+## Relational Revision Ledger
 
-- prove end-to-end workflow quickly
-- show stream selection
-- create stream run
-- upload document
-- display artifact rows
-- display gates/export state
-
-Initial implementation:
-
-1. Scaffold Angular app.
-2. Add PrimeNG theme provider.
-3. Add API base proxy to Spring Boot.
-4. Build stream list and run workspace shell.
-5. Consume generated API client once OpenAPI is stable.
-
-### `apps/frontend-crafted`
-
-Polished demo Angular app.
-
-Stack:
-
-- Angular 21.2.x
-- custom SCSS design tokens
-- Angular CDK where useful
-- same API client as `frontend-vibe`
-
-Responsibilities:
-
-- turn the same backend flow into a strong demo experience
-- show source trace, gates, and calculation confidence clearly
-- avoid diverging from the API contract
-
-Initial implementation:
-
-1. Scaffold Angular app.
-2. Create shell layout and route boundaries.
-3. Use fixtures until backend endpoints exist.
-4. Switch to generated client.
-
-### `packages/api-client`
-
-Generated TypeScript API client from Spring OpenAPI.
-
-Initial implementation:
-
-1. Define OpenAPI generation in Spring.
-2. Add client generation command.
-3. Publish locally as workspace package.
-4. Both Angular apps consume it.
-
-### `packages/shared-fixtures`
-
-JSON fixtures shared by backend tests, Python tests, and frontend mocks.
-
-Initial fixtures:
-
-- domains
-- streams
-- stream run
-- artifact rows
-- gate results
-- calculation graph
-- export manifest
-
-### `packages/theme-catppuccin`
-
-PrimeNG preset adapter using Catppuccin colors. This is a small package because there is no stable official `@catppuccin/primeng` package.
-
-### `infra/compose`
-
-Local dependency stack.
-
-Services:
-
-- PostgreSQL with pgvector on host port `55432`
-- MinIO API `9000`, console `9001`
-- optional Ollama `11434`
-- optional Neo4j HTTP `7475`, Bolt `7688`
-
-## Data Ownership
+The architecture is a relational ledger, not full event sourcing. Immutable evidence is
+stored as normal related records, while a small number of versioned aggregates carry
+current-state pointers.
 
 ```text
-PostgreSQL:
-  domains, streams, versions, resources, chunks, embeddings,
-  skills, template definitions, runs, artifacts, calculations,
-  gates, approvals, audit, feedback, exports
+StreamVersion
+  -> Offer
+     -> SourceVersion(s)
+     -> GenerationAttempt
+        -> OfferRevision
+           -> ContentUnit -> Citation -> SourceVersion locator
+           -> Feedback -> GenerationAttempt -> CandidateRevision
+           -> GateEvaluation(s)
+           -> ApprovalDecision
+           -> ExportAttempt -> ExportAsset(s) -> TraceabilityManifest
 
-MinIO:
-  uploaded files, parsed manifests, generated docs/workbooks,
-  export packs
-
-Neo4j:
-  optional read projection for explainability only
+Every mutation/failure/decision -> AuditEvent
 ```
 
-## First Vertical Slice
+Published definitions and historical evidence are immutable. Retrying creates another
+attempt. Revising creates another revision. Replacing a source creates another source
+version. Promotion changes the current pointer through an audited, concurrency-checked
+transition; it does not rewrite prior records.
 
-```text
-seed domains and stream
-  -> create stream run
-  -> upload RFP metadata
-  -> ingest fixture content
-  -> run analysis skill with fixture fallback
-  -> persist requirement/risk rows
-  -> show rows in both Angular apps
-  -> edit one row
-  -> evaluate calculation graph fixture
-  -> show gates
-  -> call FastAPI to generate draft export
-```
+## Governed Lifecycle
 
-## SpecKit Adaptation Point
+The server is authoritative for transition legality. The exact acceptance behavior lives
+in `specs/003-offer-generation/spec.md`.
 
-After the skeleton supports the flow above with fixtures, use SpecKit to decide which areas need real implementation depth for the demo:
+| State | Principal transition | Outcome |
+| --- | --- | --- |
+| `DRAFT` | Author submits required sources | `SOURCES_PROCESSING` |
+| `SOURCES_PROCESSING` | Intake completes | `READY_TO_GENERATE` or visible failure |
+| `READY_TO_GENERATE` | Author starts an explicit attempt | `GENERATING` |
+| `GENERATING` | Attempt creates an immutable revision | `IN_REVIEW` |
+| `IN_REVIEW` | Reviewer submits feedback | New attempt and candidate, base unchanged |
+| `IN_REVIEW` | Reviewer promotes a candidate | `GATES_PENDING` |
+| `GATES_PENDING` | Gate evaluation completes | `AWAITING_APPROVAL` or blocked |
+| `AWAITING_APPROVAL` | Eligible Approver decides | `APPROVED` or `CHANGES_REQUESTED` |
+| `APPROVED` | Required export starts | `EXPORTING` |
+| `EXPORTING` | All assets and manifest validate | `COMPLETE` |
 
-- real RAG or fixture RAG
-- real document parsing or curated text extraction
-- real XLSX formula import or fixed calculation graph
-- one frontend or both frontends to demo
-- Neo4j projection now or later
+A user holding multiple roles still cannot approve a revision they authored or promoted.
+Admin authority does not bypass review, blocking gates, or approval.
+
+## AI Execution Contract
+
+`LIVE` and `REPLAY` are explicit attempt modes:
+
+- `LIVE` calls the configured Spring AI provider. Provider or validation failure records a
+  failed live attempt and produces no successful revision.
+- `REPLAY` reads an integrity-checked, versioned package and makes no live model call.
+  Identical versions and inputs produce identical normalized output and trace identifiers.
+- Neither mode silently changes to the other.
+- Each attempt retains mode, provider/model where applicable, prompt/skill/replay versions,
+  stream and input identifiers, timing, usage metadata, citations, output identity, status,
+  and failure detail.
+
+## Export Contract
+
+Spring authorizes and orchestrates export. It sends FastAPI a resolved render payload that
+already identifies the approved revision, content, deliverable definition, template, and
+renderer version. FastAPI returns rendered bytes and manifest metadata; Spring validates
+and stores them through the S3-compatible interface.
+
+An export package is current only when the reviewed web offer, DOCX, XLSX, and manifest all
+reference the same approved revision and all integrity checks pass. Partial output remains
+historical evidence but is never presented as complete. A retry creates a new attempt.
+
+## Contract And Interface Policy
+
+- Spring OpenAPI is the public HTTP contract.
+- `packages/api-client` is generated from that contract and consumed by the canonical UI.
+- The Spring-to-FastAPI render contract is versioned and contract-tested independently.
+- Errors use stable codes and actionable details; missing resources and invalid routes are
+  not reported as generic server failures.
+- Long-running intake, generation, gate, and export work exposes persisted status and can
+  be resumed without duplicate commands.
+- UI success state comes only from durable backend evidence.
+
+## Release Evidence
+
+Playwright provides release evidence for every acceptance obligation, active route, role
+journey, public API operation, governed transition, failure branch, and fixed frontend
+regression. The target is 100 percent mapped behavioral coverage, not 100 percent source
+line coverage. No skipped, focused, quarantined, or unexpectedly pending test contributes
+to release evidence.
+
+Backend, renderer, contract, and component tests remain required below the browser layer.
+See ADR-0019 and the feature evidence matrix for the complete definition.
+
+## Current Prototype Gaps
+
+As of 2026-07-10, the checked-in prototype has meaningful scaffolding but is not the target
+offer generator.
+
+| Area | Current gap | Target disposition |
+| --- | --- | --- |
+| Product UI | Two Angular apps with divergent DTOs and behavior | Consolidate on `frontend-vibe`; retire `frontend-crafted` |
+| API client | Frontends maintain local transport shapes | Generate and enforce `packages/api-client` |
+| Workflow data | Runs and artifacts do not form a reconstructable revision ledger | Add immutable version, attempt, revision, citation, decision, and asset records |
+| AI | Fixture output can silently replace live failure | Add explicit `LIVE`/`REPLAY`; remove fallback |
+| Feedback | Ratings and suggestions do not create governed candidates | Regenerate, compare, explicitly promote or reject |
+| Governance | Prototype roles and pending gates do not enforce the lifecycle | Enforce four roles, transitions, gates, and separation of duties server-side |
+| Export | Spring/FastAPI contracts diverge and fallback metadata can look successful | Use the versioned deterministic contract and fail honestly |
+| Traceability UI | Prototype graph/flow/viewer screens can show local or fabricated data | Remove or rebuild only against authoritative records |
+| Runtime | Compose and CORS still include the crafted app and optional Neo4j | Remove them from the active topology after migration |
+| Browser tests | Smoke coverage is duplicated across two projects and misses most behavior | Implement ADR-0019 evidence against one frontend |
+
+## Migration Phases
+
+1. **Freeze contracts and evidence**: complete the feature plan, data model, OpenAPI/render
+   contracts, state-transition table, and requirement-to-test matrix.
+2. **Consolidate the product surface**: stabilize `frontend-vibe`, generate its API client,
+   migrate useful presentation, remove fabricated routes, then retire `frontend-crafted`.
+3. **Build the ledger and execution path**: add stream/source versions, attempts, revisions,
+   citations, explicit modes, persistence, and idempotent asynchronous status.
+4. **Add governed feedback and approval**: implement comparison, promotion/rejection, gates,
+   four-role authorization, separation of duties, and append-only audit evidence.
+5. **Complete deterministic export**: align Spring/FastAPI contracts and produce the DOCX,
+   XLSX, and traceability manifest from the approved revision.
+6. **Prove and remove**: run complete Playwright evidence, contract/integration tests, remove
+   deprecated frontend/runtime paths, and refresh GitNexus before release.
+
+Each phase must keep current gaps visible. Documentation may describe a target capability
+as implemented only after its automated evidence passes.

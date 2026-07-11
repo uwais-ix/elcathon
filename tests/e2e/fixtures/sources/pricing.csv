@@ -1,0 +1,4 @@
+item,unit,quantity,unit_price,currency
+Service desk coverage,month,12,1800,EUR
+Critical incident response,incident,24,320,EUR
+Monthly service review,review,12,450,EUR

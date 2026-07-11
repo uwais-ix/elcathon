@@ -1,7 +1,7 @@
 # ADR-0014: Full-Stack Docker Compose with Dockerfiles
 
 Date: 2026-07-08
-Status: Accepted
+Status: Accepted; application list amended by ADR-0015
 
 ## Context
 

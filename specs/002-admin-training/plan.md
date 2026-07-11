@@ -2,6 +2,10 @@
 
 **Branch**: `002-admin-training` | **Date**: 2026-07-08 | **Spec**: specs/002-admin-training/spec.md
 
+> **Superseded**: This fixture-backed dual-frontend plan is historical. Do not implement new work
+> from it. The approved architecture and migration plan are in
+> [`003-offer-generation`](../003-offer-generation/plan.md).
+
 ## Summary
 
 Add the complete admin/training backend and frontend: user management, domain/stream management, audit trail, feedback loops, interactive suggestions, and skill training. All admin APIs under /api/admin/. Both frontends get /admin/ sections.

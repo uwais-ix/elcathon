@@ -1,103 +1,124 @@
 # Local Development
 
-## Runtime Model
-
-Use Docker Compose for stateful dependencies and native hot reload for apps.
-
-This is the default because it works better across Linux, WSL, and Windows than bind-mounting all app source into containers.
-
 ## Prerequisites
 
-- Git
-- Docker or Docker Desktop
-- Java 21
-- Maven wrapper from `apps/api-spring`
-- Node.js compatible with Angular 21
-- pnpm
-- Python 3.12+ or `uv`
-- Task, optional but recommended
+| Tool | Required version |
+|------|------------------|
+| Java | 21 |
+| Node.js and npm | 22 and npm 10+ |
+| Python and uv | Python 3.12+ and current uv |
+| Docker | Docker Engine/Desktop with Compose v2 |
+| Task | 3+, optional |
 
-## Target Commands
+Run `task doctor` to check the local toolchain.
 
-The scaffold phase should add `Taskfile.yml` with:
+## First Setup
+
+From the repository root:
 
 ```bash
-task doctor
+npm ci
 task env:init
 task infra:up
-task infra:up:all
-task infra:down
-task infra:reset
-task logs
-task dev
+```
+
+`task infra:up` starts PostgreSQL, MinIO, and the one-shot private-bucket initializer. It does
+not start an AI provider or application process.
+
+## Native Development
+
+Start these commands in separate terminals:
+
+```bash
 task dev:spring
 task dev:docgen
-task dev:vibe
-task dev:crafted
-task db:migrate
-task minio:init
-task test
-task ci
-task clean
-task urls
+task dev:frontend
 ```
 
-## Manual Commands Before Taskfile Exists
-
-Infrastructure:
+`task dev:spring` loads `.env` before starting Maven. Equivalent manual commands are:
 
 ```bash
-cp .env.example .env
-docker compose -f infra/compose/docker-compose.yml up -d postgres minio
+set -a
+. ./.env
+set +a
+cd apps/api-spring && ./mvnw spring-boot:run
 ```
-
-Spring:
-
-```bash
-cd apps/api-spring
-./mvnw spring-boot:run
-```
-
-FastAPI:
 
 ```bash
 cd apps/docgen-fastapi
-uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8090
+uv sync --group dev
+uv run uvicorn app.main:app --reload --port 8090
 ```
 
-Angular vibe:
-
 ```bash
-cd apps/frontend-vibe
-pnpm start -- --host 0.0.0.0 --port 4200
-```
-
-Angular crafted:
-
-```bash
-cd apps/frontend-crafted
-pnpm start -- --host 0.0.0.0 --port 4201
+npm run start --workspace=@elcathon/frontend-vibe
 ```
 
 ## URLs
 
-```text
-Spring API              http://localhost:8080
-FastAPI docgen          http://localhost:8090
-Angular vibe            http://localhost:4200
-Angular crafted         http://localhost:4201
-PostgreSQL              localhost:55432
-MinIO API               http://localhost:9000
-MinIO console           http://localhost:9001
-Ollama optional         http://localhost:11434
-Neo4j optional HTTP     http://localhost:7475
-Neo4j optional Bolt     bolt://localhost:7688
+| Service | Local address |
+|---------|---------------|
+| Angular | `http://localhost:4200` |
+| Spring API | `http://localhost:8080` |
+| Spring health | `http://localhost:8080/actuator/health` |
+| Spring OpenAPI | `http://localhost:8080/v3/api-docs` |
+| Renderer health | `http://localhost:8090/health` |
+| PostgreSQL | `localhost:55432` |
+| MinIO API | `http://localhost:9000` |
+| MinIO console | `http://localhost:9001` |
+
+`POST /v1/render` is an internal Spring-to-renderer contract, not a browser API.
+
+## Full Stack Compose
+
+```bash
+task infra:up:full
+task infra:logs:full
+task infra:down:full
 ```
 
-## Reset Policy
+Spring waits for healthy PostgreSQL, MinIO, and renderer containers. Angular waits for the
+Spring health check. The full topology exposes only the canonical UI on port 4200.
 
-`task infra:reset` will be destructive once implemented. It should remove only named project volumes, never user-wide Docker volumes.
+## Checks
 
-## Source Corpus Policy
+```bash
+npm run api:generate    # intentionally update the generated client
+npm run api:check       # fail if generated client output is stale
+npm run test:backend
+npm run test:renderer   # includes 90% line and 80% branch thresholds
+npm run test:frontend
+npm run build
+npm run infra:check
+npm run verify
+```
 
-The existing local source corpus is ignored. Do not run app services against committed paths containing `|`. Curate fixtures into Windows-safe names before committing.
+`npm run verify` runs generated-client, backend, renderer, frontend, build, Compose, and the full
+Playwright release suite. It starts PostgreSQL and MinIO; Playwright starts the application
+processes declared by its web-server configuration. Install Chromium once before the first run:
+
+```bash
+npx playwright install chromium
+npm run verify
+```
+
+## Environment
+
+`.env.example` uses the exact Spring property environment names. The important values are:
+
+| Variable | Default |
+|----------|---------|
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:55432/elcathon` |
+| `APP_OBJECT_STORAGE_ENDPOINT` | `http://localhost:9000` |
+| `APP_OBJECT_STORAGE_BUCKET` | `elcathon-local` |
+| `APP_OBJECT_STORAGE_PATH_STYLE_ACCESS` | `true` |
+| `APP_FASTAPI_BASE_URL` | `http://localhost:8090` |
+| `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:4200` |
+
+Do not commit `.env` or real credentials.
+
+## Reset And Fixtures
+
+`task infra:reset` deletes only the named Elcathon PostgreSQL and MinIO volumes, then recreates
+them. The local source corpus remains ignored; curate derived fixtures with Windows-safe file
+names before committing them.

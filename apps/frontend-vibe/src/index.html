@@ -2,30 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Elcathon</title>
+    <title>Elcathon Offer Operations</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f6f5" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
-    <script>
-      (function() {
-        var key = 'elcathon-theme';
-        var saved = localStorage.getItem(key);
-        var themes = {
-          'catppuccin-latte': { bg: '#eff1f5', text: '#4c4f69' },
-          'catppuccin-mocha': { bg: '#1e1e2e', text: '#cdd6f4' },
-          'neutral-light': { bg: '#f8f9fa', text: '#212529' },
-          'neutral-dark': { bg: '#1a1a2e', text: '#e4e4e7' },
-        };
-        var theme = themes[saved] || themes['catppuccin-latte'];
-        document.documentElement.style.setProperty('--app-bg', theme.bg);
-        document.documentElement.style.setProperty('--app-text', theme.text);
-        document.body.style.backgroundColor = theme.bg;
-        document.body.style.color = theme.text;
-        if (saved === 'catppuccin-mocha' || saved === 'neutral-dark') {
-          document.documentElement.classList.add('app-dark');
-        }
-      })();
-    </script>
   </head>
   <body>
     <app-root></app-root>

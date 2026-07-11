@@ -26,12 +26,27 @@
 **Performance Goals**: [domain-specific, e.g., 1000 req/s, 10k lines/sec, 60 fps or NEEDS CLARIFICATION]
 **Constraints**: [domain-specific, e.g., <200ms p95, <100MB memory, offline-capable or NEEDS CLARIFICATION]
 **Scale/Scope**: [domain-specific, e.g., 10k users, 1M LOC, 50 screens or NEEDS CLARIFICATION]
+**Public Contracts**: [authoritative public and internal contracts plus generated consumers]
+**Canonical UI**: [single product surface and retirement/migration impact]
+**AI Execution**: [LIVE and REPLAY behavior, provider/model policy, failure behavior]
+**Authorization/Workflow**: [roles, legal transitions, separation-of-duties rules]
+**Traceability**: [immutable versions, lineage, audit, checksums, reproducibility]
+**Runtime Matrix**: [Linux, WSL, Windows, CI, and replay-mode prerequisites]
+**Coverage Contract**: [requirements, scenarios, routes, operations, transitions, and code thresholds]
 
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+- [ ] Public and internal contracts are defined before consumers.
+- [ ] The canonical UI uses generated transport types and no parallel API models.
+- [ ] Component ownership follows the constitution and adds no unapproved runtime.
+- [ ] Published definitions and workflow evidence are immutable and reproducible.
+- [ ] LIVE and REPLAY modes are explicit; failure never silently changes mode.
+- [ ] Roles, legal state transitions, and separation of duties are enforced server-side.
+- [ ] Export consumes an approved revision and has deterministic, persisted evidence.
+- [ ] Every requirement, scenario, route, operation, and transition maps to automated evidence.
+- [ ] Local and CI commands are consistent across Linux, WSL, and Windows.
 
 ## Project Structure
 
@@ -44,6 +59,8 @@ specs/[###-feature]/
 ├── data-model.md        # Phase 1 output (/speckit-plan command)
 ├── quickstart.md        # Phase 1 output (/speckit-plan command)
 ├── contracts/           # Phase 1 output (/speckit-plan command)
+├── requirements-traceability.md # Requirement/scenario/evidence ownership
+├── test-matrix.md        # Route, role, API, transition, and failure coverage
 └── tasks.md             # Phase 2 output (/speckit-tasks command - NOT created by /speckit-plan)
 ```
 
@@ -93,6 +110,12 @@ ios/ or android/
 
 **Structure Decision**: [Document the selected structure and reference the real
 directories captured above]
+
+## Evidence Matrix
+
+| Requirement / Scenario | Role | API operation / transition | UI route | Backend test | Playwright test |
+|------------------------|------|----------------------------|----------|--------------|-----------------|
+| [FR/US-AS identifier] | [role] | [operation/transition] | [route or N/A] | [test] | [test] |
 
 ## Complexity Tracking
 

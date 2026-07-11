@@ -1,7 +1,7 @@
 # ADR-0009: Spring AI Integration
 
 Date: 2026-07-08
-Status: Accepted
+Status: Superseded by ADR-0017. The provider-neutral Spring AI choice is retained there.
 
 ## Context
 

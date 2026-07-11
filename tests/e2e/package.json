@@ -1,13 +1,23 @@
 {
   "name": "elcathon-e2e",
   "private": true,
+  "type": "module",
   "scripts": {
-    "test": "playwright test",
+    "coverage:plan": "node scripts/verify-evidence.mjs --plan",
+    "coverage": "node scripts/verify-evidence.mjs",
+    "coverage:results": "node scripts/verify-evidence-results.mjs test-results/results.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "npm run coverage && playwright test && npm run coverage:results",
+    "test:browser": "playwright test --project=chromium",
+    "test:api": "playwright test --project=api",
     "test:headed": "playwright test --headed",
     "test:ui": "playwright test --ui",
     "install": "playwright install chromium"
   },
   "devDependencies": {
-    "@playwright/test": "^1.52.0"
+    "@axe-core/playwright": "^4.10.2",
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^24.0.0",
+    "typescript": "~5.9.0"
   }
 }

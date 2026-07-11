@@ -1,0 +1,90 @@
+package com.elcathon.offerengine.v1.testsupport;
+
+import com.elcathon.offerengine.v1.application.OfferWorkflowService;
+import com.elcathon.offerengine.v1.common.TimeSource;
+import io.swagger.v3.oas.annotations.Hidden;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@Hidden
+@RestController
+@Profile("e2e")
+@RequestMapping("/api/test-support")
+public final class TestSupportController {
+    private static final Set<String> OPERATIONS = Set.of("SOURCE_STORE", "REPLAY_AI", "LIVE_AI",
+        "GATE_EVALUATION", "RENDER_DOCX", "RENDER_XLSX", "EXPORT_STORE");
+
+    private final OfferWorkflowService workflow;
+    private final ExecutionControl controls;
+    private final TimeSource time;
+
+    public TestSupportController(OfferWorkflowService workflow, ExecutionControl controls, TimeSource time) {
+        this.workflow = workflow;
+        this.controls = controls;
+        this.time = time;
+    }
+
+    @PostMapping("/reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reset(@RequestBody(required = false) Map<String, Object> request) {
+        Object value = request == null ? null : request.get("fixedInstant");
+        workflow.resetForE2e(value == null ? null : Instant.parse(String.valueOf(value)));
+    }
+
+    @PutMapping("/clock")
+    public Map<String, Object> setClock(@RequestBody Map<String, Object> request) {
+        Instant instant = Instant.parse(String.valueOf(request.get("instant")));
+        time.fix(instant);
+        return Map.of("instant", instant.toString());
+    }
+
+    @PostMapping("/faults")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void fault(@RequestBody Map<String, Object> request) {
+        String operation = operation(request.get("operation"));
+        int times = request.get("times") instanceof Number number ? number.intValue() : 1;
+        String code = String.valueOf(request.getOrDefault("code", "E2E_CONTROLLED_FAILURE"));
+        controls.failNext(operation, times, code);
+    }
+
+    @PutMapping("/barriers/{operation}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void block(@PathVariable String operation) {
+        controls.block(operation(operation));
+    }
+
+    @PostMapping("/barriers/{operation}/release")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void release(@PathVariable String operation) {
+        controls.release(operation(operation));
+    }
+
+    @GetMapping("/counters")
+    public Map<String, Integer> counters() {
+        return controls.counters();
+    }
+
+    @GetMapping("/state")
+    public Map<String, Object> state() {
+        return controls.state();
+    }
+
+    private String operation(Object value) {
+        String operation = String.valueOf(value);
+        if (!OPERATIONS.contains(operation)) {
+            throw new IllegalArgumentException("Unsupported test operation: " + operation);
+        }
+        return operation;
+    }
+}
