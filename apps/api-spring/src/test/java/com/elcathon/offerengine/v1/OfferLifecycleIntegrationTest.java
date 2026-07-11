@@ -94,6 +94,9 @@ class OfferLifecycleIntegrationTest {
             .header("X-Test-Actor", "reviewer.riley"), 200);
         assertThat(comparison.get("candidateStale").asBoolean()).isFalse();
         assertThat(comparison.get("contentChanges")).isNotEmpty();
+        assertThat(comparison.get("candidateGenerationAttemptId").asText())
+            .isEqualTo(acceptedCandidate.get("id").asText());
+        assertThat(comparison.get("executionMode").asText()).isEqualTo("REPLAY");
 
         JsonNode promotion = json(postJson("/api/v1/revisions/" + candidateRevisionId + "/decisions",
             "multi.taylor", "revision-promote-001", Map.of("outcome", "PROMOTED",
@@ -137,6 +140,38 @@ class OfferLifecycleIntegrationTest {
                     .header("X-Test-Actor", "approver.morgan"))
                 .andExpect(status().isOk());
         }
+        JsonNode manifestAsset = find(completedExport.get("assets"), "kind", "TRACEABILITY_MANIFEST");
+        byte[] manifestBytes = mvc.perform(get("/api/v1/export-assets/{id}/content", manifestAsset.get("id").asText())
+                .header("X-Test-Actor", "approver.morgan"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        JsonNode manifest = objectMapper.readTree(manifestBytes);
+        assertThat(manifest.get("schemaVersion").asInt()).isEqualTo(2);
+        assertThat(manifest.at("/offer/id").asText()).isEqualTo(offerId);
+        assertThat(manifest.at("/streamVersion/definitionHash").asText()).hasSize(64);
+        assertThat(manifest.at("/exportedRevision/id").asText()).isEqualTo(candidateRevisionId);
+        assertThat(manifest.at("/approval/id").asText()).isEqualTo(approval.get("id").asText());
+        assertThat(manifest.get("revisionHistory")).hasSize(2);
+        assertThat(manifest.get("feedback")).hasSize(1);
+        assertThat(manifest.get("revisionDecisions")).hasSize(1);
+        assertThat(manifest.get("generationAttempts")).hasSize(2);
+        assertThat(manifest.get("citationHistory")).hasSize(2);
+        assertThat(manifest.get("gateEvaluations")).hasSize(1);
+        assertThat(manifest.get("approvalDecisions")).hasSize(1);
+        assertThat(manifest.get("assets")).hasSize(2);
+        for (JsonNode asset : manifest.get("assets")) {
+            assertThat(asset.get("sha256").asText()).hasSize(64);
+        }
+        assertThat(manifest.at("/integrity/assetSha256/DOCX").asText()).hasSize(64);
+        assertThat(manifest.at("/integrity/assetSha256/XLSX").asText()).hasSize(64);
+        assertThat(manifest.at("/exportAttempt/status").asText()).isEqualTo("SUCCEEDED");
+        assertThat(manifest.at("/exportAttempt/completedAt").asText()).isEqualTo("2026-07-10T10:00:00Z");
+        assertThat(manifest.at("/exportAttempt/assets")).hasSize(3);
+        assertThat(manifest.at("/manifestAsset/id").asText()).isEqualTo(manifestAsset.get("id").asText());
+        assertThat(manifest.at("/manifestAsset/sha256").isNull()).isTrue();
+        assertThat(manifest.at("/manifestAsset/sha256Authority").asText()).isEqualTo("ExportAsset.sha256");
+        assertThat(manifest.at("/auditCoverage/completionEvent/action").asText())
+            .isEqualTo("COMPLETE_EXPORT_ATTEMPT");
+        assertThat(manifest.at("/auditCoverage/completionEvent/recordedAfterManifest").asBoolean()).isTrue();
         JsonNode finalOffer = json(get("/api/v1/offers/{id}", offerId)
             .header("X-Test-Actor", "author.alex"), 200);
         assertThat(finalOffer.get("state").asText()).isEqualTo("COMPLETE");
@@ -151,6 +186,8 @@ class OfferLifecycleIntegrationTest {
         assertThat(trace.get("gateEvaluations")).hasSize(1);
         assertThat(trace.get("approvalDecisions")).hasSize(1);
         assertThat(trace.get("exportAttempts")).hasSize(1);
+        assertThat(trace.get("activeRevisionId").asText()).isEqualTo(candidateRevisionId);
+        assertThat(trace.at("/currentExportAttempt/id").asText()).isEqualTo(completedExport.get("id").asText());
 
         JsonNode audit = json(get("/api/v1/audit-events").param("offerId", offerId)
             .header("X-Test-Actor", "reviewer.riley"), 200);
@@ -161,6 +198,11 @@ class OfferLifecycleIntegrationTest {
         JsonNode separationAudit = find(audit, "reasonCode", "SEPARATION_OF_DUTIES");
         assertThat(separationAudit.get("correlationId").asText())
             .isEqualTo(separationDenied.get("correlationId").asText());
+        JsonNode exportCompletionAudit = find(audit, "action", "COMPLETE_EXPORT_ATTEMPT");
+        assertThat(exportCompletionAudit.at("/evidence/manifestAssetId").asText())
+            .isEqualTo(manifestAsset.get("id").asText());
+        assertThat(exportCompletionAudit.at("/evidence/manifestSha256").asText())
+            .isEqualTo(manifestAsset.get("sha256").asText());
         String previousHash = null;
         for (JsonNode event : audit) {
             if (previousHash == null) {
@@ -175,6 +217,44 @@ class OfferLifecycleIntegrationTest {
             "reviewer.riley", "feedback-after-complete-001", Map.of("category", "ACCURACY", "severity", "MEDIUM",
                 "requestedChange", "Clarify escalation ownership.",
                 "expectedOutcome", "Name the accountable escalation owner.")), 201);
+        controls.block("SOURCE_STORE");
+        controls.failNext("SOURCE_STORE", 1, "REPLACEMENT_STORE_FAILED");
+        MockMultipartFile failedReplacementFile = new MockMultipartFile("file", "requirements-v2.txt", "text/plain",
+            "Escalation ownership is pending validation.".getBytes(StandardCharsets.UTF_8));
+        JsonNode failedReplacement = json(multipart("/api/v1/offers/{offerId}/source-versions", offerId)
+            .file(failedReplacementFile).param("inputDefinitionKey", "requirements")
+            .param("sourceResourceId", source.get("sourceResourceId").asText())
+            .param("logicalName", "Customer requirements")
+            .header("X-Test-Actor", "author.alex").header("Idempotency-Key", "source-replacement-failed-001"), 202);
+        await("/api/v1/source-versions/" + failedReplacement.get("id").asText(), "author.alex", "PROCESSING");
+        JsonNode offerDuringReplacement = json(get("/api/v1/offers/{id}", offerId)
+            .header("X-Test-Actor", "author.alex"), 200);
+        assertThat(offerDuringReplacement.get("state").asText()).isEqualTo("COMPLETE");
+        JsonNode pendingReplacementGeneration = json(postJson(
+            "/api/v1/offers/" + offerId + "/generation-attempts", "reviewer.riley",
+            "generation-pending-replacement-001", Map.of("mode", "REPLAY", "baseRevisionId", candidateRevisionId,
+                "feedbackIds", List.of(postApprovalFeedback.get("id").asText()))), 422);
+        assertThat(pendingReplacementGeneration.get("code").asText()).isEqualTo("MANDATORY_SOURCES_NOT_READY");
+        controls.release("SOURCE_STORE");
+        await("/api/v1/source-versions/" + failedReplacement.get("id").asText(), "author.alex", "FAILED");
+        JsonNode failedReplacementGeneration = json(postJson(
+            "/api/v1/offers/" + offerId + "/generation-attempts", "reviewer.riley",
+            "generation-failed-replacement-001", Map.of("mode", "REPLAY", "baseRevisionId", candidateRevisionId,
+                "feedbackIds", List.of(postApprovalFeedback.get("id").asText()))), 422);
+        assertThat(failedReplacementGeneration.get("code").asText()).isEqualTo("MANDATORY_SOURCES_NOT_READY");
+
+        MockMultipartFile replacementFile = new MockMultipartFile("file", "requirements-v3.txt", "text/plain",
+            "The service manager owns escalation and must respond within four hours."
+                .getBytes(StandardCharsets.UTF_8));
+        JsonNode acceptedReplacement = json(multipart("/api/v1/offers/{offerId}/source-versions", offerId)
+            .file(replacementFile).param("inputDefinitionKey", "requirements")
+            .param("sourceResourceId", source.get("sourceResourceId").asText())
+            .param("logicalName", "Customer requirements")
+            .header("X-Test-Actor", "author.alex").header("Idempotency-Key", "source-replacement-success-001"), 202);
+        JsonNode replacement = await("/api/v1/source-versions/" + acceptedReplacement.get("id").asText(),
+            "author.alex", "SUCCEEDED");
+        assertThat(json(get("/api/v1/offers/{id}", offerId).header("X-Test-Actor", "author.alex"), 200)
+            .get("state").asText()).isEqualTo("COMPLETE");
         JsonNode postApprovalGeneration = json(postJson("/api/v1/offers/" + offerId + "/generation-attempts",
             "reviewer.riley", "generation-after-complete-001", Map.of("mode", "REPLAY",
                 "baseRevisionId", candidateRevisionId,
@@ -182,6 +262,10 @@ class OfferLifecycleIntegrationTest {
         JsonNode postApprovalCompleted = await("/api/v1/generation-attempts/"
             + postApprovalGeneration.get("id").asText(), "reviewer.riley", "SUCCEEDED");
         String successorRevisionId = postApprovalCompleted.get("resultingRevisionId").asText();
+        JsonNode successorRevision = json(get("/api/v1/revisions/{id}", successorRevisionId)
+            .header("X-Test-Actor", "reviewer.riley"), 200);
+        assertThat(successorRevision.at("/contentUnits/0/citations/0/sourceVersionId").asText())
+            .isEqualTo(replacement.get("id").asText());
         JsonNode inReviewOffer = json(get("/api/v1/offers/{id}", offerId)
             .header("X-Test-Actor", "reviewer.riley"), 200);
         assertThat(inReviewOffer.get("state").asText()).isEqualTo("IN_REVIEW");
@@ -206,6 +290,42 @@ class OfferLifecycleIntegrationTest {
             .header("X-Test-Actor", "reviewer.riley"), 200);
         assertThat(retainedTrace.get("approvalDecisions")).hasSize(1);
         assertThat(retainedTrace.get("exportAttempts")).hasSize(1);
+        assertThat(retainedTrace.get("currentExportAttempt").isNull()).isTrue();
+        assertThat(retainedTrace.at("/exportAttempts/0/id").asText()).isEqualTo(completedExport.get("id").asText());
+    }
+
+    @Test
+    void replayUsesDeterministicContentUnitAndCitationIdsWithoutReusingRevisionIdentity() throws Exception {
+        JsonNode offer = json(postJson("/api/v1/offers", "author.alex", "deterministic-offer-001",
+            Map.of("streamVersionId", LedgerSeeder.STREAM_VERSION_ID.toString(), "title", "Stable evidence")), 201);
+        String offerId = offer.get("id").asText();
+        MockMultipartFile sourceFile = new MockMultipartFile("file", "requirements.txt", "text/plain",
+            "Monthly maintenance is required.".getBytes(StandardCharsets.UTF_8));
+        JsonNode source = json(multipart("/api/v1/offers/{offerId}/source-versions", offerId)
+            .file(sourceFile).param("inputDefinitionKey", "requirements").param("logicalName", "Requirements")
+            .header("X-Test-Actor", "author.alex").header("Idempotency-Key", "deterministic-source-001"), 202);
+        await("/api/v1/source-versions/" + source.get("id").asText(), "author.alex", "SUCCEEDED");
+
+        JsonNode firstAttempt = json(postJson("/api/v1/offers/" + offerId + "/generation-attempts",
+            "author.alex", "deterministic-generation-001", Map.of("mode", "REPLAY")), 202);
+        JsonNode firstCompleted = await("/api/v1/generation-attempts/" + firstAttempt.get("id").asText(),
+            "author.alex", "SUCCEEDED");
+        JsonNode secondAttempt = json(postJson("/api/v1/offers/" + offerId + "/generation-attempts",
+            "author.alex", "deterministic-generation-002", Map.of("mode", "REPLAY")), 202);
+        JsonNode secondCompleted = await("/api/v1/generation-attempts/" + secondAttempt.get("id").asText(),
+            "author.alex", "SUCCEEDED");
+        assertThat(firstCompleted.get("inputHash").asText()).isEqualTo(secondCompleted.get("inputHash").asText());
+        assertThat(firstCompleted.get("resultingRevisionId").asText())
+            .isNotEqualTo(secondCompleted.get("resultingRevisionId").asText());
+
+        JsonNode firstRevision = json(get("/api/v1/revisions/{id}",
+            firstCompleted.get("resultingRevisionId").asText()).header("X-Test-Actor", "author.alex"), 200);
+        JsonNode secondRevision = json(get("/api/v1/revisions/{id}",
+            secondCompleted.get("resultingRevisionId").asText()).header("X-Test-Actor", "author.alex"), 200);
+        assertThat(firstRevision.at("/contentUnits/0/id").asText())
+            .isEqualTo(secondRevision.at("/contentUnits/0/id").asText());
+        assertThat(firstRevision.at("/contentUnits/0/citations/0/id").asText())
+            .isEqualTo(secondRevision.at("/contentUnits/0/citations/0/id").asText());
     }
 
     @Test
@@ -271,6 +391,19 @@ class OfferLifecycleIntegrationTest {
         assertThat(unsupported.get("citations")).isEmpty();
         assertThat(unsupported.at("/content/text").asText()).contains("five minutes");
 
+        JsonNode manualCandidate = json(postJson("/api/v1/revisions/" + revisionId + "/manual-revisions",
+            "author.alex", "unsupported-manual-001", Map.of("reason", "Remove unsupported claim.",
+                "normalizedContent", Map.of("title", "Supported maintenance scope"),
+                "expectedActiveRevisionId", revisionId)), 201);
+        JsonNode gateComparison = json(get("/api/v1/revision-comparisons")
+            .param("baseRevisionId", revisionId).param("candidateRevisionId", manualCandidate.get("id").asText())
+            .header("X-Test-Actor", "reviewer.riley"), 200);
+        assertThat(gateComparison.get("candidateGenerationAttemptId").isNull()).isTrue();
+        assertThat(gateComparison.get("executionMode").isNull()).isTrue();
+        JsonNode blockingImpact = find(gateComparison.get("gateImpactChanges"), "severity", "BLOCKING");
+        assertThat(blockingImpact.get("baseOutcome").asText()).isEqualTo("FAIL");
+        assertThat(blockingImpact.get("candidateOutcome").asText()).isEqualTo("PASS");
+
         JsonNode acceptedGates = json(post("/api/v1/revisions/{id}/gate-evaluations", revisionId)
             .header("X-Test-Actor", "reviewer.riley").header("Idempotency-Key", "unsupported-gates-001"), 202);
         JsonNode gates = await("/api/v1/gate-evaluation-attempts/" + acceptedGates.get("id").asText(),
@@ -294,7 +427,7 @@ class OfferLifecycleIntegrationTest {
 
     private JsonNode await(String path, String actor, String expectedStatus) throws Exception {
         JsonNode current = null;
-        for (int attempt = 0; attempt < 200; attempt++) {
+        for (int attempt = 0; attempt < 500; attempt++) {
             current = json(get(path).header("X-Test-Actor", actor), 200);
             if (expectedStatus.equals(current.path("status").asText())) {
                 return current;

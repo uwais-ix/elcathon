@@ -1105,17 +1105,32 @@ components:
         expectedOutcome: {type: string, minLength: 1, maxLength: 4000}
     RevisionComparison:
       type: object
-      required: [baseRevisionId, candidateRevisionId, candidateStale, contentChanges,
-        citationChanges, unsupportedDelta, gateImpactChanges, comparisonHash]
+      required: [baseRevisionId, candidateRevisionId, candidateGenerationAttemptId, executionMode,
+        candidateStale, contentChanges, citationChanges, unsupportedDelta, gateImpactChanges,
+        comparisonHash]
       properties:
         baseRevisionId: {type: string, format: uuid}
         candidateRevisionId: {type: string, format: uuid}
+        candidateGenerationAttemptId: {type: string, format: uuid, nullable: true}
+        executionMode: {type: string, enum: [LIVE, REPLAY], nullable: true}
         candidateStale: {type: boolean}
         contentChanges: {type: array, items: {type: object, additionalProperties: true}}
         citationChanges: {type: array, items: {type: object, additionalProperties: true}}
         unsupportedDelta: {type: integer}
-        gateImpactChanges: {type: array, items: {type: object, additionalProperties: true}}
+        gateImpactChanges: {type: array, items: {$ref: '#/components/schemas/GateImpactChange'}}
         comparisonHash: {$ref: '#/components/schemas/Sha256'}
+    GateImpactChange:
+      type: object
+      required: [gateDefinitionKey, severity, ruleType, baseOutcome, candidateOutcome,
+        baseDetail, candidateDetail]
+      properties:
+        gateDefinitionKey: {type: string}
+        severity: {type: string, enum: [BLOCKING, ADVISORY]}
+        ruleType: {type: string}
+        baseOutcome: {type: string, enum: [PASS, FAIL, WARNING, ERROR]}
+        candidateOutcome: {type: string, enum: [PASS, FAIL, WARNING, ERROR]}
+        baseDetail: {type: object, additionalProperties: true}
+        candidateDetail: {type: object, additionalProperties: true}
     RevisionDecisionRequest:
       type: object
       required: [outcome, reason, expectedActiveRevisionId]
@@ -1226,10 +1241,15 @@ components:
         completedAt: {allOf: [{$ref: '#/components/schemas/Instant'}], nullable: true}
     OfferTrace:
       type: object
-      required: [offerId, streamVersion, sourceVersions, generationAttempts, revisions, feedback,
-        revisionDecisions, gateEvaluations, approvalDecisions, exportAttempts]
+      required: [offerId, activeRevisionId, currentExportAttempt, streamVersion, sourceVersions,
+        generationAttempts, revisions, feedback, revisionDecisions, gateEvaluations,
+        approvalDecisions, exportAttempts]
       properties:
         offerId: {type: string, format: uuid}
+        activeRevisionId: {type: string, format: uuid, nullable: true}
+        currentExportAttempt:
+          allOf: [{$ref: '#/components/schemas/ExportAttempt'}]
+          nullable: true
         streamVersion: {$ref: '#/components/schemas/StreamVersion'}
         sourceVersions: {type: array, items: {$ref: '#/components/schemas/SourceVersion'}}
         generationAttempts: {type: array, items: {$ref: '#/components/schemas/GenerationAttempt'}}

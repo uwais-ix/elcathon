@@ -12,7 +12,29 @@ import { PageFeedbackComponent } from '../shared/page-feedback.component';
 import { StatusBadgeComponent } from '../shared/status-badge.component';
 
 type OfferTrace = components['schemas']['OfferTrace'];
-interface TraceEvent { id: string; at: string; stage: string; title: string; detail: string; status: string }
+export interface TraceEvent {
+  id: string;
+  at: string;
+  stage: string;
+  title: string;
+  detail: string;
+  status: string;
+  link: readonly string[];
+  linkLabel: string;
+}
+
+export function buildTraceEvents(trace: OfferTrace, offerId: string): TraceEvent[] {
+  const events: TraceEvent[] = [];
+  for (const source of trace.sourceVersions) events.push({ id: source.id, at: source.createdAt, stage: 'Source intake', title: `${source.logicalName || source.fileName} v${source.versionNumber}`, detail: source.sha256, status: source.status, link: ['/offers', offerId, 'sources'], linkLabel: 'Open sources' });
+  for (const attempt of trace.generationAttempts) events.push({ id: attempt.id, at: attempt.createdAt, stage: 'Generation', title: `${attempt.mode} generation attempt`, detail: attempt.failureMessage || attempt.inputHash, status: attempt.status, link: attempt.resultingRevisionId ? ['/offers', offerId, 'revisions', attempt.resultingRevisionId] : ['/offers', offerId, 'workspace'], linkLabel: attempt.resultingRevisionId ? 'Open revision' : 'Open workspace' });
+  for (const revision of trace.revisions) events.push({ id: revision.id, at: revision.createdAt, stage: 'Revision', title: `Revision ${revision.revisionNumber} · ${revision.origin}`, detail: revision.contentHash, status: revision.status, link: ['/offers', offerId, 'revisions', revision.id], linkLabel: 'Open revision' });
+  for (const feedback of trace.feedback) events.push({ id: feedback.id, at: feedback.createdAt, stage: 'Feedback', title: `${feedback.category} feedback`, detail: feedback.requestedChange, status: feedback.severity, link: ['/offers', offerId, 'revisions', feedback.revisionId], linkLabel: 'Open revision' });
+  for (const decision of trace.revisionDecisions) events.push({ id: decision.id, at: decision.decidedAt, stage: 'Review', title: `${decision.outcome} candidate`, detail: decision.reason, status: decision.outcome, link: ['/offers', offerId, 'revisions', decision.candidateRevisionId], linkLabel: 'Open revision' });
+  for (const gate of trace.gateEvaluations) events.push({ id: gate.id, at: gate.createdAt, stage: 'Governance', title: 'Gate evaluation', detail: gate.resultHash || gate.failureMessage || gate.inputHash, status: gate.status, link: ['/offers', offerId, 'governance'], linkLabel: 'Open governance' });
+  for (const approval of trace.approvalDecisions) events.push({ id: approval.id, at: approval.decidedAt, stage: 'Approval', title: `${approval.outcome} revision`, detail: approval.reason, status: approval.outcome, link: ['/offers', offerId, 'governance'], linkLabel: 'Open governance' });
+  for (const exportAttempt of trace.exportAttempts) events.push({ id: exportAttempt.id, at: exportAttempt.createdAt, stage: 'Export', title: 'Export package', detail: exportAttempt.renderPayloadHash, status: exportAttempt.status, link: ['/offers', offerId, 'exports'], linkLabel: 'Open exports' });
+  return events.sort((a, b) => a.at.localeCompare(b.at));
+}
 
 @Component({
   standalone: true,
@@ -53,6 +75,12 @@ interface TraceEvent { id: string; at: string; stage: string; title: string; det
           </div>
           <dl class="meta-list">
             <dt>Offer</dt><dd class="technical">{{ data.offerId }}</dd>
+            <dt>Active revision</dt>
+            <dd>
+              @if (data.activeRevisionId) {
+                <a class="technical" [routerLink]="['/offers', offerId, 'revisions', data.activeRevisionId]">{{ data.activeRevisionId }}</a>
+              } @else { <span class="muted">None</span> }
+            </dd>
             <dt>Stream version</dt><dd class="technical">{{ data.streamVersion.id }}</dd>
             <dt>Definition integrity</dt><dd class="technical">{{ data.streamVersion.definitionHash || 'Draft definition' }}</dd>
             <dt>Evidence records</dt><dd>{{ eventCount(data) }}</dd>
@@ -73,6 +101,7 @@ interface TraceEvent { id: string; at: string; stage: string; title: string; det
                       </div>
                       <p>{{ event.detail }}</p>
                       <span class="technical">{{ event.id }}</span>
+                      <p><a class="button text" [routerLink]="event.link">{{ event.linkLabel }} <i class="pi pi-arrow-right" aria-hidden="true"></i></a></p>
                     </div>
                   </li>
                 }
@@ -95,18 +124,18 @@ interface TraceEvent { id: string; at: string; stage: string; title: string; det
                 <dt>Export attempts</dt><dd>{{ data.exportAttempts.length }}</dd>
               </dl>
             </section>
-            @if (successfulPackage(data); as currentPackage) {
+            @if (data.currentExportAttempt; as currentPackage) {
               <section class="panel">
-                <h2>Traceability manifest</h2>
-                <p class="notice">A complete export package is recorded for revision {{ currentPackage.revisionId }}.</p>
+                <h2>Current traceability manifest</h2>
+                <p class="notice">The successful package matches active revision {{ currentPackage.revisionId }}.</p>
                 @for (asset of currentPackage.assets; track asset.id) {
                   <p><strong>{{ asset.kind }}</strong><br /><span class="technical">{{ asset.sha256 || 'No checksum' }}</span></p>
                 }
               </section>
             } @else {
               <section class="panel">
-                <h2>Traceability manifest</h2>
-                <p class="muted">No complete export package is recorded.</p>
+                <h2>Current traceability manifest</h2>
+                <p class="muted">No successful export package matches the active revision. Historical packages remain in the lineage.</p>
               </section>
             }
           </aside>
@@ -131,23 +160,8 @@ export class TracePage implements OnInit {
   }
 
   events(trace: OfferTrace): TraceEvent[] {
-    const events: TraceEvent[] = [];
-    for (const source of trace.sourceVersions) events.push({ id: source.id, at: source.createdAt, stage: 'Source intake', title: `${source.logicalName || source.fileName} v${source.versionNumber}`, detail: source.sha256, status: source.status });
-    for (const attempt of trace.generationAttempts) events.push({ id: attempt.id, at: attempt.createdAt, stage: 'Generation', title: `${attempt.mode} generation attempt`, detail: attempt.failureMessage || attempt.inputHash, status: attempt.status });
-    for (const revision of trace.revisions) events.push({ id: revision.id, at: revision.createdAt, stage: 'Revision', title: `Revision ${revision.revisionNumber} · ${revision.origin}`, detail: revision.contentHash, status: revision.status });
-    for (const feedback of trace.feedback) events.push({ id: feedback.id, at: feedback.createdAt, stage: 'Feedback', title: `${feedback.category} feedback`, detail: feedback.requestedChange, status: feedback.severity });
-    for (const decision of trace.revisionDecisions) events.push({ id: decision.id, at: decision.decidedAt, stage: 'Review', title: `${decision.outcome} candidate`, detail: decision.reason, status: decision.outcome });
-    for (const gate of trace.gateEvaluations) events.push({ id: gate.id, at: gate.createdAt, stage: 'Governance', title: 'Gate evaluation', detail: gate.resultHash || gate.failureMessage || gate.inputHash, status: gate.status });
-    for (const approval of trace.approvalDecisions) events.push({ id: approval.id, at: approval.decidedAt, stage: 'Approval', title: `${approval.outcome} revision`, detail: approval.reason, status: approval.outcome });
-    for (const exportAttempt of trace.exportAttempts) events.push({ id: exportAttempt.id, at: exportAttempt.createdAt, stage: 'Export', title: 'Export package', detail: exportAttempt.renderPayloadHash, status: exportAttempt.status });
-    return events.sort((a, b) => a.at.localeCompare(b.at));
+    return buildTraceEvents(trace, this.offerId);
   }
 
   eventCount(trace: OfferTrace): number { return this.events(trace).length; }
-
-  successfulPackage(trace: OfferTrace) {
-    return [...trace.exportAttempts]
-      .filter((attempt) => attempt.status === 'SUCCEEDED' && attempt.assets.every((asset) => asset.status === 'AVAILABLE'))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
-  }
 }

@@ -909,6 +909,10 @@ export interface components {
             baseRevisionId: string;
             /** Format: uuid */
             candidateRevisionId: string;
+            /** Format: uuid */
+            candidateGenerationAttemptId: string | null;
+            /** @enum {string|null} */
+            executionMode: "LIVE" | "REPLAY" | null;
             candidateStale: boolean;
             contentChanges: {
                 [key: string]: unknown;
@@ -917,10 +921,24 @@ export interface components {
                 [key: string]: unknown;
             }[];
             unsupportedDelta: number;
-            gateImpactChanges: {
-                [key: string]: unknown;
-            }[];
+            gateImpactChanges: components["schemas"]["GateImpactChange"][];
             comparisonHash: components["schemas"]["Sha256"];
+        };
+        GateImpactChange: {
+            gateDefinitionKey: string;
+            /** @enum {string} */
+            severity: "BLOCKING" | "ADVISORY";
+            ruleType: string;
+            /** @enum {string} */
+            baseOutcome: "PASS" | "FAIL" | "WARNING" | "ERROR";
+            /** @enum {string} */
+            candidateOutcome: "PASS" | "FAIL" | "WARNING" | "ERROR";
+            baseDetail: {
+                [key: string]: unknown;
+            };
+            candidateDetail: {
+                [key: string]: unknown;
+            };
         };
         RevisionDecisionRequest: {
             /** @enum {string} */
@@ -1048,6 +1066,9 @@ export interface components {
         OfferTrace: {
             /** Format: uuid */
             offerId: string;
+            /** Format: uuid */
+            activeRevisionId: string | null;
+            currentExportAttempt: components["schemas"]["ExportAttempt"] | null;
             streamVersion: components["schemas"]["StreamVersion"];
             sourceVersions: components["schemas"]["SourceVersion"][];
             generationAttempts: components["schemas"]["GenerationAttempt"][];

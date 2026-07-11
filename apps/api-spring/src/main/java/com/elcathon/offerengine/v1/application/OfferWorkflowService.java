@@ -383,7 +383,8 @@ public class OfferWorkflowService {
         return idempotent(actor, key, "uploadSourceVersion", requestFingerprint, correlationId, 202, () -> {
             Map<String, Object> offerRow = offerRow(offerId);
             requireState(String.valueOf(offerRow.get("state")), Set.of("DRAFT", "SOURCES_PROCESSING",
-                "READY_TO_GENERATE", "IN_REVIEW", "CHANGES_REQUESTED"), "SOURCE_UPLOAD_NOT_ALLOWED",
+                "READY_TO_GENERATE", "IN_REVIEW", "GATES_PENDING", "AWAITING_APPROVAL",
+                "CHANGES_REQUESTED", "APPROVED", "COMPLETE"), "SOURCE_UPLOAD_NOT_ALLOWED",
                 "Sources cannot be replaced in the current offer state.");
             Map<String, Object> stream = streamForOffer(offerRow);
             Map<String, Object> input = findDefinition(requiredList(stream, "inputs"), inputDefinitionKey,
@@ -424,7 +425,9 @@ public class OfferWorkflowService {
                 "source_resource_id", resourceId, "replaces_version_id", replaces, "version_number", version,
                 "input_definition_key", inputDefinitionKey, "status", "PENDING", "object_key", objectKey,
                 "sha256", checksum), source);
-            transitionOffer(offerRow, "SOURCES_PROCESSING", null);
+            if (offerRow.get("active_revision_id") == null) {
+                transitionOffer(offerRow, "SOURCES_PROCESSING", null);
+            }
             audit(actor, offerId, "ACCEPT_SOURCE_VERSION", "SOURCE_VERSION", sourceId, "SUCCEEDED", null,
                 Map.of("sha256", checksum, "objectKey", objectKey), correlationId);
             afterCommit(() -> worker.processSource(sourceId, bytes.clone(), mediaType, actor, correlationId));
@@ -468,7 +471,10 @@ public class OfferWorkflowService {
             source.put("chunks", chunks);
             ledger.update("og_source_versions", sourceId, Map.of("status", "SUCCEEDED"), source);
             Map<String, Object> offer = offerRow(offerId);
-            transitionOffer(offer, mandatorySourcesReady(offer) ? "READY_TO_GENERATE" : "SOURCES_PROCESSING", null);
+            if (offer.get("active_revision_id") == null) {
+                transitionOffer(offer, mandatorySourcesReady(offer) ? "READY_TO_GENERATE" : "SOURCES_PROCESSING",
+                    null);
+            }
             auditSystem(actor, "source-intake-worker", offerId, "COMPLETE_SOURCE_PROCESSING", "SOURCE_VERSION",
                 sourceId, "SUCCEEDED", null, Map.of("sha256", source.get("sha256")), correlationId);
         } catch (Exception exception) {
@@ -543,9 +549,8 @@ public class OfferWorkflowService {
                 throw validation("BASE_REVISION_REQUIRED", "Feedback regeneration requires a base revision.");
             }
             Map<String, Object> stream = streamForOffer(offerRow);
-            List<Map<String, Object>> sources = ledger.rows(
-                "SELECT * FROM og_source_versions WHERE offer_id=:offerId AND status='SUCCEEDED' ORDER BY created_at, id",
-                Map.of("offerId", offerId));
+            List<Map<String, Object>> sources = currentSourceRows(offerId).stream()
+                .filter(source -> "SUCCEEDED".equals(source.get("status"))).toList();
             UUID requestedReplayPackage = nullableUuidValue(request.get("replayPackageVersionId"));
             Map<String, Object> inputEvidence = map("offerId", offerId.toString(), "streamVersionId",
                 stream.get("id"), "mode", mode, "baseRevisionId", baseRevisionId,
@@ -601,9 +606,8 @@ public class OfferWorkflowService {
         Map<String, Object> attempt = ledger.payload(attemptRow);
         Map<String, Object> offer = offerRow(offerId);
         Map<String, Object> stream = streamForOffer(offer);
-        List<Map<String, Object>> sources = ledger.rows(
-            "SELECT * FROM og_source_versions WHERE offer_id=:offerId AND status='SUCCEEDED' ORDER BY created_at, id",
-            Map.of("offerId", offerId));
+        List<Map<String, Object>> sources = currentSourceRows(offerId).stream()
+            .filter(source -> "SUCCEEDED".equals(source.get("status"))).toList();
         Map<String, Object> base = baseRevisionId == null ? null : revisionProjection(revisionRow(baseRevisionId));
         try {
             String generatedText;
@@ -629,7 +633,7 @@ public class OfferWorkflowService {
                 attempt.put("completionTokens", live.completionTokens());
             }
             RevisionBuild revision = buildRevision(offer, actor, attemptId, baseRevisionId, feedbackIds,
-                generatedText, sources);
+                mode, String.valueOf(attempt.get("inputHash")), generatedText, sources);
             Map<String, Object> currentOffer = offerRow(offerId);
             UUID activeAtCompletion = nullableUuidValue(currentOffer.get("active_revision_id"));
             boolean stale = baseRevisionId != null && !Objects.equals(activeAtCompletion, baseRevisionId);
@@ -762,14 +766,22 @@ public class OfferWorkflowService {
         }
         Map<String, Object> base = revisionProjection(baseRow);
         Map<String, Object> candidate = revisionProjection(candidateRow);
+        UUID candidateAttemptId = nullableUuidValue(candidateRow.get("generation_attempt_id"));
+        String executionMode = candidateAttemptId == null ? null : String.valueOf(ledger.requiredRow(
+            "SELECT mode FROM og_generation_attempts WHERE id=:id", Map.of("id", candidateAttemptId),
+            "GENERATION_ATTEMPT_NOT_FOUND", "The candidate generation attempt does not exist.").get("mode"));
         boolean stale = "STALE".equals(candidate.get("status"));
         List<Map<String, Object>> changes = List.of(map("path", "/normalizedContent", "before",
             base.get("normalizedContent"), "after", candidate.get("normalizedContent")));
         int unsupportedDelta = number(candidate.get("unsupportedCount")) - number(base.get("unsupportedCount"));
         Map<String, Object> comparison = map("baseRevisionId", baseRevisionId.toString(),
-            "candidateRevisionId", candidateRevisionId.toString(), "candidateStale", stale,
+            "candidateRevisionId", candidateRevisionId.toString(), "candidateGenerationAttemptId",
+            candidateAttemptId == null ? null : candidateAttemptId.toString(), "executionMode", executionMode,
+            "candidateStale", stale,
             "contentChanges", changes, "citationChanges", citationChanges(base, candidate),
-            "unsupportedDelta", unsupportedDelta, "gateImpactChanges", List.of());
+            "unsupportedDelta", unsupportedDelta,
+            "gateImpactChanges", gateImpactChanges(base, candidate, streamForOffer(offerRow(
+                ledger.uuid(candidateRow, "offer_id")))));
         comparison.put("comparisonHash", Hashes.canonicalHash(comparison));
         return comparison;
     }
@@ -1085,6 +1097,9 @@ public class OfferWorkflowService {
         Map<String, Object> attempt = ledger.payload(attemptRow);
         List<Map<String, Object>> assets = new ArrayList<>();
         List<String> failures = new ArrayList<>();
+        UUID completedManifestId = null;
+        String completedManifestSha256 = null;
+        String projectedCompletedAt = null;
         for (String kind : List.of("DOCX", "XLSX")) {
             UUID assetId = UUID.randomUUID();
             Map<String, Object> asset = map("id", assetId.toString(), "kind", kind, "status", "PENDING",
@@ -1124,20 +1139,17 @@ public class OfferWorkflowService {
         }
         if (failures.isEmpty()) {
             UUID manifestId = UUID.randomUUID();
-            Map<String, Object> trace = offerTraceInternal(offerId);
-            Map<String, Object> manifest = map("schemaVersion", 1, "offerId", offerId.toString(),
-                "streamVersionId", stream.get("id"), "revisionId", revisionId.toString(),
-                "approvalDecisionId", approvalId.toString(), "exportAttemptId", attemptId.toString(),
-                "sources", trace.get("sourceVersions"), "generationAttempts", trace.get("generationAttempts"),
-                "citations", collectCitations(revision), "gateEvaluations", trace.get("gateEvaluations"),
-                "assets", assets.stream().map(asset -> map("id", asset.get("id"), "kind", asset.get("kind"),
-                    "sha256", asset.get("sha256"))).toList());
+            projectedCompletedAt = time.now().toString();
+            Map<String, Object> manifest = traceabilityManifest(offerId, revisionId, approvalId, attemptId,
+                manifestId, assets, resolved, projectedCompletedAt);
             byte[] bytes = ledger.json(manifest).getBytes(StandardCharsets.UTF_8);
             String checksum = Hashes.sha256(bytes);
+            completedManifestId = manifestId;
+            completedManifestSha256 = checksum;
             String objectKey = "offers/" + offerId + "/exports/" + attemptId + "/traceability-manifest.json";
             Map<String, Object> asset = map("id", manifestId.toString(), "kind", "TRACEABILITY_MANIFEST",
                 "status", "PENDING", "fileName", null, "mediaType", null, "sizeBytes", null,
-                "sha256", null, "rendererVersion", "spring-manifest-1", "templateVersionId", null,
+                "sha256", null, "rendererVersion", "spring-manifest-2", "templateVersionId", null,
                 "failureCode", null, "failureMessage", null);
             ledger.insert("og_export_assets", manifestId, Map.of("export_attempt_id", attemptId,
                 "offer_id", offerId, "kind", "TRACEABILITY_MANIFEST", "status", "PENDING"), asset);
@@ -1163,13 +1175,15 @@ public class OfferWorkflowService {
             assets.add(asset);
         }
         attempt.put("assets", assets);
-        attempt.put("completedAt", time.now().toString());
+        attempt.put("completedAt", failures.isEmpty() ? projectedCompletedAt : time.now().toString());
         if (failures.isEmpty()) {
             attempt.put("status", "SUCCEEDED");
             ledger.update("og_export_attempts", attemptId, Map.of("status", "SUCCEEDED"), attempt);
             transitionOffer(offerRow(offerId), "COMPLETE", null);
             auditSystem(actor, "export-worker", offerId, "COMPLETE_EXPORT_ATTEMPT", "EXPORT_ATTEMPT", attemptId,
-                "SUCCEEDED", null, Map.of("assetCount", assets.size()), correlationId);
+                "SUCCEEDED", null, Map.of("assetCount", assets.size(),
+                    "manifestAssetId", Objects.requireNonNull(completedManifestId).toString(),
+                    "manifestSha256", Objects.requireNonNull(completedManifestSha256)), correlationId);
         } else {
             attempt.put("status", "FAILED");
             attempt.put("failureCode", "EXPORT_PARTIAL_FAILURE");
@@ -1400,13 +1414,23 @@ public class OfferWorkflowService {
 
     private boolean mandatorySourcesReady(Map<String, Object> offerRow) {
         Map<String, Object> stream = streamForOffer(offerRow);
-        Set<String> succeeded = new LinkedHashSet<>();
-        ledger.rows("SELECT input_definition_key FROM og_source_versions WHERE offer_id=:offerId AND status='SUCCEEDED'",
-            Map.of("offerId", ledger.uuid(offerRow, "id"))).forEach(row ->
-                succeeded.add(String.valueOf(row.get("input_definition_key"))));
+        Map<String, List<String>> latestStatuses = new LinkedHashMap<>();
+        currentSourceRows(ledger.uuid(offerRow, "id")).forEach(row -> latestStatuses
+            .computeIfAbsent(String.valueOf(row.get("input_definition_key")), ignored -> new ArrayList<>())
+            .add(String.valueOf(row.get("status"))));
         return requiredList(stream, "inputs").stream()
             .filter(input -> Boolean.TRUE.equals(input.get("required")))
-            .allMatch(input -> succeeded.contains(String.valueOf(input.get("key"))));
+            .allMatch(input -> {
+                List<String> statuses = latestStatuses.get(String.valueOf(input.get("key")));
+                return statuses != null && !statuses.isEmpty() && statuses.stream().allMatch("SUCCEEDED"::equals);
+            });
+    }
+
+    private List<Map<String, Object>> currentSourceRows(UUID offerId) {
+        return ledger.rows("SELECT * FROM (SELECT source.*, ROW_NUMBER() OVER ("
+                + "PARTITION BY source_resource_id ORDER BY version_number DESC, created_at DESC, id DESC) AS rank "
+                + "FROM og_source_versions source WHERE offer_id=:offerId) current_source "
+                + "WHERE rank=1 ORDER BY created_at, id", Map.of("offerId", offerId));
     }
 
     private List<Map<String, String>> validateStreamDefinition(Map<String, Object> stream) {
@@ -1605,11 +1629,13 @@ public class OfferWorkflowService {
     }
 
     private RevisionBuild buildRevision(Map<String, Object> offerRow, Actor actor, UUID attemptId,
-                                        UUID baseRevisionId, List<UUID> feedbackIds, String text,
-                                        List<Map<String, Object>> sources) {
+                                        UUID baseRevisionId, List<UUID> feedbackIds, String mode,
+                                        String inputHash, String text, List<Map<String, Object>> sources) {
         UUID offerId = ledger.uuid(offerRow, "id");
         UUID revisionId = UUID.randomUUID();
         int number = nextRevisionNumber(offerId);
+        boolean deterministicEvidence = "REPLAY".equals(mode);
+        String evidenceSeed = Hashes.canonicalHash(map("mode", mode, "inputHash", inputHash, "output", text));
         List<SourceChunk> chunks = sourceChunks(sources);
         List<String> unsupportedClaims = chunks.stream().map(SourceChunk::text)
             .filter(value -> value.startsWith("UNSUPPORTED_CLAIM:"))
@@ -1619,19 +1645,23 @@ public class OfferWorkflowService {
             .filter(chunk -> !chunk.text().startsWith("UNSUPPORTED_CLAIM:")).findFirst();
         List<Map<String, Object>> summaryCitations = supportedChunk.map(chunk -> {
             String excerpt = chunk.text().length() > 500 ? chunk.text().substring(0, 500) : chunk.text();
-            return List.of(map("id", UUID.randomUUID().toString(),
+            return List.of(map("id", evidenceId(deterministicEvidence, evidenceSeed, "citation",
+                    "executive_summary:" + chunk.sourceVersionId() + ":" + chunk.id()),
                 "sourceVersionId", chunk.sourceVersionId().toString(),
                 "sourceChunkId", chunk.id().toString(), "locator", chunk.locator(), "excerpt", excerpt,
                 "supportType", "DIRECT", "sourceSha256", chunk.sourceSha256()));
         }).orElseGet(List::of);
         List<Map<String, Object>> contentUnits = new ArrayList<>();
-        contentUnits.add(map("id", UUID.randomUUID().toString(), "stableKey", "executive_summary",
+        contentUnits.add(map("id", evidenceId(deterministicEvidence, evidenceSeed, "content-unit",
+                "executive_summary"), "stableKey", "executive_summary",
             "unitType", "SECTION", "content", Map.of("heading", "Executive summary", "text", text),
             "supportStatus", unsupportedClaims.isEmpty()
                 ? (supportedChunk.isPresent() ? "SUPPORTED" : "UNSUPPORTED") : "PARTIAL",
             "citations", summaryCitations));
         for (int index = 0; index < unsupportedClaims.size(); index++) {
-            contentUnits.add(map("id", UUID.randomUUID().toString(), "stableKey", "unsupported_claim_" + (index + 1),
+            String stableKey = "unsupported_claim_" + (index + 1);
+            contentUnits.add(map("id", evidenceId(deterministicEvidence, evidenceSeed, "content-unit", stableKey),
+                "stableKey", stableKey,
                 "unitType", "CLAIM", "content", Map.of("text", unsupportedClaims.get(index)),
                 "supportStatus", "UNSUPPORTED", "citations", List.of()));
         }
@@ -1651,6 +1681,13 @@ public class OfferWorkflowService {
             "contentUnits", contentUnits,
             "generationAttemptId", attemptId.toString());
         return new RevisionBuild(revisionId, number, payload);
+    }
+
+    private String evidenceId(boolean deterministic, String seed, String kind, String identity) {
+        return deterministic
+            ? UUID.nameUUIDFromBytes(("elcathon:" + seed + ":" + kind + ":" + identity)
+                .getBytes(StandardCharsets.UTF_8)).toString()
+            : UUID.randomUUID().toString();
     }
 
     private List<SourceChunk> sourceChunks(List<Map<String, Object>> sourceRows) {
@@ -1681,6 +1718,35 @@ public class OfferWorkflowService {
         String candidateHash = Hashes.canonicalHash(collectCitations(candidate));
         return baseHash.equals(candidateHash) ? List.of() : List.of(Map.of("beforeHash", baseHash,
             "afterHash", candidateHash));
+    }
+
+    private List<Map<String, Object>> gateImpactChanges(Map<String, Object> base, Map<String, Object> candidate,
+                                                        Map<String, Object> stream) {
+        List<Map<String, Object>> changes = new ArrayList<>();
+        for (Map<String, Object> definition : requiredList(stream, "gates")) {
+            Map<String, Object> baseProjection = projectedGateResult(definition, base);
+            Map<String, Object> candidateProjection = projectedGateResult(definition, candidate);
+            if (!baseProjection.equals(candidateProjection)) {
+                changes.add(map("gateDefinitionKey", definition.get("key"), "severity",
+                    definition.get("severity"), "ruleType", definition.get("ruleType"),
+                    "baseOutcome", baseProjection.get("outcome"), "candidateOutcome",
+                    candidateProjection.get("outcome"), "baseDetail", baseProjection.get("detail"),
+                    "candidateDetail", candidateProjection.get("detail")));
+            }
+        }
+        return changes;
+    }
+
+    private Map<String, Object> projectedGateResult(Map<String, Object> definition,
+                                                     Map<String, Object> revision) {
+        String severity = String.valueOf(definition.get("severity"));
+        if ("BLOCKING".equals(severity)) {
+            int unsupportedCount = number(revision.get("unsupportedCount"));
+            return Map.of("outcome", unsupportedCount == 0 ? "PASS" : "FAIL",
+                "detail", Map.of("unsupportedCount", unsupportedCount));
+        }
+        return Map.of("outcome", "WARNING",
+            "detail", Map.of("message", "Reviewer acknowledgement is required before approval."));
     }
 
     private List<Map<String, Object>> collectCitations(Map<String, Object> revision) {
@@ -1754,6 +1820,76 @@ public class OfferWorkflowService {
         }
     }
 
+    private Map<String, Object> traceabilityManifest(UUID offerId, UUID revisionId, UUID approvalId,
+                                                      UUID attemptId, UUID manifestAssetId,
+                                                      List<Map<String, Object>> assets,
+                                                      Map<String, Object> renderContract,
+                                                      String completedAt) {
+        Map<String, Object> trace = offerTraceInternal(offerId);
+        Map<String, Object> offer = offerProjection(offerRow(offerId));
+        Map<String, Object> stream = streamForOffer(offerRow(offerId));
+        Map<String, Object> revision = revisionProjection(revisionRow(revisionId));
+        Map<String, Object> approval = ledger.payload(ledger.requiredRow(
+            "SELECT * FROM og_approval_decisions WHERE id=:id", Map.of("id", approvalId),
+            "APPROVAL_NOT_FOUND", "The approval decision does not exist."));
+        Map<String, Object> persistedExportAttempt = ledger.payload(ledger.requiredRow(
+            "SELECT * FROM og_export_attempts WHERE id=:id", Map.of("id", attemptId),
+            "EXPORT_ATTEMPT_NOT_FOUND", "The export attempt does not exist."));
+        List<Map<String, Object>> revisionHistory = requiredList(trace, "revisions");
+        List<Map<String, Object>> citationHistory = revisionHistory.stream()
+            .map(item -> map("revisionId", item.get("id"), "citations", collectCitations(item))).toList();
+        List<Map<String, Object>> renderedAssets = new ArrayList<>();
+        Map<String, Object> assetChecksums = new LinkedHashMap<>();
+        for (Map<String, Object> asset : assets) {
+            renderedAssets.add(new LinkedHashMap<>(asset));
+            assetChecksums.put(String.valueOf(asset.get("kind")), asset.get("sha256"));
+        }
+        Map<String, Object> manifestAsset = map("id", manifestAssetId.toString(),
+            "kind", "TRACEABILITY_MANIFEST", "status", "AVAILABLE",
+            "fileName", "traceability-manifest.json", "mediaType", "application/json",
+            "sizeBytes", null, "sha256", null, "rendererVersion", "spring-manifest-2",
+            "templateVersionId", null, "failureCode", null, "failureMessage", null,
+            "sha256Authority", "ExportAsset.sha256");
+        Map<String, Object> projectedExportAttempt = new LinkedHashMap<>(persistedExportAttempt);
+        List<Map<String, Object>> projectedAttemptAssets = new ArrayList<>(renderedAssets);
+        projectedAttemptAssets.add(manifestAsset);
+        projectedExportAttempt.put("status", "SUCCEEDED");
+        projectedExportAttempt.put("completedAt", completedAt);
+        projectedExportAttempt.put("assets", projectedAttemptAssets);
+        List<Map<String, Object>> projectedExportHistory = requiredList(trace, "exportAttempts").stream()
+            .map(item -> attemptId.toString().equals(item.get("id")) ? projectedExportAttempt : item).toList();
+        List<Map<String, Object>> auditEvents = ledger.rows(
+            "SELECT * FROM og_audit_events WHERE offer_id=:offerId ORDER BY sequence_number",
+            Map.of("offerId", offerId)).stream().map(ledger::payload).toList();
+        String includedThroughEventHash = auditEvents.isEmpty() ? null
+            : String.valueOf(auditEvents.get(auditEvents.size() - 1).get("eventHash"));
+
+        return map("schemaVersion", 2,
+            "offerId", offerId.toString(), "streamVersionId", stream.get("id"),
+            "revisionId", revisionId.toString(), "approvalDecisionId", approvalId.toString(),
+            "exportAttemptId", attemptId.toString(),
+            "offer", offer, "streamVersion", stream, "exportedRevision", revision,
+            "revisionHistory", revisionHistory,
+            "sources", trace.get("sourceVersions"),
+            "generationAttempts", trace.get("generationAttempts"),
+            "citations", collectCitations(revision), "citationHistory", citationHistory,
+            "feedback", trace.get("feedback"), "revisionDecisions", trace.get("revisionDecisions"),
+            "gateEvaluations", trace.get("gateEvaluations"),
+            "approval", approval, "approvalDecisions", trace.get("approvalDecisions"),
+            "exportAttempt", projectedExportAttempt, "exportAttempts", projectedExportHistory,
+            "renderContract", renderContract, "assets", renderedAssets,
+            "manifestAsset", manifestAsset,
+            "auditEvents", auditEvents,
+            "auditCoverage", map("includedThroughEventHash", includedThroughEventHash,
+                "completionEvent", Map.of("action", "COMPLETE_EXPORT_ATTEMPT",
+                    "recordedAfterManifest", true,
+                    "reason", "The completion event records the externally stored manifest checksum.")),
+            "integrity", map("streamDefinitionSha256", stream.get("definitionHash"),
+                "revisionContentSha256", revision.get("contentHash"),
+                "renderPayloadSha256", projectedExportAttempt.get("renderPayloadHash"),
+                "assetSha256", assetChecksums));
+    }
+
     private Map<String, Object> resolvedRenderBase(Map<String, Object> offerRow, Map<String, Object> stream,
                                                     Map<String, Object> revision, Map<String, Object> approval) {
         Map<String, Object> offer = offerProjection(offerRow);
@@ -1812,7 +1948,14 @@ public class OfferWorkflowService {
 
     private Map<String, Object> offerTraceInternal(UUID offerId) {
         Map<String, Object> offerRow = offerRow(offerId);
-        return map("offerId", offerId.toString(), "streamVersion", streamForOffer(offerRow),
+        UUID activeRevisionId = nullableUuidValue(offerRow.get("active_revision_id"));
+        List<Map<String, Object>> exportAttempts = ledger.rows(
+            "SELECT * FROM og_export_attempts WHERE offer_id=:id ORDER BY created_at, id",
+            Map.of("id", offerId)).stream().map(ledger::payload).toList();
+        return map("offerId", offerId.toString(), "activeRevisionId",
+            activeRevisionId == null ? null : activeRevisionId.toString(),
+            "currentExportAttempt", currentSuccessfulExport(activeRevisionId, exportAttempts),
+            "streamVersion", streamForOffer(offerRow),
             "sourceVersions", ledger.rows("SELECT * FROM og_source_versions WHERE offer_id=:id ORDER BY created_at, id",
                 Map.of("id", offerId)).stream().map(ledger::payload).toList(),
             "generationAttempts", ledger.rows(
@@ -1830,8 +1973,32 @@ public class OfferWorkflowService {
             "approvalDecisions", ledger.rows(
                 "SELECT * FROM og_approval_decisions WHERE offer_id=:id ORDER BY created_at, id",
                 Map.of("id", offerId)).stream().map(ledger::payload).toList(),
-            "exportAttempts", ledger.rows("SELECT * FROM og_export_attempts WHERE offer_id=:id ORDER BY created_at, id",
-                Map.of("id", offerId)).stream().map(ledger::payload).toList());
+            "exportAttempts", exportAttempts);
+    }
+
+    private Map<String, Object> currentSuccessfulExport(UUID activeRevisionId,
+                                                         List<Map<String, Object>> exportAttempts) {
+        if (activeRevisionId == null) {
+            return null;
+        }
+        Set<String> requiredKinds = Set.of("DOCX", "XLSX", "TRACEABILITY_MANIFEST");
+        for (int index = exportAttempts.size() - 1; index >= 0; index--) {
+            Map<String, Object> attempt = exportAttempts.get(index);
+            if (!activeRevisionId.toString().equals(String.valueOf(attempt.get("revisionId")))
+                    || !"SUCCEEDED".equals(attempt.get("status"))) {
+                continue;
+            }
+            Set<String> availableKinds = new LinkedHashSet<>();
+            for (Map<String, Object> asset : requiredList(attempt, "assets")) {
+                if ("AVAILABLE".equals(asset.get("status")) && !blank(asset.get("sha256"))) {
+                    availableKinds.add(String.valueOf(asset.get("kind")));
+                }
+            }
+            if (availableKinds.containsAll(requiredKinds)) {
+                return attempt;
+            }
+        }
+        return null;
     }
 
     private Map<String, Object> findDefinition(List<Map<String, Object>> definitions, String key,

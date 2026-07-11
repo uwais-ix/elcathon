@@ -42,6 +42,9 @@ interface CompareData { offer: Offer; comparison: RevisionComparison }
           <dl class="meta-list">
             <dt>Base revision</dt><dd class="technical">{{ data.comparison.baseRevisionId }}</dd>
             <dt>Candidate revision</dt><dd class="technical">{{ data.comparison.candidateRevisionId }}</dd>
+            <dt>Candidate generation attempt</dt>
+            <dd class="technical">{{ data.comparison.candidateGenerationAttemptId || 'Manual revision' }}</dd>
+            <dt>Execution mode</dt><dd>{{ data.comparison.executionMode || 'Manual' }}</dd>
             <dt>Comparison integrity</dt><dd class="technical">{{ data.comparison.comparisonHash }}</dd>
             <dt>Unsupported delta</dt><dd>{{ signed(data.comparison.unsupportedDelta) }}</dd>
           </dl>
