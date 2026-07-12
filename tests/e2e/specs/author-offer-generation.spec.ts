@@ -328,7 +328,9 @@ test('Author sees missing and failed source evidence and can recover without a f
     author,
     `/api/v1/source-versions/${source.id}`,
   )));
-  expect(completedSources.every((source) => source.status === 'SUCCEEDED')).toBe(true);
+  for (const source of completedSources) {
+    expect(source.status, JSON.stringify(source)).toBe('SUCCEEDED');
+  }
   expect((await expectJson<OfferRecord>(
     await author.get(`/api/v1/offers/${concurrentOffer.id}`),
     200,

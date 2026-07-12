@@ -595,11 +595,12 @@ public class OfferWorkflowService {
                 indexedChunks.add(new RetrievalLedger.ChunkInput(chunkId, index, chunk.text(),
                     chunk.locator(), chunkHash));
             }
+            // Lock the parent before child inserts to keep concurrent finalizers in one lock order.
+            Map<String, Object> offer = offerRowForUpdate(offerId);
             retrieval.storeSourceChunks(offerId, sourceId, String.valueOf(source.get("sha256")), indexedChunks,
                 time.now());
             source.put("chunks", chunks);
             ledger.update("og_source_versions", sourceId, Map.of("status", "SUCCEEDED"), source);
-            Map<String, Object> offer = offerRowForUpdate(offerId);
             if (offer.get("active_revision_id") == null) {
                 transitionOffer(offer, mandatorySourcesReady(offer) ? "READY_TO_GENERATE" : "SOURCES_PROCESSING",
                     null);
