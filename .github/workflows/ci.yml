@@ -28,9 +28,16 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
       - run: npm ci
-      - name: Check generated TypeScript client
-        run: npm run api:check
+      - name: Install contract validator
+        run: |
+          python -m pip install --disable-pip-version-check uv
+          uv sync --frozen --group dev --project apps/docgen-fastapi
+      - name: Check canonical and owner contracts plus generated client
+        run: npm run contracts:check
       - name: Build generated TypeScript client
         run: npm run build:api
 
@@ -77,6 +84,8 @@ jobs:
       - run: npm ci
       - name: Build generated TypeScript client
         run: npm run build:api
+      - name: Lint canonical Angular application
+        run: npm run lint:frontend
       - name: Run Angular tests
         run: npm run test:frontend
       - name: Build canonical Angular application

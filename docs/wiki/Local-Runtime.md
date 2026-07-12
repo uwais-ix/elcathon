@@ -48,17 +48,20 @@ and the canonical Angular app. Health dependencies gate startup in that order.
 ## Verification
 
 ```bash
+npm run contracts:check
 npm run api:check
 npm run test:backend
 npm run test:renderer
-npm run test:frontend
+npm run lint --workspace=@elcathon/frontend-vibe
+npm run test:coverage --workspace=@elcathon/frontend-vibe
 npm run build
 npm run infra:check
 npm run verify
 ```
 
 `npm run verify` starts PostgreSQL and MinIO and runs the complete Playwright API and browser
-release suite. Install its browser once:
+release suite. The E2E profile applies Flyway to real PostgreSQL/pgvector and reports retrieval and
+object-storage diagnostics. Install its browser once:
 
 ```bash
 npx playwright install chromium

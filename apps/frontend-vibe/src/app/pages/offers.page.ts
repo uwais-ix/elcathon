@@ -66,7 +66,6 @@ const OFFER_STATES: readonly OfferState[] = [
                     <th scope="col">Offer</th>
                     <th scope="col">Pinned stream</th>
                     <th scope="col">State</th>
-                    <th scope="col">Active revision</th>
                     <th scope="col"><span class="sr-only">Actions</span></th>
                   </tr>
                 </thead>
@@ -77,13 +76,12 @@ const OFFER_STATES: readonly OfferState[] = [
                       <td><strong>{{ offer.title }}</strong></td>
                       <td>{{ offer.streamKey }} v{{ offer.streamVersionNumber }}</td>
                       <td><app-status-badge [value]="offer.state" /></td>
-                      <td class="technical">{{ offer.activeRevisionId || 'None' }}</td>
                       <td>
                         <a
                           class="button secondary"
-                          [routerLink]="['/offers', offer.id, resumeSegment(offer)]"
-                          [attr.aria-label]="'Resume ' + offer.reference"
-                        >Resume</a>
+                          [routerLink]="['/offers', offer.id, 'overview']"
+                          [attr.aria-label]="'Open offer ' + offer.reference"
+                        >Open offer</a>
                       </td>
                     </tr>
                   }
@@ -126,10 +124,4 @@ export class OffersPage implements OnInit {
     );
   }
 
-  resumeSegment(offer: Offer): 'sources' | 'workspace' | 'governance' | 'exports' {
-    if (['DRAFT', 'SOURCES_PROCESSING'].includes(offer.state) && this.auth.hasRole('AUTHOR')) return 'sources';
-    if (['APPROVED', 'EXPORTING', 'COMPLETE'].includes(offer.state) && this.auth.hasRole('APPROVER')) return 'exports';
-    if (['GATES_PENDING', 'AWAITING_APPROVAL', 'CHANGES_REQUESTED'].includes(offer.state) && (this.auth.hasRole('REVIEWER') || this.auth.hasRole('APPROVER'))) return 'governance';
-    return 'workspace';
-  }
 }

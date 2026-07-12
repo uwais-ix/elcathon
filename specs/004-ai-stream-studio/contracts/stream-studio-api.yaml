@@ -1,0 +1,221 @@
+openapi: 3.0.3
+info:
+  title: Elcathon Stream Studio Contract Additions
+  version: 1.0.0
+  description: Feature-004 operation surface; schemas resolve to the canonical public contract.
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+tags:
+  - name: Administration
+  - name: Offers
+paths:
+  /api/v1/admin/ai-runtime-options:
+    get:
+      tags: [Administration]
+      operationId: listAiRuntimeOptions
+      responses:
+        '200':
+          description: Sanitized runtime presets, models, and bounded parameter metadata
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/schemas/AiRuntimeOption'
+        '403':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Forbidden'
+  /api/v1/admin/stream-versions/{sourceVersionId}/duplicates:
+    parameters:
+      - name: sourceVersionId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [Administration]
+      operationId: duplicateStreamVersion
+      parameters:
+        - $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/schemas/DuplicateStreamVersionRequest'
+      responses:
+        '201':
+          description: Independent schema-two draft with immutable source-version lineage
+          content:
+            application/json:
+              schema:
+                $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/schemas/StreamVersion'
+        '403':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Validation'
+  /api/v1/admin/stream-versions/{streamVersionId}/templates:
+    parameters:
+      - $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/parameters/StreamVersionId'
+    post:
+      tags: [Administration]
+      operationId: uploadStreamTemplate
+      parameters:
+        - $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/schemas/UploadStreamTemplateRequest'
+      responses:
+        '201':
+          description: Immutable analyzed DOCX or XLSX template version
+          content:
+            application/json:
+              schema:
+                $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/schemas/TemplateVersion'
+        '403':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Validation'
+  /api/v1/admin/stream-versions/{streamVersionId}/validations:
+    parameters:
+      - $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/parameters/StreamVersionId'
+    post:
+      tags: [Administration]
+      operationId: validateStreamVersionDraft
+      parameters:
+        - $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/schemas/ValidateStreamVersionRequest'
+      responses:
+        '201':
+          description: Immutable validation snapshot grouped by Stream Studio step
+          content:
+            application/json:
+              schema:
+                $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/schemas/StreamVersionValidationSnapshot'
+        '403':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Validation'
+  /api/v1/admin/stream-versions/{streamVersionId}/configuration-proposals:
+    parameters:
+      - $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/parameters/StreamVersionId'
+    get:
+      tags: [Administration]
+      operationId: listStreamConfigurationProposals
+      responses:
+        '200':
+          description: Ordered immutable configuration proposals for the draft
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/schemas/StreamConfigurationProposal'
+        '403':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/NotFound'
+    post:
+      tags: [Administration]
+      operationId: createStreamConfigurationProposal
+      parameters:
+        - $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/schemas/CreateStreamConfigurationProposalRequest'
+      responses:
+        '202':
+          description: Persisted explicit LIVE or REPLAY configuration attempt
+          headers:
+            Location:
+              $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/schemas/StreamConfigurationProposal'
+        '403':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Validation'
+  /api/v1/admin/stream-configuration-proposals/{proposalId}/decisions:
+    parameters:
+      - name: proposalId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [Administration]
+      operationId: decideStreamConfigurationProposal
+      parameters:
+        - $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/schemas/DecideStreamConfigurationProposalRequest'
+      responses:
+        '200':
+          description: Immutable selective apply or dismiss decision
+          content:
+            application/json:
+              schema:
+                $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/schemas/StreamConfigurationDecision'
+        '403':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Validation'
+  /api/v1/offers/{offerId}/dashboard:
+    parameters:
+      - $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/parameters/OfferId'
+    get:
+      tags: [Offers]
+      operationId: getOfferDashboard
+      responses:
+        '200':
+          description: Role-aware offer progress, summaries, views, and legal next action
+          content:
+            application/json:
+              schema:
+                $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/schemas/OfferDashboard'
+        '403':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../../003-offer-generation/contracts/public-api.yaml#/components/responses/NotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

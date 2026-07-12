@@ -181,6 +181,7 @@ test('Complete trace and audit retain immutable user, system, failure, and packa
   await expect(page.getByRole('heading', { name: 'Offer exports' })).toBeVisible();
   await switchActor(actors.author);
   await page.goto(`/offers/${ready.offer.id}/trace`);
+  await expect(page.getByRole('list', { name: 'Offer lineage' })).toContainText('Export');
 
   await page.reload();
   await expect(page.getByRole('list', { name: 'Offer lineage' })).toContainText('TRACE_REPLAY_FAILURE');
@@ -198,6 +199,11 @@ test('Complete trace and audit retain immutable user, system, failure, and packa
   for (const label of [
     'Attempt',
     'Policy',
+    'Retrieval snapshot',
+    'Retrieval integrity',
+    'Embedding model',
+    'Retrieval query',
+    'Retrieval inputs',
     'Prompt',
     'Skill',
     'Replay package',
@@ -211,6 +217,7 @@ test('Complete trace and audit retain immutable user, system, failure, and packa
     'Resulting revision',
     'Started',
     'Completed',
+    'Selected evidence',
   ]) {
     await expect(replayAttempt.locator('dt').getByText(label, { exact: true })).toBeVisible();
   }
@@ -220,7 +227,7 @@ test('Complete trace and audit retain immutable user, system, failure, and packa
   await details.locator('summary').focus();
   await page.keyboard.press('Enter');
   await expect(details.getByText('Source version', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Trace' }).click();
+  await page.getByRole('navigation', { name: 'Offer views' }).getByRole('link', { name: 'Trace' }).click();
   await expect(page.getByRole('list', { name: 'Offer lineage' })).toContainText('Export');
 
   const traceAccessibility = await new AxeBuilder({ page }).include('main').analyze();

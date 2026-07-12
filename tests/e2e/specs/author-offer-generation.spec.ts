@@ -4,7 +4,13 @@ import { fileURLToPath } from 'node:url';
 import { recordEvidence } from '../fixtures/evidence';
 import { actors } from '../fixtures/actors';
 import { expect, test } from '../fixtures/test';
-import { commandHeaders, expectJson, resetPlatform, type OfferRecord } from '../fixtures/workflow';
+import {
+  commandHeaders,
+  expectJson,
+  resetPlatform,
+  waitForAttempt,
+  type OfferRecord,
+} from '../fixtures/workflow';
 
 const sources = resolve(dirname(fileURLToPath(import.meta.url)), '../fixtures/sources');
 const streamVersionId = '10000000-0000-0000-0000-000000000001';
@@ -29,6 +35,7 @@ interface CitationRecord {
 
 interface RevisionRecord {
   id: string;
+  normalizedContent: Record<string, unknown>;
   contentUnits: Array<{
     id: string;
     stableKey: string;
@@ -107,7 +114,7 @@ test('Author creates a pinned, cited offer and retains history through source re
   await expect(page.getByRole('heading', { name: 'Create offer' })).toBeVisible();
   await expect(page.getByLabel('Published stream version')).toHaveValue(streamVersionId);
   await page.getByLabel('Offer title').fill('Northstar maintenance response');
-  await page.getByRole('button', { name: 'Create offer' }).click();
+  await page.getByRole('button', { name: 'Create offer', exact: true }).click();
 
   await expect(page.getByRole('heading', { name: 'Source intake' })).toBeVisible();
   await expect(page.getByRole('table', { name: 'Source input requirements' })).toContainText(
@@ -132,6 +139,13 @@ test('Author creates a pinned, cited offer and retains history through source re
   const replayAttempt = page.locator('details').filter({ hasText: 'REPLAY' }).first();
   await expect(replayAttempt.locator('summary')).toContainText('REPLAY');
   await expect(replayAttempt.locator('summary')).toContainText('SUCCEEDED');
+  await replayAttempt.locator('summary').click();
+  await expect(replayAttempt.getByText('Retrieval snapshot', { exact: true })).toBeVisible();
+  await expect(replayAttempt.getByText('Retrieval integrity', { exact: true })).toBeVisible();
+  await expect(replayAttempt.getByText('Embedding model', { exact: true })).toBeVisible();
+  await expect(replayAttempt.getByText('Selected evidence', { exact: true })).toBeVisible();
+  await expect(replayAttempt).toContainText('elcathon-hash-embedding-v1');
+  await expect(replayAttempt).toContainText('Rank 1');
 
   const revisionLink = page.getByRole('link', { name: 'Open revision' });
   const revisionHref = await revisionLink.getAttribute('href');
@@ -148,9 +162,9 @@ test('Author creates a pinned, cited offer and retains history through source re
   const expectedCitation = executiveUnit!.citations[0]!;
   expect(expectedCitation.sourceSha256).toBe(firstSourceHash);
 
-  const activeUnit = page.getByRole('article', { name: 'executive_summary', exact: true });
+  const activeUnit = page.getByRole('article', { name: 'Executive summary', exact: true });
   const citationLink = activeUnit.getByRole('link', {
-    name: 'View citation 1 evidence for executive_summary',
+    name: 'View citation 1 evidence for Executive summary',
   });
   await expect(citationLink).toHaveAttribute(
     'href',
@@ -178,8 +192,8 @@ test('Author creates a pinned, cited offer and retains history through source re
   await backToUnit.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/offers/${offerId}/workspace#unit-${executiveUnit!.id}$`));
-  await expect(page.getByRole('article', { name: 'executive_summary', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Sources' }).click();
+  await expect(page.getByRole('article', { name: 'Executive summary', exact: true })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Offer views' }).getByRole('link', { name: 'Sources' }).click();
   await page.getByLabel('Replacement file').setInputFiles(resolve(sources, 'requirements-v2.txt'));
   const replaceSource = page.getByRole('button', { name: 'Replace source' });
   await expect(replaceSource).toBeEnabled();
@@ -202,19 +216,27 @@ test('Author creates a pinned, cited offer and retains history through source re
   await expect(retainedCitation.locator('dd.technical').first()).toHaveText(originalSourceVersion);
   const baseRevisionId = revisionHref!.split('/').at(-1)!;
   await page.getByLabel('Revision reason').fill('Clarify the reviewed maintenance scope.');
-  const content = JSON.parse(await page.getByLabel('Normalized content (JSON)').inputValue()) as Record<string, unknown>;
-  content.reviewNote = 'Author clarification retained as an immutable child.';
-  await page.getByLabel('Normalized content (JSON)').fill(JSON.stringify(content, null, 2));
+  const executiveSummary = page.getByLabel('Executive summary');
+  const clarifiedSummary = `${await executiveSummary.inputValue()} Author clarification retained as an immutable child.`;
+  await executiveSummary.fill(clarifiedSummary);
   await page.getByRole('button', { name: 'Create revision' }).click();
   await expect(page).toHaveURL(new RegExp(`/offers/.+/revisions/(?!${baseRevisionId}$).+`));
   await expect(page.getByText(baseRevisionId, { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Historical revision' })).toBeVisible();
+  await expect(page.getByLabel('Revision reason')).toHaveCount(0);
+  const manualRevisionId = page.url().split('/').at(-1)!;
+  const manualRevision = await expectJson<RevisionRecord>(
+    await author.get(`/api/v1/revisions/${manualRevisionId}`),
+    200,
+  );
+  expect(manualRevision.normalizedContent.executiveSummary).toBe(clarifiedSummary);
 
   await page.getByRole('link', { name: 'Offers' }).click();
   const persistedOfferRow = page.getByRole('table', { name: 'Offers' })
     .getByRole('row')
     .filter({ hasText: 'Northstar maintenance response' });
   await expect(persistedOfferRow).toBeVisible();
-  await expect(persistedOfferRow.getByRole('link', { name: /^Resume OFF-/ })).toBeVisible();
+  await expect(persistedOfferRow.getByRole('link', { name: /^Open offer OFF-/ })).toBeVisible();
 
   const persisted = await expectJson<OfferRecord>(
     await author.get(`/api/v1/offers/${offerId}`),
@@ -276,4 +298,39 @@ test('Author sees missing and failed source evidence and can recover without a f
     expect.objectContaining({ versionNumber: 1, status: 'FAILED' }),
     expect.objectContaining({ versionNumber: 2, status: 'SUCCEEDED' }),
   ]));
+
+  const concurrentOffer = await expectJson<OfferRecord>(await author.post('/api/v1/offers', {
+    headers: commandHeaders('concurrent-source-offer'),
+    data: { streamVersionId, title: 'Concurrent source readiness response' },
+  }), 201);
+  expect((await request.put('/api/test-support/barriers/SOURCE_STORE')).status()).toBe(204);
+  const sourceFile = {
+    name: 'requirements.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Concurrent source evidence must reach a stable ready state.'),
+  };
+  const acceptedSources = await Promise.all(['A', 'B'].map((suffix) =>
+    author.post(`/api/v1/offers/${concurrentOffer.id}/source-versions`, {
+      headers: commandHeaders(`concurrent-source-${suffix}`),
+      multipart: {
+        inputDefinitionKey: 'requirements',
+        logicalName: `Concurrent requirements ${suffix}`,
+        file: sourceFile,
+      },
+    }).then((response) => expectJson<SourceVersionRecord>(response, 202))));
+  await Promise.all(acceptedSources.map((source) => waitForAttempt<SourceVersionRecord>(
+    author,
+    `/api/v1/source-versions/${source.id}`,
+    ['PROCESSING'],
+  )));
+  expect((await request.post('/api/test-support/barriers/SOURCE_STORE/release')).status()).toBe(204);
+  const completedSources = await Promise.all(acceptedSources.map((source) => waitForAttempt<SourceVersionRecord>(
+    author,
+    `/api/v1/source-versions/${source.id}`,
+  )));
+  expect(completedSources.every((source) => source.status === 'SUCCEEDED')).toBe(true);
+  expect((await expectJson<OfferRecord>(
+    await author.get(`/api/v1/offers/${concurrentOffer.id}`),
+    200,
+  )).state).toBe('READY_TO_GENERATE');
 });

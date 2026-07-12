@@ -693,6 +693,160 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/admin/ai-runtime-options:
+    get:
+      tags: [Administration]
+      operationId: listAiRuntimeOptions
+      responses:
+        '200':
+          description: Sanitized runtime presets, models, and bounded parameter metadata
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/AiRuntimeOption'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/stream-versions/{sourceVersionId}/duplicates:
+    parameters:
+      - name: sourceVersionId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [Administration]
+      operationId: duplicateStreamVersion
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DuplicateStreamVersionRequest'}
+      responses:
+        '201':
+          description: Independent schema-two draft with immutable source-version lineage
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StreamVersion'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/admin/stream-versions/{streamVersionId}/templates:
+    parameters: [{$ref: '#/components/parameters/StreamVersionId'}]
+    post:
+      tags: [Administration]
+      operationId: uploadStreamTemplate
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/UploadStreamTemplateRequest'}
+      responses:
+        '201':
+          description: Immutable analyzed DOCX or XLSX template version
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TemplateVersion'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/admin/stream-versions/{streamVersionId}/validations:
+    parameters: [{$ref: '#/components/parameters/StreamVersionId'}]
+    post:
+      tags: [Administration]
+      operationId: validateStreamVersionDraft
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ValidateStreamVersionRequest'}
+      responses:
+        '201':
+          description: Immutable validation snapshot grouped by Stream Studio step
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StreamVersionValidationSnapshot'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/admin/stream-versions/{streamVersionId}/configuration-proposals:
+    parameters: [{$ref: '#/components/parameters/StreamVersionId'}]
+    get:
+      tags: [Administration]
+      operationId: listStreamConfigurationProposals
+      responses:
+        '200':
+          description: Ordered immutable configuration proposals for the draft
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/StreamConfigurationProposal'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [Administration]
+      operationId: createStreamConfigurationProposal
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateStreamConfigurationProposalRequest'}
+      responses:
+        '202':
+          description: Persisted explicit LIVE or REPLAY configuration attempt
+          headers:
+            Location: {$ref: '#/components/headers/Location'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StreamConfigurationProposal'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/admin/stream-configuration-proposals/{proposalId}/decisions:
+    parameters:
+      - name: proposalId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [Administration]
+      operationId: decideStreamConfigurationProposal
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DecideStreamConfigurationProposalRequest'}
+      responses:
+        '200':
+          description: Immutable selective apply or dismiss decision
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StreamConfigurationDecision'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/offers/{offerId}/dashboard:
+    parameters: [{$ref: '#/components/parameters/OfferId'}]
+    get:
+      tags: [Offers]
+      operationId: getOfferDashboard
+      responses:
+        '200':
+          description: Role-aware offer progress, summaries, views, and legal next action
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OfferDashboard'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     bearerAuth:
@@ -867,6 +1021,368 @@ components:
         severity: {type: string, enum: [BLOCKING, ADVISORY]}
         ruleType: {type: string}
         ruleConfig: {type: object, additionalProperties: true}
+    CanonicalFieldDefinition:
+      type: object
+      additionalProperties: false
+      required: [key, label, dataType, required, sourcePolicy]
+      properties:
+        key: {type: string, pattern: '^[a-z][a-z0-9_]{1,99}$'}
+        label: {type: string, minLength: 1, maxLength: 200}
+        description: {type: string, maxLength: 1000, nullable: true}
+        dataType:
+          type: string
+          enum: [TEXT, NUMBER, CURRENCY, PERCENT, DATE, BOOLEAN, LIST, TABLE]
+        required: {type: boolean}
+        sourcePolicy: {type: string, enum: [SOURCE_REQUIRED, CALCULATED, OPTIONAL]}
+    TemplateRegionLocator:
+      type: object
+      additionalProperties: false
+      properties:
+        paragraphIndex: {type: integer, minimum: 0}
+        tableIndex: {type: integer, minimum: 0}
+        rowIndex: {type: integer, minimum: 0}
+        columnIndex: {type: integer, minimum: 0}
+        headingLevel: {type: integer, minimum: 1, maximum: 9}
+        sheetName: {type: string, maxLength: 100}
+        cellReference: {type: string, pattern: '^[$]?[A-Z]{1,3}[$]?[1-9][0-9]*$'}
+        placeholder: {type: string, maxLength: 200}
+    TemplateRegion:
+      type: object
+      additionalProperties: false
+      required: [regionKey, kind, label, dataType, locator]
+      properties:
+        regionKey: {type: string, pattern: '^[a-z][a-z0-9_.-]{1,199}$'}
+        kind:
+          type: string
+          enum: [HEADING, PARAGRAPH, TABLE, TABLE_CELL, PLACEHOLDER, SHEET, CELL, NAMED_RANGE, FORMULA]
+        label: {type: string, minLength: 1, maxLength: 300}
+        dataType:
+          type: string
+          enum: [TEXT, NUMBER, CURRENCY, PERCENT, DATE, BOOLEAN, LIST, TABLE, UNKNOWN]
+        locator: {$ref: '#/components/schemas/TemplateRegionLocator'}
+        sample: {type: string, maxLength: 1000, nullable: true}
+        formulaText: {type: string, maxLength: 2000, nullable: true}
+    TemplateWarning:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: {type: string, maxLength: 100}
+        message: {type: string, maxLength: 1000}
+        regionKey: {type: string, nullable: true}
+    TemplateVersion:
+      type: object
+      additionalProperties: false
+      required: [id, streamVersionId, templateKey, name, purpose, fileName, mediaType, sizeBytes,
+        sha256, analyzerVersion, status, regions, warnings, createdBy, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        streamVersionId: {type: string, format: uuid}
+        templateKey: {type: string, pattern: '^[a-z][a-z0-9_]{1,99}$'}
+        name: {type: string, minLength: 1, maxLength: 200}
+        purpose: {type: string, enum: [INPUT, OUTPUT, REFERENCE]}
+        fileName: {type: string, minLength: 1, maxLength: 300}
+        mediaType:
+          type: string
+          enum: [application/vnd.openxmlformats-officedocument.wordprocessingml.document,
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet]
+        sizeBytes: {type: integer, format: int64, minimum: 1}
+        sha256: {$ref: '#/components/schemas/Sha256'}
+        analyzerVersion: {type: string, minLength: 1, maxLength: 100}
+        status: {type: string, enum: [READY, NEEDS_ATTENTION]}
+        regions: {type: array, items: {$ref: '#/components/schemas/TemplateRegion'}}
+        warnings: {type: array, items: {$ref: '#/components/schemas/TemplateWarning'}}
+        failureCode: {type: string, nullable: true}
+        failureMessage: {type: string, nullable: true}
+        createdBy: {type: string, format: uuid}
+        createdAt: {$ref: '#/components/schemas/Instant'}
+    UploadStreamTemplateRequest:
+      type: object
+      additionalProperties: false
+      required: [templateKey, name, purpose, expectedDraftRevision, file]
+      properties:
+        templateKey: {type: string, pattern: '^[a-z][a-z0-9_]{1,99}$'}
+        name: {type: string, minLength: 1, maxLength: 200}
+        purpose: {type: string, enum: [INPUT, OUTPUT, REFERENCE]}
+        expectedDraftRevision: {type: integer, format: int64, minimum: 0}
+        file:
+          type: string
+          format: binary
+          description: DOCX or XLSX bytes; macro-enabled and external-link content is rejected.
+    TemplateBinding:
+      type: object
+      additionalProperties: false
+      required: [key, templateVersionId, regionKey, canonicalFieldKey, direction]
+      properties:
+        key: {type: string, pattern: '^[a-z][a-z0-9_]{1,99}$'}
+        templateVersionId: {type: string, format: uuid}
+        regionKey: {type: string}
+        canonicalFieldKey: {type: string}
+        direction: {type: string, enum: [EXTRACTS_TO, BINDS_TO]}
+    CalculationExpression:
+      type: object
+      additionalProperties: false
+      required: [operator, operands]
+      properties:
+        operator:
+          type: string
+          enum: [INPUT, CONSTANT, ADD, SUBTRACT, MULTIPLY, DIVIDE, SUM, PERCENT, ROUND, MIN, MAX, IF]
+        fieldKey: {type: string, nullable: true}
+        numberValue: {type: number, format: double, nullable: true}
+        textValue: {type: string, nullable: true}
+        booleanValue: {type: boolean, nullable: true}
+        operands:
+          type: array
+          items: {$ref: '#/components/schemas/CalculationExpression'}
+    CalculationDefinition:
+      type: object
+      additionalProperties: false
+      required: [key, name, outputFieldKey, expression, missingInputBehavior]
+      properties:
+        key: {type: string, pattern: '^[a-z][a-z0-9_]{1,99}$'}
+        name: {type: string, minLength: 1, maxLength: 200}
+        description: {type: string, maxLength: 1000, nullable: true}
+        outputFieldKey: {type: string}
+        expression: {$ref: '#/components/schemas/CalculationExpression'}
+        roundingScale: {type: integer, minimum: 0, maximum: 12, nullable: true}
+        missingInputBehavior: {type: string, enum: [FAIL, ZERO, OMIT]}
+    WebSectionDefinition:
+      type: object
+      additionalProperties: false
+      required: [key, title, componentType, fieldKeys, displayOrder]
+      properties:
+        key: {type: string, pattern: '^[a-z][a-z0-9_]{1,99}$'}
+        title: {type: string, minLength: 1, maxLength: 200}
+        componentType:
+          type: string
+          enum: [RICH_TEXT, KEY_VALUE, METRIC, TABLE, PRICING_TABLE, TIMELINE, SOURCE_REFERENCE]
+        fieldKeys:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {type: string}
+        displayOrder: {type: integer, minimum: 0}
+    WebViewDefinition:
+      type: object
+      additionalProperties: false
+      required: [key, name, sections]
+      properties:
+        key: {type: string, pattern: '^[a-z][a-z0-9_]{1,99}$'}
+        name: {type: string, minLength: 1, maxLength: 200}
+        sections:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/WebSectionDefinition'}
+    AiRuntimeParameters:
+      type: object
+      additionalProperties: false
+      properties:
+        temperature: {type: number, format: double, minimum: 0, maximum: 2}
+        maxTokens: {type: integer, minimum: 1, maximum: 8192}
+        timeoutSeconds: {type: integer, minimum: 1, maximum: 600}
+    AiRuntimeParameterDefinition:
+      type: object
+      additionalProperties: false
+      required: [key, displayName, valueType, required]
+      properties:
+        key: {type: string, enum: [temperature, maxTokens, timeoutSeconds]}
+        displayName: {type: string}
+        valueType: {type: string, enum: [NUMBER, INTEGER]}
+        required: {type: boolean}
+        defaultValue: {type: number, format: double, nullable: true}
+        minimum: {type: number, format: double, nullable: true}
+        maximum: {type: number, format: double, nullable: true}
+    AiRuntimeOption:
+      type: object
+      additionalProperties: false
+      required: [presetKey, presetVersion, displayName, provider, model, adapterVersion, default,
+        available, parameterDefinitions]
+      properties:
+        presetKey: {type: string}
+        presetVersion: {type: integer, minimum: 1}
+        displayName: {type: string}
+        provider: {type: string}
+        model: {type: string}
+        adapterVersion: {type: string}
+        default: {type: boolean}
+        available: {type: boolean}
+        parameterDefinitions:
+          type: array
+          items: {$ref: '#/components/schemas/AiRuntimeParameterDefinition'}
+    GenerationRuntimeConfiguration:
+      type: object
+      additionalProperties: false
+      required: [presetKey, parameters]
+      properties:
+        presetKey: {type: string}
+        presetVersion: {type: integer, minimum: 1, nullable: true}
+        displayName: {type: string, nullable: true}
+        provider: {type: string, nullable: true}
+        model: {type: string, nullable: true}
+        parameters: {$ref: '#/components/schemas/AiRuntimeParameters'}
+        adapterVersion: {type: string, nullable: true}
+        configurationHash:
+          allOf: [{$ref: '#/components/schemas/Sha256'}]
+          nullable: true
+    DuplicateStreamVersionRequest:
+      type: object
+      additionalProperties: false
+      required: [streamKey, name]
+      properties:
+        streamKey: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{1,99}$'}
+        name: {type: string, minLength: 1, maxLength: 200}
+        description: {type: string, maxLength: 2000, nullable: true}
+    ValidateStreamVersionRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedDraftRevision]
+      properties:
+        expectedDraftRevision: {type: integer, format: int64, minimum: 0}
+    StreamStudioStep:
+      type: string
+      enum: [overview, files, templates, calculations, checks, ai, review]
+    StreamVersionValidationIssue:
+      type: object
+      additionalProperties: false
+      required: [field, code, message]
+      properties:
+        field: {type: string}
+        code: {type: string}
+        message: {type: string}
+    StreamVersionValidationGroup:
+      type: object
+      additionalProperties: false
+      required: [step, issues]
+      properties:
+        step: {$ref: '#/components/schemas/StreamStudioStep'}
+        issues:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/StreamVersionValidationIssue'}
+    StreamVersionValidationSnapshot:
+      type: object
+      additionalProperties: false
+      required: [id, streamVersionId, draftRevision, valid, configurationHash, groups, validatedBy, validatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        streamVersionId: {type: string, format: uuid}
+        draftRevision: {type: integer, format: int64, minimum: 0}
+        valid: {type: boolean}
+        configurationHash: {$ref: '#/components/schemas/Sha256'}
+        groups:
+          type: array
+          items: {$ref: '#/components/schemas/StreamVersionValidationGroup'}
+        validatedBy: {type: string, format: uuid}
+        validatedAt: {$ref: '#/components/schemas/Instant'}
+    ConfigurationProposalGroupKey:
+      type: string
+      enum: [FILES, CONTENT, CALCULATIONS, LINKS, CHECKS, DELIVERABLES, RUNTIME]
+    ConfigurationProposalChange:
+      type: object
+      additionalProperties: false
+      required: [id, label, operation, targetType, targetKey, afterSummary]
+      properties:
+        id: {type: string}
+        label: {type: string}
+        description: {type: string, nullable: true}
+        operation: {type: string, enum: [ADD, UPDATE, REMOVE]}
+        targetType:
+          type: string
+          enum: [INPUT, CANONICAL_FIELD, TEMPLATE, TEMPLATE_BINDING, CALCULATION, WEB_VIEW, GATE,
+            DELIVERABLE, GENERATION_RUNTIME]
+        targetKey: {type: string}
+        beforeSummary: {type: string, nullable: true}
+        afterSummary: {type: string}
+    ConfigurationProposalGroup:
+      type: object
+      additionalProperties: false
+      required: [key, summary, changes]
+      properties:
+        key: {$ref: '#/components/schemas/ConfigurationProposalGroupKey'}
+        summary: {type: string}
+        changes:
+          type: array
+          items: {$ref: '#/components/schemas/ConfigurationProposalChange'}
+    CreateStreamConfigurationProposalRequest:
+      type: object
+      additionalProperties: false
+      required: [mode, brief, selectedTemplateVersionIds, expectedDraftRevision, runtime]
+      properties:
+        mode: {type: string, enum: [LIVE, REPLAY]}
+        brief: {type: string, minLength: 1, maxLength: 8000}
+        selectedTemplateVersionIds:
+          type: array
+          uniqueItems: true
+          items: {type: string, format: uuid}
+        expectedDraftRevision: {type: integer, format: int64, minimum: 0}
+        runtime: {$ref: '#/components/schemas/GenerationRuntimeConfiguration'}
+    StreamConfigurationProposal:
+      type: object
+      additionalProperties: false
+      required: [id, streamVersionId, baseDraftRevision, mode, status, brief, selectedTemplateVersionIds,
+        runtime, inputHash, groups, warnings, decision, initiatedBy, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        streamVersionId: {type: string, format: uuid}
+        baseDraftRevision: {type: integer, format: int64, minimum: 0}
+        mode: {type: string, enum: [LIVE, REPLAY]}
+        status: {type: string, enum: [PENDING, RUNNING, READY_FOR_REVIEW, FAILED, STALE]}
+        brief: {type: string}
+        selectedTemplateVersionIds:
+          type: array
+          uniqueItems: true
+          items: {type: string, format: uuid}
+        runtime: {$ref: '#/components/schemas/GenerationRuntimeConfiguration'}
+        inputHash: {$ref: '#/components/schemas/Sha256'}
+        promptVersion: {type: string, nullable: true}
+        generatorVersion: {type: string, nullable: true}
+        groups: {type: array, items: {$ref: '#/components/schemas/ConfigurationProposalGroup'}}
+        warnings: {type: array, items: {$ref: '#/components/schemas/TemplateWarning'}}
+        outputHash:
+          allOf: [{$ref: '#/components/schemas/Sha256'}]
+          nullable: true
+        promptTokens: {type: integer, format: int64, minimum: 0, nullable: true}
+        completionTokens: {type: integer, format: int64, minimum: 0, nullable: true}
+        failureCode: {type: string, nullable: true}
+        failureMessage: {type: string, nullable: true}
+        decision:
+          allOf: [{$ref: '#/components/schemas/StreamConfigurationDecision'}]
+          nullable: true
+        initiatedBy: {type: string, format: uuid}
+        createdAt: {$ref: '#/components/schemas/Instant'}
+        completedAt: {allOf: [{$ref: '#/components/schemas/Instant'}], nullable: true}
+    DecideStreamConfigurationProposalRequest:
+      type: object
+      additionalProperties: false
+      required: [outcome, selectedGroups, expectedDraftRevision]
+      properties:
+        outcome: {type: string, enum: [APPLIED, DISMISSED]}
+        selectedGroups:
+          type: array
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/ConfigurationProposalGroupKey'}
+        reason: {type: string, maxLength: 2000, nullable: true}
+        expectedDraftRevision: {type: integer, format: int64, minimum: 0}
+    StreamConfigurationDecision:
+      type: object
+      additionalProperties: false
+      required: [id, proposalId, outcome, selectedGroups, baseDraftRevision, beforeHash, afterHash,
+        resultingDraftRevision, decidedBy, decidedAt]
+      properties:
+        id: {type: string, format: uuid}
+        proposalId: {type: string, format: uuid}
+        outcome: {type: string, enum: [APPLIED, DISMISSED]}
+        selectedGroups:
+          type: array
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/ConfigurationProposalGroupKey'}
+        reason: {type: string, nullable: true}
+        baseDraftRevision: {type: integer, format: int64, minimum: 0}
+        beforeHash: {$ref: '#/components/schemas/Sha256'}
+        afterHash: {$ref: '#/components/schemas/Sha256'}
+        resultingDraftRevision: {type: integer, format: int64, minimum: 0}
+        decidedBy: {type: string, format: uuid}
+        decidedAt: {$ref: '#/components/schemas/Instant'}
     StreamVersion:
       type: object
       required: [id, streamKey, name, versionNumber, status, inputs, deliverables, gates]
@@ -886,6 +1402,15 @@ components:
         inputs: {type: array, items: {$ref: '#/components/schemas/InputDefinition'}}
         deliverables: {type: array, items: {$ref: '#/components/schemas/DeliverableDefinition'}}
         gates: {type: array, items: {$ref: '#/components/schemas/GateDefinition'}}
+        draftRevision: {type: integer, format: int64, minimum: 0}
+        copiedFromVersionId: {type: string, format: uuid, nullable: true}
+        schemaVersion: {type: integer, minimum: 1, maximum: 2}
+        canonicalFields: {type: array, items: {$ref: '#/components/schemas/CanonicalFieldDefinition'}}
+        templates: {type: array, items: {$ref: '#/components/schemas/TemplateVersion'}}
+        templateBindings: {type: array, items: {$ref: '#/components/schemas/TemplateBinding'}}
+        calculations: {type: array, items: {$ref: '#/components/schemas/CalculationDefinition'}}
+        webView: {$ref: '#/components/schemas/WebViewDefinition'}
+        generationRuntime: {$ref: '#/components/schemas/GenerationRuntimeConfiguration'}
         publishedAt: {allOf: [{$ref: '#/components/schemas/Instant'}], nullable: true}
         retiredAt: {allOf: [{$ref: '#/components/schemas/Instant'}], nullable: true}
     CreateStreamRequest:
@@ -902,7 +1427,7 @@ components:
         predecessorId: {type: string, format: uuid}
     UpdateStreamVersionRequest:
       type: object
-      required: [name, inputs, deliverables, gates, generationPolicyVersionId]
+      required: [name, inputs, deliverables, gates, generationPolicyVersionId, expectedDraftRevision]
       properties:
         name: {type: string, minLength: 1, maxLength: 200}
         description: {type: string, maxLength: 2000}
@@ -911,6 +1436,13 @@ components:
         inputs: {type: array, minItems: 1, items: {$ref: '#/components/schemas/InputDefinition'}}
         deliverables: {type: array, minItems: 1, items: {$ref: '#/components/schemas/DeliverableDefinition'}}
         gates: {type: array, minItems: 1, items: {$ref: '#/components/schemas/GateDefinition'}}
+        expectedDraftRevision: {type: integer, format: int64, minimum: 0}
+        schemaVersion: {type: integer, minimum: 1, maximum: 2}
+        canonicalFields: {type: array, items: {$ref: '#/components/schemas/CanonicalFieldDefinition'}}
+        templateBindings: {type: array, items: {$ref: '#/components/schemas/TemplateBinding'}}
+        calculations: {type: array, items: {$ref: '#/components/schemas/CalculationDefinition'}}
+        webView: {$ref: '#/components/schemas/WebViewDefinition'}
+        generationRuntime: {$ref: '#/components/schemas/GenerationRuntimeConfiguration'}
     User:
       type: object
       required: [id, subject, displayName, active]
@@ -962,6 +1494,132 @@ components:
         lockVersion: {type: integer, format: int64}
         createdAt: {$ref: '#/components/schemas/Instant'}
         createdBy: {type: string, format: uuid}
+    DashboardStage:
+      type: object
+      additionalProperties: false
+      required: [key, label, status]
+      properties:
+        key: {type: string, enum: [SOURCES, GENERATION, REVIEW, GATES, APPROVAL, EXPORT]}
+        label: {type: string}
+        status: {type: string, enum: [NOT_STARTED, IN_PROGRESS, BLOCKED, COMPLETE]}
+    DashboardSourceSummary:
+      type: object
+      additionalProperties: false
+      required: [required, ready, processing, failed]
+      properties:
+        required: {type: integer, minimum: 0}
+        ready: {type: integer, minimum: 0}
+        processing: {type: integer, minimum: 0}
+        failed: {type: integer, minimum: 0}
+    DashboardRevisionSummary:
+      type: object
+      additionalProperties: false
+      required: [total, candidates]
+      properties:
+        total: {type: integer, minimum: 0}
+        candidates: {type: integer, minimum: 0}
+        activeRevisionId: {type: string, format: uuid, nullable: true}
+        activeRevisionNumber: {type: integer, minimum: 1, nullable: true}
+        unsupportedCount: {type: integer, minimum: 0, nullable: true}
+    DashboardFeedbackSummary:
+      type: object
+      additionalProperties: false
+      required: [total, blocking]
+      properties:
+        total: {type: integer, minimum: 0}
+        blocking: {type: integer, minimum: 0}
+    DashboardGateSummary:
+      type: object
+      additionalProperties: false
+      required: [blockingFailures, advisoryWarnings, eligibleForApproval]
+      properties:
+        latestAttemptId: {type: string, format: uuid, nullable: true}
+        blockingFailures: {type: integer, minimum: 0}
+        advisoryWarnings: {type: integer, minimum: 0}
+        eligibleForApproval: {type: boolean}
+    DashboardApprovalSummary:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: {type: string, enum: [NOT_READY, PENDING, APPROVED, REJECTED]}
+        decisionId: {type: string, format: uuid, nullable: true}
+        decidedAt: {allOf: [{$ref: '#/components/schemas/Instant'}], nullable: true}
+    DashboardExportSummary:
+      type: object
+      additionalProperties: false
+      required: [status, requiredAssets, availableAssets, failedAssets]
+      properties:
+        status: {type: string, enum: [NOT_READY, PENDING, RUNNING, SUCCEEDED, FAILED]}
+        latestAttemptId: {type: string, format: uuid, nullable: true}
+        requiredAssets: {type: integer, minimum: 0}
+        availableAssets: {type: integer, minimum: 0}
+        failedAssets: {type: integer, minimum: 0}
+    DashboardActivity:
+      type: object
+      additionalProperties: false
+      required: [id, kind, label, occurredAt]
+      properties:
+        id: {type: string, format: uuid}
+        kind:
+          type: string
+          enum: [SOURCE, GENERATION, REVISION, FEEDBACK, GATE, APPROVAL, EXPORT, AUDIT]
+        label: {type: string}
+        actorDisplayName: {type: string, nullable: true}
+        occurredAt: {$ref: '#/components/schemas/Instant'}
+    DashboardNextAction:
+      type: object
+      additionalProperties: false
+      required: [key, label, href, allowedRoles]
+      properties:
+        key:
+          type: string
+          enum: [ADD_SOURCES, WAIT_FOR_SOURCES, GENERATE, REVIEW, RUN_GATES, ACKNOWLEDGE_WARNINGS,
+            APPROVE, REVISE, EXPORT, VIEW_COMPLETE]
+        label: {type: string}
+        href: {type: string, pattern: '^/offers/'}
+        allowedRoles:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/Role'}
+    DashboardView:
+      type: object
+      additionalProperties: false
+      required: [key, label, href, visible]
+      properties:
+        key: {type: string, enum: [OVERVIEW, OFFER, SOURCES, REVIEW, CHECKS, EXPORTS, TRACE]}
+        label: {type: string}
+        href: {type: string, pattern: '^/offers/'}
+        visible: {type: boolean}
+    OfferDashboard:
+      type: object
+      additionalProperties: false
+      required: [offer, progress, sources, revisions, feedback, gates, approval, exports,
+        recentActivity, views]
+      properties:
+        offer: {$ref: '#/components/schemas/Offer'}
+        progress:
+          type: array
+          minItems: 6
+          maxItems: 6
+          items: {$ref: '#/components/schemas/DashboardStage'}
+        sources: {$ref: '#/components/schemas/DashboardSourceSummary'}
+        revisions: {$ref: '#/components/schemas/DashboardRevisionSummary'}
+        feedback: {$ref: '#/components/schemas/DashboardFeedbackSummary'}
+        gates: {$ref: '#/components/schemas/DashboardGateSummary'}
+        approval: {$ref: '#/components/schemas/DashboardApprovalSummary'}
+        exports: {$ref: '#/components/schemas/DashboardExportSummary'}
+        recentActivity:
+          type: array
+          items: {$ref: '#/components/schemas/DashboardActivity'}
+        nextAction:
+          allOf: [{$ref: '#/components/schemas/DashboardNextAction'}]
+          nullable: true
+        views:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/DashboardView'}
     CreateOfferRequest:
       type: object
       required: [streamVersionId, title]
@@ -1005,7 +1663,7 @@ components:
         replayPackageVersionId: {type: string, format: uuid, nullable: true}
     GenerationAttempt:
       type: object
-      required: [id, offerId, mode, status, generationPolicyVersionId, inputHash, initiatedBy,
+      required: [id, offerId, mode, status, generationPolicyVersionId, generationRuntime, inputHash, initiatedBy,
         createdAt]
       properties:
         id: {type: string, format: uuid}
@@ -1014,6 +1672,14 @@ components:
         mode: {type: string, enum: [LIVE, REPLAY]}
         status: {$ref: '#/components/schemas/OperationStatus'}
         generationPolicyVersionId: {type: string, format: uuid}
+        generationRuntime: {$ref: '#/components/schemas/GenerationRuntimeConfiguration'}
+        retrievalSnapshotId:
+          type: string
+          format: uuid
+          description: Absent only for legacy attempts persisted before retrieval snapshots were introduced.
+        retrievalSnapshot:
+          allOf: [{$ref: '#/components/schemas/RetrievalSnapshot'}]
+          description: Absent only for legacy attempts; every new attempt pins this evidence before execution.
         promptVersionId: {type: string, format: uuid}
         skillVersionId: {type: string, format: uuid}
         replayPackageVersionId: {type: string, format: uuid, nullable: true}
@@ -1029,6 +1695,54 @@ components:
         initiatedBy: {type: string, format: uuid}
         createdAt: {$ref: '#/components/schemas/Instant'}
         completedAt: {allOf: [{$ref: '#/components/schemas/Instant'}], nullable: true}
+    RetrievalSnapshotItem:
+      type: object
+      required: [id, sourceChunkId, sourceVersionId, sourceSha256, ordinal, rank, similarity,
+        selectionReason, text, excerpt, locator, chunkHash]
+      properties:
+        id: {type: string, format: uuid}
+        sourceChunkId: {type: string, format: uuid}
+        sourceVersionId: {type: string, format: uuid}
+        sourceSha256: {$ref: '#/components/schemas/Sha256'}
+        ordinal: {type: integer, minimum: 0}
+        rank: {type: integer, minimum: 1}
+        similarity: {type: number, format: double, minimum: -1, maximum: 1}
+        selectionReason: {type: string, enum: [COSINE_SIMILARITY]}
+        text: {type: string}
+        excerpt: {type: string, maxLength: 500}
+        locator: {type: object, additionalProperties: true}
+        chunkHash: {$ref: '#/components/schemas/Sha256'}
+    RetrievalSnapshot:
+      type: object
+      required: [id, offerId, generationPolicyVersionId, queryHash, inputHash, snapshotHash,
+        embeddingModelKey, sourceVersionIds, configuration, items, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        offerId: {type: string, format: uuid}
+        generationPolicyVersionId: {type: string, format: uuid}
+        queryHash: {$ref: '#/components/schemas/Sha256'}
+        inputHash: {$ref: '#/components/schemas/Sha256'}
+        snapshotHash: {$ref: '#/components/schemas/Sha256'}
+        embeddingModelKey: {type: string}
+        sourceVersionIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {type: string, format: uuid}
+        configuration: {$ref: '#/components/schemas/RetrievalConfiguration'}
+        items: {type: array, minItems: 1, items: {$ref: '#/components/schemas/RetrievalSnapshotItem'}}
+        createdAt: {$ref: '#/components/schemas/Instant'}
+    RetrievalConfiguration:
+      type: object
+      additionalProperties: false
+      required: [algorithmKey, distanceMetric, searchMode, maxResults, embeddingModelKey, embeddingDimensions]
+      properties:
+        algorithmKey: {type: string, enum: [HASHED_TOKEN_COSINE_V1]}
+        distanceMetric: {type: string, enum: [COSINE]}
+        searchMode: {type: string, enum: [EXACT_SOURCE_SCOPE]}
+        maxResults: {type: integer, minimum: 1}
+        embeddingModelKey: {type: string}
+        embeddingDimensions: {type: integer, minimum: 1}
     RevisionSummary:
       type: object
       required: [id, offerId, revisionNumber, origin, status, contentHash, createdAt, createdBy]
@@ -1073,6 +1787,10 @@ components:
             schemaVersion: {type: integer, minimum: 1}
             normalizedContent: {type: object, additionalProperties: true}
             contentUnits: {type: array, items: {$ref: '#/components/schemas/ContentUnit'}}
+            changeReason: {type: string, nullable: true}
+            changedFieldKeys: {type: array, items: {type: string}}
+            affectedSectionKeys: {type: array, items: {type: string}}
+            removedCitationIds: {type: array, items: {type: string, format: uuid}}
     CreateManualRevisionRequest:
       type: object
       required: [reason, normalizedContent, expectedActiveRevisionId]

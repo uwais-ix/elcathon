@@ -93,6 +93,7 @@ test('Reviewer feedback creates comparable immutable candidates and explicit dec
 
   await page.goto(`/offers/${review.offer.id}/workspace`);
   await expect(page.getByRole('heading', { name: 'Request an AI revision' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Generate revision' })).toHaveCount(0);
   await page.getByRole('radio', { name: 'Replay' }).check();
   await page.getByLabel('Category').selectOption('ACCURACY');
   await page.getByLabel('Severity').selectOption('HIGH');
@@ -139,12 +140,15 @@ test('Reviewer feedback creates comparable immutable candidates and explicit dec
   expect(comparison.citationChanges.length).toBeGreaterThan(0);
   expect.soft(comparison.unsupportedDelta, 'comparison must expose an unsupported-unit delta').not.toBe(0);
   expect.soft(comparison.gateImpactChanges.length, 'comparison must expose projected gate changes').toBeGreaterThan(0);
-  await expect(page.getByRole('article').filter({ hasText: 'Content changes' }).locator('pre.json')).toBeVisible();
-  await expect(page.getByRole('article').filter({ hasText: 'Citation changes' }).locator('pre.json')).toBeVisible();
-  await expect.soft(page.getByRole('article').filter({ hasText: 'Support changes' }).locator('.metric'))
-    .not.toHaveText('0');
-  await expect.soft(page.getByRole('article').filter({ hasText: 'Gate impact changes' }).locator('pre.json'))
-    .toBeVisible();
+  const contentChanges = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Content changes' }) });
+  const citationChanges = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Citation changes' }) });
+  const supportChanges = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Support changes' }) });
+  const gateChanges = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Gate impact changes' }) });
+  await expect(contentChanges.getByRole('table')).toBeVisible();
+  await expect(citationChanges.getByRole('table')).toBeVisible();
+  await expect.soft(supportChanges).toContainText('+1');
+  await expect.soft(gateChanges.getByRole('table')).toBeVisible();
+  await expect(page.locator('pre')).toHaveCount(0);
 
   await page.getByLabel('Decision reason').fill('The grounded candidate resolves the review request.');
   await page.getByRole('button', { name: 'Promote candidate' }).click();
@@ -258,7 +262,7 @@ test('Failed feedback regeneration and stale candidates preserve the active base
   await page.goto(
     `/offers/${review.offer.id}/compare/${review.revision.id}/${candidateB.candidate.id}`,
   );
-  await expect(page.getByText(/candidate is stale/i)).toBeVisible();
+  await expect(page.locator('p.notice.warning').filter({ hasText: 'This candidate is stale' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Promote candidate' })).toBeDisabled();
   const stalePromotion = await reviewer.post(`/api/v1/revisions/${candidateB.candidate.id}/decisions`, {
     headers: commandHeaders('promote-stale'),

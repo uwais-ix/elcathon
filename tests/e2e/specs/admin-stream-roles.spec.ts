@@ -1,3 +1,6 @@
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { recordEvidence } from '../fixtures/evidence';
 import { actors } from '../fixtures/actors';
 import { expect, test } from '../fixtures/test';
@@ -10,42 +13,9 @@ import {
   type OfferRecord,
 } from '../fixtures/workflow';
 
-const policyVersionId = '10000000-0000-0000-0000-000000000011';
-const replayPackageVersionId = '10000000-0000-0000-0000-000000000012';
-const docxTemplateVersionId = '10000000-0000-0000-0000-000000000013';
-const xlsxTemplateVersionId = '10000000-0000-0000-0000-000000000014';
-
-const inputs = [
-  {
-    key: 'requirements',
-    name: 'Customer requirements',
-    required: true,
-    acceptedMediaTypes: ['text/plain', 'text/markdown'],
-    maxSizeBytes: 1_000_000,
-  },
-];
-const deliverables = [
-  { key: 'web_offer', kind: 'WEB_OFFER', required: true },
-  { key: 'offer_docx', kind: 'DOCX', required: true, templateVersionId: docxTemplateVersionId },
-  { key: 'pricing_xlsx', kind: 'XLSX', required: true, templateVersionId: xlsxTemplateVersionId },
-  { key: 'traceability_manifest', kind: 'TRACEABILITY_MANIFEST', required: true },
-];
-const gates = [
-  {
-    key: 'source_grounding',
-    name: 'Source grounding',
-    severity: 'BLOCKING',
-    ruleType: 'NO_UNSUPPORTED_CONTENT',
-    ruleConfig: {},
-  },
-  {
-    key: 'review_acknowledgement',
-    name: 'Review acknowledgement',
-    severity: 'ADVISORY',
-    ruleType: 'REVIEW_REQUIRED',
-    ruleConfig: {},
-  },
-];
+const templateFixtureRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../fixtures/templates');
+const docxTemplatePath = resolve(templateFixtureRoot, 'maintenance-offer-template.docx');
+const xlsxTemplatePath = resolve(templateFixtureRoot, 'maintenance-pricing-template.xlsx');
 
 test('Admin publishes, succeeds, retires, and preserves pinned offers and role history', async ({
   page,
@@ -53,7 +23,6 @@ test('Admin publishes, succeeds, retires, and preserves pinned offers and role h
   requestAs,
   asActor,
   switchActor,
-  diagnostics,
 }, testInfo) => {
   test.setTimeout(90_000);
   recordEvidence(testInfo, [
@@ -73,72 +42,129 @@ test('Admin publishes, succeeds, retires, and preserves pinned offers and role h
     'PW-RT-11-S',
     'PW-RT-12-S',
     'PW-RJ-ADMIN-001',
+    'PW-SS-SC-002',
   ]);
   await resetPlatform(request);
   await asActor(actors.admin);
   await page.goto('/admin/streams');
   await expect(page.getByRole('heading', { name: 'Manage streams' })).toBeVisible();
-  await expect(page.getByRole('table', { name: 'Administrative stream versions' })).toContainText(
-    'light_maintenance_response',
-  );
+  await expect(page.getByRole('region', { name: 'Stream registry filters' })).toBeVisible();
+  await expect(page.getByText('light_maintenance_response', { exact: true })).toBeVisible();
 
-  await page.getByLabel('Stream key').fill('facility_response');
-  await page.getByLabel('Name').fill('Facility response');
-  await page.getByLabel('Description').fill('A governed facilities maintenance response.');
-  await page.getByRole('button', { name: 'Create draft' }).click();
-  await expect(page.getByRole('heading', { name: 'Stream version' })).toBeVisible();
-  const v1Id = page.url().split('/').at(-1)!;
+  await page.getByRole('button', { name: 'Start blank' }).click();
+  const startDialog = page.getByRole('dialog', { name: 'Start a blank stream' });
+  await startDialog.getByLabel('Stream name').fill('Facility response');
+  await startDialog.getByLabel('Description').fill('A governed facilities maintenance response.');
+  await startDialog.getByRole('button', { name: 'Open guided studio' }).click();
+  await expect(page.getByRole('heading', { name: 'Stream Studio' })).toBeVisible();
+  await expect(page.locator('#main-content')).not.toContainText(/\b(?:JSON|UUID)\b/i);
+  const v1Id = new URL(page.url()).pathname.split('/').at(-1)!;
+  await expect(page.getByLabel('Stream name')).toHaveValue('Facility response');
+  await expect(page.getByLabel('Description')).toHaveValue('A governed facilities maintenance response.');
 
-  diagnostics.allowHttpFailure(/\/api\/v1\/admin\/stream-versions\/[^/]+\/publish$/, 422);
-  await page.getByRole('button', { name: 'Publish version' }).click();
-  const definitionAlert = page.getByRole('alert');
-  const expectedDefinitionViolations = [
-    ['generationPolicyVersionId', 'A valid generation policy version is required.'],
-    ['replayPackageVersionId', 'A valid replay package version is required.'],
-    ['inputs', 'At least one source input is required.'],
-    ['deliverables', 'At least one deliverable is required.'],
-    ['deliverables.DOCX', 'The DOCX deliverable is required for the first stream.'],
-    ['deliverables.TRACEABILITY_MANIFEST', 'The TRACEABILITY_MANIFEST deliverable is required for the first stream.'],
-    ['deliverables.WEB_OFFER', 'The WEB_OFFER deliverable is required for the first stream.'],
-    ['deliverables.XLSX', 'The XLSX deliverable is required for the first stream.'],
-    ['gates', 'At least one gate is required.'],
-  ] as const;
-  await expect(definitionAlert.getByRole('listitem')).toHaveCount(expectedDefinitionViolations.length);
-  const actualDefinitionViolations = (await definitionAlert.getByRole('listitem').allTextContents())
-    .map((text) => text.replace(/\s+/g, ' ').trim());
-  expect(actualDefinitionViolations).toEqual(
-    expectedDefinitionViolations.map(([field, message]) => `${field}: ${message}`),
-  );
-  const admin = requestAs(actors.admin);
-  const invalidDraft = await expectJson<Array<Record<string, unknown>>>(
-    await admin.get('/api/v1/admin/streams?status=DRAFT'),
-    200,
-  );
-  expect(invalidDraft.find((version) => version.id === v1Id)?.status).toBe('DRAFT');
+  const studioNavigation = page.getByRole('navigation', { name: 'Stream Studio steps' });
+  await studioNavigation.getByRole('button').filter({ hasText: 'Files Needed' }).click();
+  const filesStep = page.getByRole('region', { name: 'Files Needed' });
+  await expect(filesStep.getByRole('heading', { name: 'File requirement 1' })).toBeVisible();
+  await filesStep.getByLabel('Name').fill('Facility requirements');
+  await filesStep.getByLabel('Accepted file type').selectOption('DOCUMENTS');
+  await filesStep.getByLabel('Maximum size (MiB)').fill('1');
 
-  await page.getByLabel('Generation policy version ID').fill(policyVersionId);
-  await page.getByLabel('Replay package version ID').fill(replayPackageVersionId);
-  await page.getByLabel('Input definitions (JSON)').fill(JSON.stringify(inputs, null, 2));
-  await page.getByLabel('Deliverable definitions (JSON)').fill(JSON.stringify(deliverables, null, 2));
-  await page.getByLabel('Gate definitions (JSON)').fill(JSON.stringify(gates, null, 2));
+  await studioNavigation.getByRole('button').filter({ hasText: 'Checks' }).click();
+  const checksStep = page.getByRole('region', { name: 'Checks' });
+  await expect(checksStep.getByRole('heading', { name: 'Check 1' })).toBeVisible();
+  await checksStep.getByRole('button', { name: 'Add check' }).click();
+  const secondCheck = checksStep.locator('article.builder-row').filter({
+    has: page.getByRole('heading', { name: 'Check 2' }),
+  });
+  await secondCheck.getByLabel('Name').fill('Review acknowledgement');
+  await secondCheck.getByLabel('Name').press('Tab');
+  await secondCheck.getByLabel('What to check').selectOption('REVIEW_REQUIRED');
+  await secondCheck.getByLabel('Effect').selectOption('ADVISORY');
+
+  await studioNavigation.getByRole('button').filter({ hasText: 'AI & Runtime' }).click();
+  await expect(page.getByLabel('Use the default provider and model')).toBeChecked();
+  const runtimePreset = page.getByLabel('Approved preset');
+  await expect(runtimePreset).toHaveValue('spring-profile-default');
+  await expect(runtimePreset.locator('option:checked')).toContainText('Application default');
   await page.getByRole('button', { name: 'Save draft' }).click();
-  await page.getByRole('button', { name: 'Publish version' }).click();
+  await expect(page.locator('[data-save-state="saved"]')).toHaveText('Saved');
+
+  const admin = requestAs(actors.admin);
+  await studioNavigation.getByRole('button').filter({ hasText: 'Templates & Content' }).click();
+  const uploadForm = page.locator('form.upload-panel');
+  const docxUpload = page.waitForResponse((response) =>
+    response.request().method() === 'POST' && /\/templates$/.test(new URL(response.url()).pathname));
+  await uploadForm.getByLabel('Word or Excel template').setInputFiles(docxTemplatePath);
+  await uploadForm.getByLabel('Display name').fill('Facility response document');
+  await uploadForm.getByLabel('Purpose').selectOption('OUTPUT');
+  await uploadForm.getByRole('button', { name: 'Upload & analyze' }).click();
+  expect((await docxUpload).status()).toBe(201);
+  await expect(page.getByText('Facility response document', { exact: true })).toBeVisible();
+
+  const xlsxUpload = page.waitForResponse((response) =>
+    response.request().method() === 'POST' && /\/templates$/.test(new URL(response.url()).pathname));
+  await uploadForm.getByLabel('Word or Excel template').setInputFiles(xlsxTemplatePath);
+  await uploadForm.getByLabel('Display name').fill('Facility pricing workbook');
+  await uploadForm.getByLabel('Purpose').selectOption('OUTPUT');
+  await uploadForm.getByRole('button', { name: 'Upload & analyze' }).click();
+  expect((await xlsxUpload).status()).toBe(201);
+  await expect(page.getByText('Facility pricing workbook', { exact: true })).toBeVisible();
+
+  await studioNavigation.getByRole('button').filter({ hasText: 'Checks' }).click();
+  await page.getByLabel('Word document template').selectOption({ label: 'Facility response document' });
+  await page.getByLabel('Pricing workbook template').selectOption({ label: 'Facility pricing workbook' });
+  await studioNavigation.getByRole('button').filter({ hasText: 'Calculations & Links' }).click();
+  await page.getByRole('button', { name: 'Add link' }).click();
+  const firstTemplateLink = page.locator('[aria-label="Template field links"]')
+    .getByRole('article')
+    .filter({ has: page.getByRole('heading', { name: 'Template link 1' }) });
+  await expect(firstTemplateLink.getByLabel('Template for link 1').locator('option:checked'))
+    .toHaveText('Facility response document');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.locator('[data-save-state="saved"]')).toHaveText('Saved');
+
+  await studioNavigation.getByRole('button').filter({ hasText: 'Review' }).click();
+  await expect(page.locator('#main-content')).not.toContainText(/\b(?:JSON|UUID)\b/i);
+  await expect(page.getByText(
+    /All guided checks are complete\. Server validation passed for draft revision \d+ and this draft is ready to publish\./,
+  )).toBeVisible();
+  await page.getByRole('button', { name: 'Publish stream' }).click();
   await expect(page.getByText('PUBLISHED', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save draft' })).toHaveCount(0);
-  const definitionHash = page.getByText(/^[a-f0-9]{64}$/);
-  await expect(definitionHash).toBeVisible();
-  const publishedDefinitionHash = (await definitionHash.textContent())!.trim();
+
+  const publishedVersions = await expectJson<Array<Record<string, unknown>>>(
+    await admin.get('/api/v1/admin/streams?status=PUBLISHED'),
+    200,
+  );
+  const publishedV1 = publishedVersions.find((version) => version.id === v1Id)!;
+  expect(publishedV1).toMatchObject({
+    name: 'Facility response',
+    status: 'PUBLISHED',
+    schemaVersion: 2,
+    inputs: [expect.objectContaining({ name: 'Facility requirements', required: true })],
+    generationRuntime: expect.objectContaining({ presetKey: 'spring-profile-default' }),
+  });
+  const publishedDefinitionHash = String(publishedV1.definitionHash);
+  expect(publishedDefinitionHash).toMatch(/^[a-f0-9]{64}$/);
 
   const immutableMutation = await admin.put(`/api/v1/admin/stream-versions/${v1Id}`, {
     headers: commandHeaders('mutate-published-version'),
     data: {
       name: 'Illicit published mutation',
       description: 'This payload must never replace the published definition.',
-      generationPolicyVersionId: policyVersionId,
-      replayPackageVersionId,
-      inputs,
-      deliverables,
-      gates,
+      generationPolicyVersionId: publishedV1.generationPolicyVersionId,
+      replayPackageVersionId: publishedV1.replayPackageVersionId,
+      inputs: publishedV1.inputs,
+      deliverables: publishedV1.deliverables,
+      gates: publishedV1.gates,
+      expectedDraftRevision: publishedV1.draftRevision,
+      schemaVersion: publishedV1.schemaVersion,
+      canonicalFields: publishedV1.canonicalFields,
+      templateBindings: publishedV1.templateBindings,
+      calculations: publishedV1.calculations,
+      webView: publishedV1.webView,
+      generationRuntime: publishedV1.generationRuntime,
     },
   });
   const immutableProblem = await expectJson<Record<string, unknown>>(immutableMutation, 409);
@@ -155,30 +181,40 @@ test('Admin publishes, succeeds, retires, and preserves pinned offers and role h
   });
   await page.reload();
   await expect(page.getByText('PUBLISHED', { exact: true })).toBeVisible();
-  await expect(page.getByText(publishedDefinitionHash, { exact: true })).toBeVisible();
+  await expect(page.getByText('Published definitions are read-only. Duplicate this stream or create a new version to adapt it.')).toBeVisible();
 
   const pinnedOffer = await expectJson<OfferRecord>(await requestAs(actors.author).post('/api/v1/offers', {
     headers: commandHeaders('pinned-facility-offer'),
     data: { streamVersionId: v1Id, title: 'Pinned facility offer' },
   }), 201);
 
-  await page.getByRole('link', { name: 'Back to streams' }).click();
-  const publishedV1Row = page.getByRole('row').filter({ hasText: 'facility_response' }).filter({ hasText: 'Version 1' });
-  await publishedV1Row.getByRole('button', { name: 'Create successor' }).click();
-  await expect(page.getByRole('heading', { name: 'Stream version' })).toBeVisible();
-  const v2Id = page.url().split('/').at(-1)!;
+  await page.locator('#main-content').getByRole('link', { name: 'Streams' }).click();
+  let facilityGroup = page.locator('section.stream-group').filter({
+    has: page.getByText('facility_response', { exact: true }),
+  });
+  await facilityGroup.getByRole('button', { name: 'New version' }).click();
+  await expect(page.getByRole('heading', { name: 'Stream Studio' })).toBeVisible();
+  const v2Id = new URL(page.url()).pathname.split('/').at(-1)!;
   expect(v2Id).not.toBe(v1Id);
-  await expect(page.getByLabel('Name')).toHaveValue('Facility response');
-  await page.getByLabel('Name').fill('Facility response v2');
+  await expect(page.getByLabel('Stream name')).toHaveValue('Facility response');
+  await page.getByLabel('Stream name').fill('Facility response v2');
   await page.getByRole('button', { name: 'Save draft' }).click();
-  await page.getByRole('button', { name: 'Publish version' }).click();
+  await expect(page.locator('[data-save-state="saved"]')).toHaveText('Saved');
+  await page.getByRole('navigation', { name: 'Stream Studio steps' })
+    .getByRole('button').filter({ hasText: 'Review' }).click();
+  await page.getByRole('button', { name: 'Publish stream' }).click();
   await expect(page.getByText('PUBLISHED', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Back to streams' }).click();
+  await page.locator('#main-content').getByRole('link', { name: 'Streams' }).click();
 
-  await page.getByLabel('Retirement reason').fill('Version 2 supersedes this definition.');
-  const retireV1Row = page.getByRole('row').filter({ hasText: 'facility_response' }).filter({ hasText: 'Version 1' });
-  await retireV1Row.getByRole('button', { name: 'Retire' }).click();
-  await expect(retireV1Row.getByText('RETIRED', { exact: true })).toBeVisible();
+  facilityGroup = page.locator('section.stream-group').filter({
+    has: page.getByText('facility_response', { exact: true }),
+  });
+  await facilityGroup.getByRole('button', { name: 'Retire Facility response version 1' }).click();
+  const retireDialog = page.getByRole('dialog', { name: 'Retire stream version' });
+  await retireDialog.getByLabel('Retirement reason').fill('Version 2 supersedes this definition.');
+  await retireDialog.getByRole('button', { name: 'Retire version' }).click();
+  const retiredV1Row = facilityGroup.getByRole('row').filter({ hasText: 'Version 1' });
+  await expect(retiredV1Row.getByText('RETIRED', { exact: true })).toBeVisible();
 
   const retainedOffer = await expectJson<OfferRecord>(
     await requestAs(actors.author).get(`/api/v1/offers/${pinnedOffer.id}`),

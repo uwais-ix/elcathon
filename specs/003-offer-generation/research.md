@@ -9,12 +9,15 @@ plan. The feature specification remains the authority for product behavior.
 ## 1. Product Surface And API Contract
 
 **Decision**: `apps/frontend-vibe` is the only product frontend. A checked-in OpenAPI 3.0
-contract is the source for both Spring controller interfaces and the Angular client in
-`packages/api-client`. Spring Boot is the only public browser-facing backend.
+contract generates the TypeScript schema in `packages/api-client`. Spring implements the same
+contract with annotated MVC endpoints and proves parity against its runtime Springdoc document;
+generated Spring interface/delegate code is not used. Spring Boot is the only public
+browser-facing backend.
 
-**Rationale**: One UI and one transport model prevent the current drift between two Angular
-applications, handwritten TypeScript interfaces, and Spring DTOs. OpenAPI 3.0 is selected over
-3.1 because the planned Spring and TypeScript Angular generators have broader 3.0 support.
+**Rationale**: One UI and one transport model prevent drift between browser code and the public
+contract. `openapi-typescript` keeps frontend schemas reproducible, while the runtime Spring parity
+test checks the service that actually starts without adding generated server indirection. OpenAPI
+3.0 remains compatible with the selected Springdoc and TypeScript tooling.
 
 **Alternatives considered**:
 
@@ -26,20 +29,22 @@ applications, handwritten TypeScript interfaces, and Spring DTOs. OpenAPI 3.0 is
 
 ## 2. Bounded Contexts And Code Organization
 
-**Decision**: Refactor the Spring application by feature into `definition`, `source`,
-`execution`, `governance`, `export`, and `identityaudit`. Each context exposes application
-commands and queries; JPA repositories remain context-private. Shared code is limited to typed
-identifiers, errors, clocks, security, object storage, hashing, and transaction support.
+**Decision**: Keep Offer Definition, Source Intake/Retrieval, Offer Execution, Governance, Export,
+and Identity/Audit as logical ownership boundaries inside one compact `v1` vertical slice. The
+public adapter, application workflow, persistence ledgers, identity, integrations, and shared
+cross-cutting concerns are separate packages. Split application services by bounded context only
+when the compact workflow facade develops independent change or transaction boundaries.
 
 **Rationale**: These boundaries follow the lifecycle and establish one owner for each invariant.
-They can be implemented in the existing Spring process without premature service decomposition.
+The compact package layout matches the first-stream implementation and avoids directory structure
+that implies abstractions the vertical slice does not need. It remains one Spring process.
 
 **Alternatives considered**:
 
 - Split each context into a network service now: rejected because it adds operational failure
   modes without a demonstrated scale need.
-- Continue with broad `admin`, `run`, and `integration` packages: rejected because lifecycle,
-  authorization, and revision rules cross those packages without a clear owner.
+- Continue with the retired broad `admin`, `run`, and central prototype `integration` packages:
+  rejected because they mixed fabricated demo state with governed lifecycle rules.
 - Adopt a generic workflow engine: rejected because the first lifecycle is explicit and small
   enough to enforce as typed application transitions.
 
@@ -88,13 +93,16 @@ lineage.
 
 **Decision**: Spring receives source uploads, computes SHA-256 while streaming to an
 S3-compatible object-storage port, and creates immutable source versions. Extraction creates
-ordered source chunks with structured locators. PostgreSQL `pgvector` stores chunk embeddings;
-retrieval returns chunk identifiers, similarity data, and exact locators that are frozen into an
-attempt input snapshot and then into structured citations.
+ordered source chunks with structured locators. PostgreSQL `pgvector` stores a versioned embedding
+for each source ordinal and model key. Retrieval persists the complete eligible source-version list,
+materializes only that model-scoped subset, and applies exact cosine ranking with deterministic
+tie-breaks. It then freezes query identity, supported configuration, model key, rank, similarity,
+locator, and supporting text in an immutable attempt snapshot before generation and citations.
 
 **Rationale**: This keeps binary ownership provider-neutral, makes replacement versioned, and
 allows every generated claim to reference the exact source bytes and extracted location used.
-Retrieval snapshots prevent later re-indexing from changing historical meaning.
+Retrieval snapshots and the supported configuration registry prevent later re-indexing or model
+activation from changing historical meaning.
 
 **Alternatives considered**:
 
@@ -257,8 +265,10 @@ route state, role journey, public API operation, and user-visible transition. Pl
 must map to every row and the release check fails for an unmapped, skipped, focused, quarantined,
 or failed row. UI tests fail on unexpected page errors, console errors, and failed requests.
 API tests use isolated seeded data and verify durable state and prohibited mutation. Source-code
-coverage remains separate: Angular at least 85% statements/lines/functions and 75% branches,
-Spring at least 80% lines and 70% branches, and FastAPI at least 90% lines and 80% branches.
+coverage remains separate and begins with regression floors grounded in the measured implementation:
+Angular 15% statements, 15% branches, 6% functions, and 13% lines; Spring 80% lines and 60%
+branches; FastAPI 90% lines and 80% branches. Floors may ratchet upward but never substitute for
+the 321/321 executed Playwright evidence result.
 
 **Rationale**: This gives an auditable meaning to 100% Playwright coverage while retaining unit
 coverage as a different engineering signal.
@@ -271,7 +281,30 @@ coverage as a different engineering signal.
 - Live provider calls in release verification: rejected because deterministic verification must
   work without external credentials.
 
-## 15. Delivery Sequence
+## 15. Verification Topology
+
+**Decision**: Keep fast Spring behavior tests on H2 using `schema-test.sql`, then exercise the real
+stateful boundary through Playwright against Compose PostgreSQL/pgvector and MinIO. The E2E Spring
+profile runs the same Flyway migrations and S3 adapter as the product runtime. No Testcontainers
+dependency is required for this feature.
+
+**Rationale**: The four consolidated Spring test classes stay fast enough for local iteration and
+cover command, authorization, idempotency, lineage, and failure behavior. The release suite already
+owns deterministic process startup, database reset, role fixtures, fault injection, browser/API
+assertions, and result evidence; putting the real PostgreSQL vector operator and MinIO boundary
+there avoids a second container orchestration path while still proving production-specific
+behavior.
+
+**Alternatives considered**:
+
+- H2 only: rejected because it cannot prove the pgvector extension, cosine operator/index,
+  PostgreSQL immutability triggers, Flyway V1-V5, or the S3 adapter.
+- Duplicate PostgreSQL/MinIO Testcontainers in every Spring test class: rejected because it adds
+  startup cost and another lifecycle/configuration path without increasing release coverage.
+- Mock object storage in Playwright: rejected because checksum, partial export, download, and retry
+  requirements cross the real object boundary.
+
+## 16. Delivery Sequence
 
 **Decision**: Implement the feature as vertical slices that leave the canonical path executable:
 

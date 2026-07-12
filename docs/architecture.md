@@ -2,9 +2,11 @@
 
 ## Document Status
 
-This document describes the approved target architecture for
-`003-offer-generation`. It is not a statement that the current prototype already
-implements the target. The migration gaps and phases below are part of the architecture.
+This document describes the verified architecture on feature branch `004-stream-studio` as of
+2026-07-11. The branch adds the guided Stream Studio, immutable AI configuration proposals, safe
+profile-derived runtime presets, typed web views, and the offer dashboard. The complete root release
+gate passed with 101/101 Playwright tests and all 418 behavioral evidence IDs executed by their
+passing owners.
 
 The first supported stream is:
 
@@ -17,7 +19,7 @@ required deliverables: reviewed web offer, DOCX, XLSX, traceability manifest
 The web offer is the primary authoring and review representation. DOCX, XLSX, and the
 manifest are final outputs produced from one approved web-offer revision.
 
-## Target System Context
+## System Context
 
 ```mermaid
 flowchart LR
@@ -27,7 +29,7 @@ flowchart LR
 
   subgraph Spring[Spring Boot Offer Engine]
     Definition[Offer Definition]
-    Intake[Source Intake and Retrieval]
+    Intake[Source Intake and Retrieval<br/>immutable snapshots]
     Execution[Offer Execution]
     Governance[Governance]
     Learning[Governed Learning]
@@ -85,6 +87,9 @@ source of truth.
 - Draft, validation, publication, successor, retirement, and immutable `StreamVersion`.
 - Versioned source requirements, generation/citation policies, gate definitions,
   deliverable definitions, prompt/skill references, and template references.
+- Guided typed configuration compiled into a schema-versioned payload rather than edited as JSON.
+- Immutable Office-template analysis, canonical fields, mappings, calculations, web views, and
+  configuration-assistant proposals.
 
 ### Source Intake And Retrieval
 
@@ -142,7 +147,9 @@ current-state pointers.
 StreamVersion
   -> Offer
      -> SourceVersion(s)
+        -> SourceChunk(s)
      -> GenerationAttempt
+        -> RetrievalSnapshot -> ranked SourceChunk(s)
         -> OfferRevision
            -> ContentUnit -> Citation -> SourceVersion locator
            -> Feedback -> GenerationAttempt -> CandidateRevision
@@ -153,10 +160,45 @@ StreamVersion
 Every mutation/failure/decision -> AuditEvent
 ```
 
-Published definitions and historical evidence are immutable. Retrying creates another
-attempt. Revising creates another revision. Replacing a source creates another source
-version. Promotion changes the current pointer through an audited, concurrency-checked
-transition; it does not rewrite prior records.
+Published definitions and historical evidence are immutable. Retrying creates another attempt.
+Revising creates another revision. Replacing a source creates another source version. Promotion
+changes the current pointer through an audited, concurrency-checked transition; it does not rewrite
+prior records. Generation admission, state transitions, and per-offer revision-number allocation
+serialize on the offer row so concurrent commands cannot create duplicate initial work or collide.
+Source admission and readiness use the same lock. Command receipts serialize per actor, and every
+async lane must win a persisted row claim before calling storage, AI, gates, or the renderer.
+
+### Retrieval Snapshot Contract
+
+Source processing extracts ordered chunks with exact source-version identity, typed locators,
+supporting text, content hashes, and a versioned embedding-model key. PostgreSQL stores one immutable
+chunk row per source ordinal and model key. The current deterministic replay/evidence index uses
+normalized 64-dimensional hashed embeddings; a later semantic model must write new chunk and snapshot
+rows rather than reinterpret history.
+
+Before any LIVE or REPLAY invocation, Spring freezes the complete sorted set of current successful
+source-version IDs. `EXACT_SOURCE_SCOPE` materializes only chunks for that set and the active model,
+then applies exact cosine ordering with deterministic tie-breaks. It persists one immutable retrieval
+snapshot containing that eligible set, its recomputable input hash, the query hash, model key, supported
+algorithm configuration, ordered snapshot-item and chunk IDs, ranks, similarities, locators, and text.
+The integrity hash covers the pinned generation policy, eligible inputs, configuration, and ranked
+evidence while excluding only snapshot-scoped item IDs. Generation consumes the guarded snapshot FK
+and cross-checks the attempt projection before constructing citations. Re-indexing, replacement, or a
+model upgrade therefore cannot change earlier evidence.
+
+Flyway V5 owns the source-chunk, retrieval-snapshot, and snapshot-item tables, offer-scoped composite
+foreign keys, immutability guards, the post-V5 attempt snapshot guard, and pgvector cosine index. The
+current exact mode does not depend on approximate HNSW results; that index is reserved for a future,
+separately versioned search mode. V5 does not fabricate snapshots for
+pre-V5 attempts because the old rows do not contain enough ranked evidence; those rows remain visibly
+`not recorded`. H2 supplies a deterministic in-process cosine fallback only for fast
+Spring tests. Release E2E runs Flyway and the native vector operator against Compose PostgreSQL with
+pgvector. Upgrades must follow `docs/v5-retrieval-upgrade.md`; V5 refuses to apply while any pre-V5
+generation attempt is `PENDING` or `RUNNING`.
+
+Domain/provider failures are recorded in the completing transaction. A SQL persistence failure rolls
+that transaction back; the worker then records a typed terminal failure and restores offer state in a
+fresh transaction, preventing an attempt from being stranded in `PROCESSING` or `RUNNING`.
 
 ## Governed Lifecycle
 
@@ -183,14 +225,69 @@ Admin authority does not bypass review, blocking gates, or approval.
 
 `LIVE` and `REPLAY` are explicit attempt modes:
 
-- `LIVE` calls the configured Spring AI provider. Provider or validation failure records a
-  failed live attempt and produces no successful revision.
+- `LIVE` calls the configured live-provider adapter. The boundary requires nonblank provider, model,
+  and content plus nonnegative usage counts. Provider or validation failure records a typed failed
+  live attempt and produces no successful revision.
 - `REPLAY` reads an integrity-checked, versioned package and makes no live model call.
   Identical versions and inputs produce identical normalized output and trace identifiers.
 - Neither mode silently changes to the other.
 - Each attempt retains mode, provider/model where applicable, prompt/skill/replay versions,
   stream and input identifiers, timing, usage metadata, citations, output identity, status,
   and failure detail.
+
+Schema-two LIVE generation returns typed canonical `fields` plus an optional `evidence` map from each
+field key to retrieved `sourceChunkId` values. Spring accepts a `DIRECT` citation only when the ID is
+present in that attempt's frozen retrieval snapshot and belongs to supported source content. A value
+with missing, malformed, or foreign evidence remains visible but is marked unsupported, receives no
+citation, and blocks governance. Merely placing source text in a prompt never establishes support.
+
+## Guided Stream Configuration
+
+The Stream Studio is a bounded capability inside Spring, not a second orchestration system. An Admin
+works through overview, required files, templates and content, calculations and links, checks, AI
+runtime, and review. Angular sends typed configuration through the generated client; Spring validates
+and compiles the draft payload. The published payload remains the immutable definition consumed by
+offer execution.
+
+```text
+Office template region
+  <-> canonical field
+      -> allowlisted calculation
+      -> web section
+      -> generated content and review
+      -> DOCX/XLSX template binding
+```
+
+Template bytes are hash-addressed in object storage and template metadata, extracted regions,
+formulas, warnings, and analyzer version are immutable ledger evidence. The Office analyzer reads
+supported structures but never executes macros or arbitrary formula code. Duplication creates a new
+draft with derivation provenance and reuses immutable template references; later edits and publication
+are independent.
+
+AI-assisted configuration uses the same explicit `LIVE` or `REPLAY` distinction as offer generation.
+The attempt is pinned to one draft revision, template hashes, prompt/generator versions, and a resolved
+runtime snapshot. Success creates an immutable proposal, not a mutation. An Admin applies selected
+proposal groups with optimistic concurrency or dismisses them with a recorded reason.
+
+The default runtime comes from the active Spring profile. The public catalog contains only preset key,
+label, provider, concrete model, and allowlisted tuning values. Provider URLs, credentials, tokens, and
+other secrets never enter the browser contract. Publication pins the resolved runtime version and
+configuration hash so later profile changes cannot reinterpret an existing stream.
+
+The offer dashboard is a computed projection over the existing ledger. It summarizes source readiness,
+revisions, feedback, gates, approval, exports, trace activity, available web views, and the current
+actor's next legal action. It does not introduce states or bypass the governed lifecycle.
+Gate and approval summaries are scoped to the offer's active revision; historical evidence cannot make
+a successor revision appear ready. Review links target an existing immutable revision and stay hidden
+until one exists.
+
+Manual correction is also server-authoritative. For schema-two revisions Spring accepts the complete
+normalized document for optimistic concurrency, derives the allowed scalar canonical-field changes,
+rejects structure, metadata, calculated-field, type, unknown-field, and no-op edits, then rebuilds the
+configured section projection. Dependent calculations are recomputed, citations for affected sections
+are removed, unaffected evidence is preserved, and reason, changed fields, affected sections, removed
+citation IDs, parent revision, and before/after hashes remain traceable. Schema-one revisions retain the
+legacy compatibility path.
 
 ## Export Contract
 
@@ -205,8 +302,11 @@ historical evidence but is never presented as complete. A retry creates a new at
 
 ## Contract And Interface Policy
 
-- Spring OpenAPI is the public HTTP contract.
-- `packages/api-client` is generated from that contract and consumed by the canonical UI.
+- `specs/003-offer-generation/contracts/public-api.yaml` is the canonical public HTTP contract.
+- `packages/api-client/src/schema.ts` is generated with `openapi-typescript`; its typed Fetch client
+  is consumed by the canonical UI.
+- Spring uses annotated MVC endpoints rather than generated server interfaces. A runtime Springdoc
+  test requires exactly the canonical 50 operation IDs and rejects retired controller routes.
 - The Spring-to-FastAPI render contract is versioned and contract-tested independently.
 - Errors use stable codes and actionable details; missing resources and invalid routes are
   not reported as generic server failures.
@@ -218,45 +318,56 @@ historical evidence but is never presented as complete. A retry creates a new at
 
 Playwright provides release evidence for every acceptance obligation, active route, role
 journey, public API operation, governed transition, failure branch, and fixed frontend
-regression. The target is 100 percent mapped behavioral coverage, not 100 percent source
-line coverage. No skipped, focused, quarantined, or unexpectedly pending test contributes
-to release evidence.
+regression. The expanded release criterion is 418/418 mapped and executed behavioral evidence IDs, not 100
+percent source line coverage. No skipped, focused, quarantined, unmapped, or unexpectedly pending
+test contributes to release evidence.
 
 Backend, renderer, contract, and component tests remain required below the browser layer.
-See ADR-0019 and the feature evidence matrix for the complete definition.
+Their initial regression floors are Angular 15% statements, 15% branches, 6% functions, and 13%
+lines; Spring 80% lines and 60% branches; and renderer 90% lines and 80% branches. These metrics are
+reported separately and only ratchet upward. See ADR-0019 and the feature evidence matrix for the
+complete definition.
 
-## Current Prototype Gaps
+## Implemented Layout
 
-As of 2026-07-10, the checked-in prototype has meaningful scaffolding but is not the target
-offer generator.
+The business contexts above are logical ownership boundaries. The first vertical slice uses a
+compact implementation rather than a directory per domain concept:
 
-| Area | Current gap | Target disposition |
+| Path | Current responsibility |
+| --- | --- |
+| `v1/api/PublicOfferApiController.java`, `StreamAdministrationController.java` | Thin adapters for the canonical 50 public operations |
+| `v1/application/OfferWorkflowService.java` | Commands, queries, state transitions, feedback, gates, approval, export, and trace assembly |
+| `v1/application/StreamStudioService.java` | Transactional draft/template/proposal/decision orchestration and offer-dashboard projection |
+| `v1/application/StreamConfigurationAssistant.java` | Replay/live proposal synthesis, prompt parsing, and untrusted generated-configuration validation |
+| `v1/application/StreamDefinitionValidator.java` | Shared grouped validation for draft checks and immutable publication |
+| `v1/application/StreamStudioWorker.java` | Persisted configuration-proposal execution and terminal failure handling |
+| `v1/application/WorkflowWorker.java` | Persisted asynchronous source, generation, gate, and export completion |
+| `v1/application/AuditService.java` | Append-only correlated and hash-linked audit evidence |
+| `v1/persistence/LedgerRepository.java` | Governed relational records, receipts, and current projections |
+| `v1/persistence/RetrievalLedger.java` | Chunk embeddings, cosine retrieval, immutable snapshots, and diagnostics |
+| `v1/integration/**` | Source extractors, live provider, renderer, and object-store ports/adapters |
+| `frontend-vibe/src/app/pages/**` | Sixteen standalone route pages for Author, Reviewer, Approver, and Admin workflows |
+| `packages/api-client` | TypeScript schema generated from the canonical YAML plus typed Fetch transport |
+
+The compact workflow service is acceptable for the first stream because the lifecycle shares one
+transaction boundary. Extract a bounded-context service only when its independent change cadence or
+transaction rules justify the additional abstraction.
+
+## Implementation And Release Status
+
+| Area | Feature-branch state | Verification result |
 | --- | --- | --- |
-| Product UI | Two Angular apps with divergent DTOs and behavior | Consolidate on `frontend-vibe`; retire `frontend-crafted` |
-| API client | Frontends maintain local transport shapes | Generate and enforce `packages/api-client` |
-| Workflow data | Runs and artifacts do not form a reconstructable revision ledger | Add immutable version, attempt, revision, citation, decision, and asset records |
-| AI | Fixture output can silently replace live failure | Add explicit `LIVE`/`REPLAY`; remove fallback |
-| Feedback | Ratings and suggestions do not create governed candidates | Regenerate, compare, explicitly promote or reject |
-| Governance | Prototype roles and pending gates do not enforce the lifecycle | Enforce four roles, transitions, gates, and separation of duties server-side |
-| Export | Spring/FastAPI contracts diverge and fallback metadata can look successful | Use the versioned deterministic contract and fail honestly |
-| Traceability UI | Prototype graph/flow/viewer screens can show local or fabricated data | Remove or rebuild only against authoritative records |
-| Runtime | Compose and CORS still include the crafted app and optional Neo4j | Remove them from the active topology after migration |
-| Browser tests | Smoke coverage is duplicated across two projects and misses most behavior | Implement ADR-0019 evidence against one frontend |
+| Product UI | One `frontend-vibe`; crafted, graph, flow, blueprint, training, and fabricated viewer code removed | Desktop/mobile inspection and Chromium diagnostics PASS |
+| Contracts | Canonical public/render YAML, generated TypeScript schema, 50-operation Spring runtime parity | Drift, OpenAPI validation, and client check PASS |
+| Persistence | Relational revision ledger plus pgvector chunk/snapshot schema | Flyway/PostgreSQL/pgvector integration PASS |
+| AI and feedback | Explicit LIVE/REPLAY, no fallback, immutable candidate compare/promote/reject | 100-replay, LIVE failure, and proposal evidence PASS |
+| Governance | Four roles, legal transitions, gates, acknowledgements, approval separation | Role and transition evidence PASS |
+| Export | Approved-revision DOCX/XLSX/manifest with checksums, partial failure, and retry | Renderer, storage, integrity, and download evidence PASS |
+| Traceability | Revision, source, retrieval, feedback, gate, approval, export, and audit lineage | Manifest, citation, manual-revision, and trace evidence PASS |
+| Runtime | PostgreSQL/pgvector, MinIO, Spring, renderer, one Angular app; no Neo4j | Compose validation and service health PASS |
+| Stream Studio | Typed drafts, immutable templates/proposals, safe runtimes, duplication, web views, dashboard, and contextual help | Spring, Angular, browser, API, and visual evidence PASS |
+| Browser evidence | Static validator owns 418 unique IDs across routes, operations, roles, transitions, requirements, scenarios, and success criteria | Executed validator: 418/418 PASS |
 
-## Migration Phases
-
-1. **Freeze contracts and evidence**: complete the feature plan, data model, OpenAPI/render
-   contracts, state-transition table, and requirement-to-test matrix.
-2. **Consolidate the product surface**: stabilize `frontend-vibe`, generate its API client,
-   migrate useful presentation, remove fabricated routes, then retire `frontend-crafted`.
-3. **Build the ledger and execution path**: add stream/source versions, attempts, revisions,
-   citations, explicit modes, persistence, and idempotent asynchronous status.
-4. **Add governed feedback and approval**: implement comparison, promotion/rejection, gates,
-   four-role authorization, separation of duties, and append-only audit evidence.
-5. **Complete deterministic export**: align Spring/FastAPI contracts and produce the DOCX,
-   XLSX, and traceability manifest from the approved revision.
-6. **Prove and remove**: run complete Playwright evidence, contract/integration tests, remove
-   deprecated frontend/runtime paths, and refresh GitNexus before release.
-
-Each phase must keep current gaps visible. Documentation may describe a target capability
-as implemented only after its automated evidence passes.
+Retirement details are recorded in
+`specs/003-offer-generation/retirement-inventory.md`. The verified feature evidence and residual
+deployment/platform risks are recorded in `specs/004-ai-stream-studio/verification.md`.

@@ -1,4 +1,3 @@
-import { JsonPipe } from '@angular/common';
 import type { OnInit} from '@angular/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -9,7 +8,9 @@ import type { components } from '@elcathon/api-client';
 import type { ApiFailure} from '../core/api.service';
 import { ApiService } from '../core/api.service';
 import { AsyncResource } from '../core/async-resource';
+import { OfferNavigationComponent } from '../shared/offer-navigation.component';
 import { PageFeedbackComponent } from '../shared/page-feedback.component';
+import { StructuredContentComponent } from '../shared/structured-content.component';
 
 type Offer = components['schemas']['Offer'];
 type RevisionComparison = components['schemas']['RevisionComparison'];
@@ -18,7 +19,7 @@ interface CompareData { offer: Offer; comparison: RevisionComparison }
 
 @Component({
   standalone: true,
-  imports: [JsonPipe, ReactiveFormsModule, RouterLink, PageFeedbackComponent],
+  imports: [ReactiveFormsModule, RouterLink, OfferNavigationComponent, PageFeedbackComponent, StructuredContentComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -29,6 +30,8 @@ interface CompareData { offer: Offer; comparison: RevisionComparison }
         </div>
         <a class="button secondary" [routerLink]="['/offers', offerId, 'workspace']">Workspace</a>
       </header>
+
+      <app-offer-navigation [offerId]="offerId" />
 
       <app-page-feedback
         [loading]="resource.loading()"
@@ -57,13 +60,13 @@ interface CompareData { offer: Offer; comparison: RevisionComparison }
           <article class="panel">
             <h2>Content changes</h2>
             @if (data.comparison.contentChanges.length) {
-              <pre class="json">{{ data.comparison.contentChanges | json }}</pre>
+              <app-structured-content [value]="data.comparison.contentChanges" />
             } @else { <p class="muted">No material content changes.</p> }
           </article>
           <article class="panel">
             <h2>Citation changes</h2>
             @if (data.comparison.citationChanges.length) {
-              <pre class="json">{{ data.comparison.citationChanges | json }}</pre>
+              <app-structured-content [value]="data.comparison.citationChanges" />
             } @else { <p class="muted">No citation changes.</p> }
           </article>
           <article class="panel">
@@ -74,7 +77,7 @@ interface CompareData { offer: Offer; comparison: RevisionComparison }
           <article class="panel">
             <h2>Gate impact changes</h2>
             @if (data.comparison.gateImpactChanges.length) {
-              <pre class="json">{{ data.comparison.gateImpactChanges | json }}</pre>
+              <app-structured-content [value]="data.comparison.gateImpactChanges" />
             } @else { <p class="muted">No projected gate impact changes.</p> }
           </article>
         </section>

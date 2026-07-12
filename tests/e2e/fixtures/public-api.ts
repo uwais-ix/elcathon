@@ -151,7 +151,7 @@ export function findByField(
   return found!;
 }
 
-export function streamDefinition(name: string): JsonRecord {
+export function streamDefinition(name: string, expectedDraftRevision: number): JsonRecord {
   return {
     name,
     description: 'Deterministic public API contract stream',
@@ -196,5 +196,6 @@ export function streamDefinition(name: string): JsonRecord {
         ruleConfig: {},
       },
     ],
+    expectedDraftRevision,
   };
 }

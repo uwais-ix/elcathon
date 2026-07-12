@@ -9,6 +9,7 @@ import type { ApiFailure} from '../core/api.service';
 import { ApiService } from '../core/api.service';
 import { AsyncResource } from '../core/async-resource';
 import { AuthStore } from '../core/auth.store';
+import { OfferNavigationComponent } from '../shared/offer-navigation.component';
 import { PageFeedbackComponent } from '../shared/page-feedback.component';
 import { StatusBadgeComponent } from '../shared/status-badge.component';
 
@@ -20,7 +21,7 @@ interface ExportData { offer: Offer; approvals: ApprovalDecision[]; attempts: Ex
 
 @Component({
   standalone: true,
-  imports: [DatePipe, RouterLink, PageFeedbackComponent, StatusBadgeComponent],
+  imports: [DatePipe, RouterLink, OfferNavigationComponent, PageFeedbackComponent, StatusBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -34,6 +35,8 @@ interface ExportData { offer: Offer; approvals: ApprovalDecision[]; attempts: Ex
           <a class="button secondary" [routerLink]="['/offers', offerId, 'trace']">Trace</a>
         </div>
       </header>
+
+      <app-offer-navigation [offerId]="offerId" />
 
       <app-page-feedback
         [loading]="resource.loading()"

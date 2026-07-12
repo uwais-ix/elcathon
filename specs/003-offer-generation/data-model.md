@@ -1,8 +1,42 @@
 # Data Model: Traceable Offer Generation
 
 **Feature**: `003-offer-generation`
-**Date**: 2026-07-10
+**Date**: 2026-07-11
 **Authoritative store**: PostgreSQL 16 with pgvector
+**Artifact status**: Logical domain model with the implemented V4/V5 physical mapping below
+
+## Implemented Physical Mapping
+
+The entity sections in this document define the normalized domain concepts and invariants. The
+first vertical slice deliberately keeps one transactional Spring ledger and does not create a table
+for every logical child. Flyway V4/V5 are authoritative for physical names and columns:
+
+| Logical evidence | Implemented storage |
+| --- | --- |
+| User and role assignment | `og_users`, `og_role_assignments` |
+| Stream version, inputs, deliverables, gates, and pinned policy/template/package IDs | Ownership/status/hash columns plus the versioned `og_stream_versions.payload` document |
+| Offer current-state projection | `og_offers` |
+| Source resource/version, extraction status, object key, and extracted chunk projection | `og_source_versions`; immutable bytes in S3-compatible storage |
+| Embedded source chunk and vector | `og_source_chunks` with `vector(64)`, model key, hash, locator/text payload, and HNSW cosine index |
+| Retrieval query and frozen ordered result | `og_retrieval_snapshots`, `og_retrieval_snapshot_items` |
+| Generation attempt and pinned feedback/configuration evidence | `og_generation_attempts` columns plus its versioned payload |
+| Revision, normalized content, content units, and citations | `og_revisions` columns plus its versioned payload |
+| Feedback and promote/reject decision | `og_feedback`, `og_revision_decisions` |
+| Gate attempt, results, and acknowledgement | `og_gate_attempts`, `og_gate_results`, `og_gate_acknowledgements` |
+| Approval | `og_approval_decisions` |
+| Export attempt, assets, and traceability manifest | `og_export_attempts`, `og_export_assets`; immutable bytes in S3-compatible storage |
+| Idempotency and audit chain | `og_command_receipts`, `og_audit_chain`, `og_audit_events` |
+
+Logical concepts such as `domains`, separate definition-version tables, source-processing attempts,
+content units, citations, and generation-attempt feedback links are therefore payload-owned in this
+slice, not missing joins that callers may query directly. The public contract and application
+validate those documents before persistence. Extract a separate table only when independent query,
+retention, or transaction requirements justify it.
+
+V5 adds `retrieval_snapshot_id` as nullable at the database boundary so an existing V4 ledger can
+migrate without rewriting history. The V5 application contract requires it for every newly created
+generation attempt. Historical generation always consumes the referenced immutable snapshot and
+never repeats retrieval.
 
 ## Model Principles
 
@@ -215,7 +249,7 @@ The following tables use common fields `id`, stable `key`, positive `version_num
 | `title` | varchar(300) | Required |
 | `state` | enum | Current-state projection |
 | `active_revision_id` | UUID | Nullable FK to a revision in this offer |
-| `lock_version` | bigint | Optimistic concurrency |
+| `lock_version` | bigint | Audited coordination version; mutations also lock the offer row |
 | `created_at`, `created_by` | timestamptz, UUID | Required |
 | `updated_at` | timestamptz | Projection update time |
 
@@ -228,16 +262,17 @@ decisions in the same transaction.
 |-------|------|-------|
 | `id` | UUID | Primary key |
 | `actor_id` | UUID | Authenticated actor |
-| `aggregate_type`, `aggregate_id` | varchar, UUID | Command target |
-| `command_type` | varchar(100) | Stable command name |
 | `idempotency_key` | varchar(200) | Caller supplied |
+| `operation` | varchar(100) | Stable command name |
 | `request_hash` | char(64) | Canonical command hash |
-| `result_type`, `result_id` | varchar, UUID | Created or returned resource |
-| `http_status` | integer | Original status |
-| `created_at`, `expires_at` | timestamptz | Required |
+| `response_status` | integer | Original status |
+| `response_payload` | text containing canonical JSON | Original command response |
+| `correlation_id` | UUID | Original command correlation |
+| `created_at` | timestamptz | Required |
 
-Unique constraint: `(actor_id, aggregate_type, aggregate_id, command_type, idempotency_key)`.
-Reuse with a different request hash returns a conflict and performs no mutation.
+Unique constraint: `(actor_id, idempotency_key)`. The transaction locks the actor row before receipt
+lookup/command execution. Concurrent identical requests therefore return the first response; reuse
+with a different operation or request hash returns a conflict and performs no mutation.
 
 ### `retrieval_snapshots`
 
@@ -245,14 +280,31 @@ Reuse with a different request hash returns a conflict and performs no mutation.
 |-------|------|-------|
 | `id` | UUID | Primary key |
 | `offer_id` | UUID | FK `offers.id` |
-| `policy_version_id` | UUID | FK generation policy |
+| `generation_policy_version_id` | UUID | Pinned generation-policy identifier |
 | `query_hash` | char(64) | Hash of canonical queries |
-| `input_hash` | char(64) | Hash of eligible source versions |
-| `snapshot_hash` | char(64) | Hash of ordered results |
+| `input_hash` | char(64) | Recomputed hash of the complete sorted eligible source-version list |
+| `snapshot_hash` | char(64) | Hash of policy ID, query/input hashes, fixed retrieval configuration, and ordered evidence |
+| `embedding_model_key` | varchar(200) | Exact embedding implementation used |
+| `payload` | text containing canonical JSON | Eligible source IDs, query/model/supported configuration, and ranked item evidence returned by the API |
 | `created_at` | timestamptz | Required |
 
-`retrieval_snapshot_items` link ordered `source_chunk_id` values and persist query key, rank,
-similarity score, and selection reason. Historical generation reads these rows, not a new search.
+### `retrieval_snapshot_items`
+
+| Field | Type | Rules |
+|-------|------|-------|
+| `id` | UUID | Primary key |
+| `offer_id` | UUID | Composite FK keeps the item, snapshot, and chunk in one offer |
+| `retrieval_snapshot_id` | UUID | FK `retrieval_snapshots.id`; unique with rank and chunk |
+| `source_chunk_id` | UUID | FK `source_chunks.id` |
+| `rank` | integer | Positive, stable order within the snapshot |
+| `similarity` | double precision | Cosine similarity in `[-1, 1]` |
+| `payload` | text containing canonical JSON | Source version/hash, locator, excerpt, text, chunk hash, and selection reason |
+| `created_at` | timestamptz | Required |
+
+Each item has its own snapshot-scoped `id`; `source_chunk_id` remains the evidence identity. The item
+ID is excluded from `snapshot_hash`, so identical retrieval evidence has the same hash across distinct
+attempts. Historical generation reconstructs and validates these rows against immutable source chunks
+before use; it does not run a new search.
 
 ### `generation_attempts`
 
@@ -265,7 +317,7 @@ similarity score, and selection reason. Historical generation reads these rows, 
 | `status` | enum | Pending through terminal result |
 | `generation_policy_version_id` | UUID | Required FK |
 | `prompt_version_id`, `skill_version_id` | UUID | Redundant pinned FKs for direct trace |
-| `retrieval_snapshot_id` | UUID | Required FK |
+| `retrieval_snapshot_id` | UUID | Required and immutable for post-V5 inserts; nullable only on truthful pre-V5 legacy rows |
 | `replay_package_version_id` | UUID | Required only for replay |
 | `provider_key`, `model_key` | varchar | Required only for live |
 | `provider_parameters` | jsonb | Canonical parameters used |
@@ -280,6 +332,16 @@ similarity score, and selection reason. Historical generation reads these rows, 
 
 Check constraints enforce mode-specific fields and terminal metadata. A unique provider request ID
 prevents duplicate successful live completion where the provider supports it.
+
+V5 deliberately does not synthesize retrieval evidence for older attempts from mutable current
+sources. A database trigger rejects a missing snapshot on every new attempt, later FK changes, or a
+JSON projection that differs from the immutable snapshot row. Reads re-project that row as canonical
+evidence. The public contract and workspace render an explicit legacy `not recorded` state for rows
+that predate the snapshot ledger.
+
+Workers claim `PENDING` attempts through a locked transition before external work; only the claimant
+may invoke a provider. A SQL failure rolls back completion and a `REQUIRES_NEW` recovery transaction
+records a terminal typed failure instead of leaving the attempt `RUNNING`.
 
 `generation_attempt_feedback` links one attempt to one or more immutable feedback requests in a
 stable order.
@@ -444,17 +506,19 @@ Only one successful current extraction is selected by an immutable selection dec
 | Field | Type | Rules |
 |-------|------|-------|
 | `id` | UUID | Primary key |
+| `offer_id` | UUID | FK `offers.id`; narrows ownership and diagnostics |
 | `source_version_id` | UUID | FK `source_versions.id` |
-| `processing_attempt_id` | UUID | FK successful attempt |
-| `ordinal` | integer | Unique within attempt |
-| `content` | text | Normalized extracted text |
-| `content_hash` | char(64) | Required |
-| `locator` | jsonb | Structured exact location |
-| `embedding_model_key` | varchar(200) | Required when embedded |
-| `embedding` | vector | pgvector column; nullable until indexed |
+| `ordinal` | integer | Unique within source version |
+| `chunk_hash` | char(64) | SHA-256 of normalized chunk text |
+| `embedding_model_key` | varchar(200) | Required and versioned |
+| `embedding` | vector(64) | Required pgvector value |
+| `payload` | text containing canonical JSON | Text, locator, source hash, ownership, and model evidence |
+| `created_at` | timestamptz | Required |
 
-Indexes include source/version order and an appropriate pgvector cosine index once representative
-corpus size supports it. Exact metadata filters are applied before semantic ranking.
+Uniqueness is `(source_version_id, ordinal, embedding_model_key)`, and composite foreign keys require
+the chunk and source version to share `offer_id`. Indexes include source/version/model order, offer
+ownership, and an HNSW `vector_cosine_ops` index reserved for a future approximate configuration.
+`EXACT_SOURCE_SCOPE` materializes eligible source-version/model rows before exact semantic ranking.
 
 ## Governance Context
 
@@ -506,8 +570,8 @@ actor, time, and correlation ID. Blocking failures cannot be acknowledged into e
 
 Before insert, the application verifies active revision, gate eligibility, role, and that
 `decided_by` differs from the revision author and every actor who promoted that revision. A
-database transaction holds the offer optimistic lock so concurrent promotion invalidates the
-approval command.
+database transaction locks the offer row and checks its lock version so concurrent promotion
+invalidates the approval command.
 
 ## Export Context
 

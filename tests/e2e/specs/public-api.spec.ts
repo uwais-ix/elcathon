@@ -115,10 +115,64 @@ const EVIDENCE = [
   'PW-API-decideRevision-N',
   'PW-TR-12-S',
   'PW-TR-12-F',
+  'PW-SS-SC-007',
 ] as const;
 
 const requirementsV1 = readFileSync(sourceFixturePath('requirements.txt'));
 const requirementsV2 = readFileSync(sourceFixturePath('requirements-v2.txt'));
+const streamDocx = readFileSync(templateFixturePath('maintenance-offer-template.docx'));
+const streamXlsx = readFileSync(templateFixturePath('maintenance-pricing-template.xlsx'));
+const DOCX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const XLSX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const DASHBOARD_STATES = [
+  'DRAFT',
+  'SOURCES_PROCESSING',
+  'READY_TO_GENERATE',
+  'GENERATING',
+  'IN_REVIEW',
+  'CHANGES_REQUESTED',
+  'GATES_PENDING',
+  'AWAITING_APPROVAL',
+  'APPROVED',
+  'EXPORTING',
+  'COMPLETE',
+] as const;
+type DashboardState = typeof DASHBOARD_STATES[number];
+type DashboardRole = 'AUTHOR' | 'REVIEWER' | 'APPROVER';
+
+const DASHBOARD_VIEWS: Record<DashboardRole, string[]> = {
+  AUTHOR: ['OVERVIEW', 'OFFER', 'SOURCES', 'TRACE'],
+  REVIEWER: ['OVERVIEW', 'OFFER', 'REVIEW', 'CHECKS', 'TRACE'],
+  APPROVER: ['OVERVIEW', 'REVIEW', 'CHECKS', 'EXPORTS', 'TRACE'],
+};
+
+const DASHBOARD_PROGRESS: Record<DashboardState, string[]> = {
+  DRAFT: ['IN_PROGRESS', 'NOT_STARTED', 'NOT_STARTED', 'NOT_STARTED', 'NOT_STARTED', 'NOT_STARTED'],
+  SOURCES_PROCESSING: ['IN_PROGRESS', 'NOT_STARTED', 'NOT_STARTED', 'NOT_STARTED', 'NOT_STARTED', 'NOT_STARTED'],
+  READY_TO_GENERATE: ['COMPLETE', 'IN_PROGRESS', 'NOT_STARTED', 'NOT_STARTED', 'NOT_STARTED', 'NOT_STARTED'],
+  GENERATING: ['COMPLETE', 'IN_PROGRESS', 'NOT_STARTED', 'NOT_STARTED', 'NOT_STARTED', 'NOT_STARTED'],
+  IN_REVIEW: ['COMPLETE', 'COMPLETE', 'IN_PROGRESS', 'NOT_STARTED', 'NOT_STARTED', 'NOT_STARTED'],
+  CHANGES_REQUESTED: ['COMPLETE', 'COMPLETE', 'BLOCKED', 'NOT_STARTED', 'NOT_STARTED', 'NOT_STARTED'],
+  GATES_PENDING: ['COMPLETE', 'COMPLETE', 'COMPLETE', 'IN_PROGRESS', 'NOT_STARTED', 'NOT_STARTED'],
+  AWAITING_APPROVAL: ['COMPLETE', 'COMPLETE', 'COMPLETE', 'COMPLETE', 'IN_PROGRESS', 'NOT_STARTED'],
+  APPROVED: ['COMPLETE', 'COMPLETE', 'COMPLETE', 'COMPLETE', 'COMPLETE', 'IN_PROGRESS'],
+  EXPORTING: ['COMPLETE', 'COMPLETE', 'COMPLETE', 'COMPLETE', 'COMPLETE', 'IN_PROGRESS'],
+  COMPLETE: ['COMPLETE', 'COMPLETE', 'COMPLETE', 'COMPLETE', 'COMPLETE', 'COMPLETE'],
+};
+
+const DASHBOARD_ACTIONS: Record<DashboardState, Partial<Record<DashboardRole, string>>> = {
+  DRAFT: { AUTHOR: 'ADD_SOURCES' },
+  SOURCES_PROCESSING: { AUTHOR: 'WAIT_FOR_SOURCES' },
+  READY_TO_GENERATE: { AUTHOR: 'GENERATE' },
+  GENERATING: {},
+  IN_REVIEW: { REVIEWER: 'REVIEW' },
+  CHANGES_REQUESTED: { AUTHOR: 'REVISE' },
+  GATES_PENDING: { REVIEWER: 'RUN_GATES' },
+  AWAITING_APPROVAL: { APPROVER: 'APPROVE' },
+  APPROVED: { APPROVER: 'EXPORT' },
+  EXPORTING: {},
+  COMPLETE: { AUTHOR: 'VIEW_COMPLETE', REVIEWER: 'VIEW_COMPLETE', APPROVER: 'VIEW_COMPLETE' },
+};
 
 function sourceFixturePath(fileName: string): string {
   const repositoryPath = resolve('tests/e2e/fixtures/sources', fileName);
@@ -126,9 +180,34 @@ function sourceFixturePath(fileName: string): string {
   return resolve('fixtures/sources', fileName);
 }
 
+function templateFixturePath(fileName: string): string {
+  const repositoryPath = resolve('tests/e2e/fixtures/templates', fileName);
+  if (existsSync(repositoryPath)) return repositoryPath;
+  return resolve('fixtures/templates', fileName);
+}
+
 function records(value: unknown): JsonRecord[] {
   expect(Array.isArray(value)).toBe(true);
   return value as JsonRecord[];
+}
+
+function record(value: unknown): JsonRecord {
+  expect(value).toBeTruthy();
+  expect(Array.isArray(value)).toBe(false);
+  expect(typeof value).toBe('object');
+  return value as JsonRecord;
+}
+
+function withManualFieldChange(normalizedContent: unknown, fieldKey: string, value: unknown): JsonRecord {
+  const changed = structuredClone(record(normalizedContent));
+  const fields = record(changed['fields']);
+  expect(Object.hasOwn(fields, fieldKey)).toBe(true);
+  fields[fieldKey] = value;
+  for (const section of records(changed['sections'])) {
+    const sectionFields = record(section['fields']);
+    if (Object.hasOwn(sectionFields, fieldKey)) sectionFields[fieldKey] = value;
+  }
+  return changed;
 }
 
 function postCommand(
@@ -160,6 +239,43 @@ function sourceMultipart(buffer: Buffer, sourceResourceId?: string) {
   };
 }
 
+async function expectDashboardState(
+  offerId: string,
+  expectedState: DashboardState,
+  clients: Record<DashboardRole, APIRequestContext>,
+  visited: Set<DashboardState>,
+): Promise<void> {
+  const before = await jsonResponse(await clients.AUTHOR.get(`/api/v1/offers/${offerId}`), 200);
+  expect(before['state']).toBe(expectedState);
+  for (const role of ['AUTHOR', 'REVIEWER', 'APPROVER'] as const) {
+    const dashboard = await jsonResponse(
+      await clients[role].get(`/api/v1/offers/${offerId}/dashboard`),
+      200,
+    );
+    expect(record(dashboard['offer'])).toEqual(before);
+    expect(records(dashboard['progress']).map((stage) => stage['key']))
+      .toEqual(['SOURCES', 'GENERATION', 'REVIEW', 'GATES', 'APPROVAL', 'EXPORT']);
+    expect(records(dashboard['progress']).map((stage) => stage['status']))
+      .toEqual(DASHBOARD_PROGRESS[expectedState]);
+    const expectedViews = before['activeRevisionId']
+      ? DASHBOARD_VIEWS[role]
+      : DASHBOARD_VIEWS[role].filter((view) => view !== 'REVIEW');
+    expect(records(dashboard['views']).filter((view) => view['visible']).map((view) => view['key']))
+      .toEqual(expectedViews);
+    const expectedAction = DASHBOARD_ACTIONS[expectedState][role];
+    if (expectedAction) {
+      expect(record(dashboard['nextAction'])).toMatchObject({
+        key: expectedAction,
+        allowedRoles: [role],
+      });
+    } else {
+      expect(dashboard['nextAction']).toBeNull();
+    }
+  }
+  expect(await jsonResponse(await clients.AUTHOR.get(`/api/v1/offers/${offerId}`), 200)).toEqual(before);
+  visited.add(expectedState);
+}
+
 test('all public operations preserve a correlated immutable offer lifecycle', async ({
   request,
   requestAs,
@@ -172,11 +288,14 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
   const reviewer = requestAs(actors.reviewer);
   const approver = requestAs(actors.approver);
   const admin = requestAs(actors.admin);
+  const dashboardClients = { AUTHOR: author, REVIEWER: reviewer, APPROVER: approver };
+  const dashboardStates = new Set<DashboardState>();
 
   let createdStreamVersionId = '';
   let successorDraftId = '';
   let offerId = '';
   let sourceVersionId = '';
+  let currentSourceVersionId = '';
   let baseRevisionId = '';
   let candidateRevisionId = '';
   let manualRevisionId = '';
@@ -270,7 +389,23 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
     );
     createdStreamVersionId = String(draft['id']);
     expectUuid(createdStreamVersionId);
-    expect(draft).toMatchObject({ streamKey: 'api_matrix_stream', versionNumber: 1, status: 'DRAFT' });
+    expect(draft).toMatchObject({
+      streamKey: 'api_matrix_stream',
+      versionNumber: 1,
+      status: 'DRAFT',
+      schemaVersion: 2,
+      draftRevision: 0,
+      canonicalFields: expect.any(Array),
+      webView: { key: 'offer', name: 'Offer', sections: expect.any(Array) },
+      generationRuntime: {
+        presetKey: 'spring-profile-default',
+        presetVersion: 1,
+        provider: expect.any(String),
+        model: expect.any(String),
+        adapterVersion: expect.any(String),
+      },
+    });
+    expectSha256(record(draft['generationRuntime'])['configurationHash']);
 
     const streamCountBeforeDeniedCreate = (
       await jsonArrayResponse(await admin.get('/api/v1/admin/streams'))
@@ -286,7 +421,42 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
     expect(await jsonArrayResponse(await admin.get('/api/v1/admin/streams')))
       .toHaveLength(streamCountBeforeDeniedCreate);
 
-    const definition = streamDefinition('API matrix stream v1');
+    const docxTemplate = await jsonResponse(
+      await admin.post(`/api/v1/admin/stream-versions/${createdStreamVersionId}/templates`, {
+        headers: commandHeaders('api-stream-docx-template-001'),
+        multipart: {
+          templateKey: 'api_offer_docx',
+          name: 'API offer document',
+          purpose: 'OUTPUT',
+          expectedDraftRevision: '0',
+          file: { name: 'maintenance-offer-template.docx', mimeType: DOCX_MEDIA_TYPE, buffer: streamDocx },
+        },
+      }),
+      201,
+    );
+    const xlsxTemplate = await jsonResponse(
+      await admin.post(`/api/v1/admin/stream-versions/${createdStreamVersionId}/templates`, {
+        headers: commandHeaders('api-stream-xlsx-template-001'),
+        multipart: {
+          templateKey: 'api_pricing_xlsx',
+          name: 'API pricing workbook',
+          purpose: 'OUTPUT',
+          expectedDraftRevision: '1',
+          file: { name: 'maintenance-pricing-template.xlsx', mimeType: XLSX_MEDIA_TYPE, buffer: streamXlsx },
+        },
+      }),
+      201,
+    );
+    expectSha256(docxTemplate['sha256']);
+    expectSha256(xlsxTemplate['sha256']);
+
+    const definition = streamDefinition('API matrix stream v1', 2);
+    definition['deliverables'] = [
+      { key: 'web_offer', kind: 'WEB_OFFER', required: true },
+      { key: 'offer_docx', kind: 'DOCX', required: true, templateVersionId: docxTemplate['id'] },
+      { key: 'pricing_xlsx', kind: 'XLSX', required: true, templateVersionId: xlsxTemplate['id'] },
+      { key: 'traceability_manifest', kind: 'TRACEABILITY_MANIFEST', required: true },
+    ];
     const updated = await jsonResponse(
       await putCommand(
         admin,
@@ -296,7 +466,22 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
       ),
       200,
     );
-    expect(updated).toMatchObject({ id: createdStreamVersionId, ...definition, status: 'DRAFT' });
+    expect(updated).toMatchObject({
+      id: createdStreamVersionId,
+      name: definition['name'],
+      description: definition['description'],
+      generationPolicyVersionId: definition['generationPolicyVersionId'],
+      replayPackageVersionId: definition['replayPackageVersionId'],
+      inputs: definition['inputs'],
+      deliverables: definition['deliverables'],
+      gates: definition['gates'],
+      status: 'DRAFT',
+      schemaVersion: 2,
+      draftRevision: 3,
+      webView: { key: 'offer', name: 'Offer', sections: expect.any(Array) },
+      generationRuntime: { presetKey: 'spring-profile-default', presetVersion: 1 },
+    });
+    expectSha256(record(updated['generationRuntime'])['configurationHash']);
 
     const seededBeforeImmutableUpdate = findByField(
       await jsonArrayResponse(await admin.get('/api/v1/admin/streams')),
@@ -308,7 +493,7 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
         admin,
         `/api/v1/admin/stream-versions/${SEEDED.streamVersionId}`,
         'api-stream-update-published-001',
-        streamDefinition('Illegal rewrite'),
+        streamDefinition('Illegal rewrite', Number(seededBeforeImmutableUpdate['draftRevision'])),
       ),
       409,
       'PUBLISHED_VERSION_IMMUTABLE',
@@ -328,8 +513,16 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
       ),
       200,
     );
-    expect(published).toMatchObject({ id: createdStreamVersionId, status: 'PUBLISHED' });
+    expect(published).toMatchObject({
+      id: createdStreamVersionId,
+      status: 'PUBLISHED',
+      schemaVersion: 2,
+      draftRevision: 3,
+      webView: { key: 'offer', name: 'Offer', sections: expect.any(Array) },
+      generationRuntime: { presetKey: 'spring-profile-default', presetVersion: 1 },
+    });
     expectSha256(published['definitionHash']);
+    expectSha256(record(published['generationRuntime'])['configurationHash']);
 
     const successor = await jsonResponse(
       await postCommand(
@@ -346,6 +539,10 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
       predecessorId: SEEDED.streamVersionId,
       versionNumber: 2,
       status: 'DRAFT',
+      schemaVersion: 2,
+      draftRevision: 0,
+      webView: { key: 'offer', name: 'Offer', sections: expect.any(Array) },
+      generationRuntime: { presetKey: 'spring-profile-default', presetVersion: 1 },
     });
 
     const versionsBeforeBadSuccessor = await jsonArrayResponse(await admin.get('/api/v1/admin/streams'));
@@ -361,13 +558,13 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
     expect(await jsonArrayResponse(await admin.get('/api/v1/admin/streams')))
       .toHaveLength(versionsBeforeBadSuccessor.length);
 
-    await jsonResponse(
+    const incompleteSuccessor = await jsonResponse(
       await putCommand(
         admin,
         `/api/v1/admin/stream-versions/${successorDraftId}`,
         'api-stream-successor-incomplete-001',
         {
-          ...streamDefinition('Incomplete successor'),
+          ...streamDefinition('Incomplete successor', Number(successor['draftRevision'])),
           inputs: [],
           deliverables: [],
           gates: [],
@@ -382,14 +579,14 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
         'api-stream-publish-invalid-001',
       ),
       422,
-      'STREAM_DEFINITION_INCOMPLETE',
+      'STREAM_DEFINITION_INVALID',
     );
     const draftAfterRejectedPublish = findByField(
       await jsonArrayResponse(await admin.get('/api/v1/admin/streams?status=DRAFT')),
       'id',
       successorDraftId,
     );
-    expect(draftAfterRejectedPublish['status']).toBe('DRAFT');
+    expect(draftAfterRejectedPublish).toEqual(incompleteSuccessor);
   });
 
   await test.step('published catalog pins an offer while draft and retired definitions remain invisible', async () => {
@@ -433,6 +630,7 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
       streamVersionNumber: 1,
       state: 'DRAFT',
     });
+    await expectDashboardState(offerId, 'DRAFT', dashboardClients, dashboardStates);
 
     const retired = await jsonResponse(
       await postCommand(
@@ -545,6 +743,7 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
     expect(await jsonArrayResponse(await author.get(`/api/v1/offers/${offerId}/source-versions`)))
       .toHaveLength(1);
 
+    await blockOperation(request, 'SOURCE_STORE');
     const successfulAcceptedResponse = await author.post(`/api/v1/offers/${offerId}/source-versions`, {
       headers: commandHeaders('api-source-retry-002'),
       multipart: sourceMultipart(requirementsV1),
@@ -554,6 +753,9 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
     sourceVersionId = String(successfulAccepted['id']);
     expect(successfulAcceptedResponse.headers()['location'])
       .toBe(`/api/v1/source-versions/${sourceVersionId}`);
+    await pollStatus(author, `/api/v1/source-versions/${sourceVersionId}`, 'PROCESSING');
+    await expectDashboardState(offerId, 'SOURCES_PROCESSING', dashboardClients, dashboardStates);
+    await releaseOperation(request, 'SOURCE_STORE');
     const source = await pollStatus(author, `/api/v1/source-versions/${sourceVersionId}`, 'SUCCEEDED');
     expect(source).toMatchObject({
       id: sourceVersionId,
@@ -584,6 +786,8 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
       versionNumber: 2,
       status: 'SUCCEEDED',
     });
+    currentSourceVersionId = String(replacement['id']);
+    await expectDashboardState(offerId, 'READY_TO_GENERATE', dashboardClients, dashboardStates);
 
     const sources = await jsonArrayResponse(await author.get(`/api/v1/offers/${offerId}/source-versions`));
     expect(sources).toHaveLength(3);
@@ -650,9 +854,11 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
     const running = await pollStatus(author, attemptPath, 'RUNNING');
     expect(running['resultingRevisionId']).toBeNull();
     expect(await jsonArrayResponse(await author.get(`/api/v1/offers/${offerId}/revisions`))).toEqual([]);
+    await expectDashboardState(offerId, 'GENERATING', dashboardClients, dashboardStates);
     await releaseOperation(request, 'REPLAY_AI');
 
     const completed = await pollStatus(author, attemptPath, 'SUCCEEDED');
+    await expectDashboardState(offerId, 'IN_REVIEW', dashboardClients, dashboardStates);
     baseRevisionId = String(completed['resultingRevisionId']);
     expectUuid(baseRevisionId);
     expect(completed).toMatchObject({
@@ -661,6 +867,15 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
       mode: 'REPLAY',
       status: 'SUCCEEDED',
       generationPolicyVersionId: SEEDED.policyVersionId,
+      generationRuntime: {
+        presetKey: 'spring-profile-default',
+        presetVersion: 1,
+        provider: expect.any(String),
+        model: expect.any(String),
+        adapterVersion: expect.any(String),
+      },
+      retrievalSnapshotId: expect.any(String),
+      retrievalSnapshot: expect.any(Object),
       replayPackageVersionId: SEEDED.replayPackageVersionId,
       provider: null,
       model: null,
@@ -671,6 +886,26 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
     });
     expectSha256(completed['inputHash']);
     expectSha256(completed['outputHash']);
+    expectSha256(record(completed['generationRuntime'])['configurationHash']);
+    const retrievalSnapshot = record(completed['retrievalSnapshot']);
+    expect(retrievalSnapshot['id']).toBe(completed['retrievalSnapshotId']);
+    expect(retrievalSnapshot['generationPolicyVersionId']).toBe(SEEDED.policyVersionId);
+    expect(retrievalSnapshot['embeddingModelKey']).toBe('elcathon-hash-embedding-v1');
+    expect(retrievalSnapshot['sourceVersionIds']).toEqual([currentSourceVersionId]);
+    expect(retrievalSnapshot['configuration']).toEqual({
+      algorithmKey: 'HASHED_TOKEN_COSINE_V1',
+      distanceMetric: 'COSINE',
+      searchMode: 'EXACT_SOURCE_SCOPE',
+      maxResults: 12,
+      embeddingModelKey: 'elcathon-hash-embedding-v1',
+      embeddingDimensions: 64,
+    });
+    expectSha256(retrievalSnapshot['queryHash']);
+    expectSha256(retrievalSnapshot['inputHash']);
+    expectSha256(retrievalSnapshot['snapshotHash']);
+    const retrievalItems = records(retrievalSnapshot['items']);
+    expect(retrievalItems.length).toBeGreaterThan(0);
+    expect(retrievalItems[0]['id']).not.toBe(retrievalItems[0]['sourceChunkId']);
     expectNoSecretFields(completed);
 
     const attempts = await jsonArrayResponse(await author.get(`/api/v1/offers/${offerId}/generation-attempts`));
@@ -698,14 +933,27 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
       id: baseRevisionId,
       offerId,
       status: 'ACTIVE',
-      schemaVersion: 1,
+      schemaVersion: 2,
       unsupportedCount: 0,
       normalizedContent: expect.any(Object),
       contentUnits: expect.any(Array),
     });
     expectSha256(revision['contentHash']);
+    expect(record(revision['normalizedContent'])).toMatchObject({
+      schemaVersion: 2,
+      webViewKey: 'offer',
+      fields: { executive_summary: expect.any(String) },
+    });
     const unit = records(revision['contentUnits'])[0];
-    expect(unit).toMatchObject({ stableKey: 'executive_summary', supportStatus: 'SUPPORTED' });
+    expect(unit).toMatchObject({
+      stableKey: 'summary',
+      unitType: 'SECTION',
+      supportStatus: 'SUPPORTED',
+      content: {
+        componentType: 'RICH_TEXT',
+        fields: { executive_summary: expect.any(String) },
+      },
+    });
     const citation = records(unit['citations'])[0];
     expect(citation).toMatchObject({ sourceVersionId: expect.any(String), sourceSha256: expect.any(String) });
     const sourceHistory = await jsonArrayResponse(
@@ -714,6 +962,8 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
     const citedSource = findByField(sourceHistory, 'id', citation['sourceVersionId']);
     expect(citedSource['status']).toBe('SUCCEEDED');
     expect(citation['sourceSha256']).toBe(citedSource['sha256']);
+    expect(records(retrievalSnapshot['items']).map((item) => item['sourceChunkId']))
+      .toContain(citation['sourceChunkId']);
     await expectProblem(
       await author.get(`/api/v1/revisions/${UNKNOWN_ID}`),
       404,
@@ -722,6 +972,12 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
   });
 
   await test.step('feedback creates candidates that compare and promote without rewriting their base', async () => {
+    const manualBase = await jsonResponse(await author.get(`/api/v1/revisions/${baseRevisionId}`), 200);
+    const manualContent = withManualFieldChange(
+      manualBase['normalizedContent'],
+      'executive_summary',
+      'Manual candidate with explicit reviewer comparison.',
+    );
     const revisionsBeforeInvalidManual = await jsonArrayResponse(
       await author.get(`/api/v1/offers/${offerId}/revisions`),
     );
@@ -744,11 +1000,8 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
         `/api/v1/revisions/${baseRevisionId}/manual-revisions`,
         'api-manual-create-001',
         {
-          reason: 'Correct the commercial summary without changing the source evidence',
-          normalizedContent: {
-            title: 'Metro fleet maintenance offer',
-            executiveSummary: 'Manual candidate with explicit reviewer comparison.',
-          },
+          reason: 'Correct the commercial summary with explicit citation invalidation',
+          normalizedContent: manualContent,
           expectedActiveRevisionId: baseRevisionId,
         },
       ),
@@ -760,7 +1013,17 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
       parentRevisionId: baseRevisionId,
       origin: 'MANUAL',
       status: 'CANDIDATE',
+      schemaVersion: 2,
+      changedFieldKeys: ['executive_summary'],
+      affectedSectionKeys: ['summary'],
+      unsupportedCount: 1,
     });
+    expect(record(manual['normalizedContent'])['fields']).toMatchObject({
+      executive_summary: 'Manual candidate with explicit reviewer comparison.',
+    });
+    const manualSummary = findByField(records(manual['contentUnits']), 'stableKey', 'summary');
+    expect(manualSummary).toMatchObject({ supportStatus: 'UNSUPPORTED', citations: [] });
+    expect(manual['removedCitationIds']).toEqual(expect.arrayContaining([expect.any(String)]));
 
     expect(await jsonArrayResponse(await reviewer.get(`/api/v1/revisions/${baseRevisionId}/feedback`)))
       .toEqual([]);
@@ -875,6 +1138,7 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
     expect(promotion).toMatchObject({ candidateRevisionId, outcome: 'PROMOTED' });
     const promotedOffer = await jsonResponse(await reviewer.get(`/api/v1/offers/${offerId}`), 200);
     expect(promotedOffer).toMatchObject({ activeRevisionId: candidateRevisionId, state: 'GATES_PENDING' });
+    await expectDashboardState(offerId, 'GATES_PENDING', dashboardClients, dashboardStates);
 
     await expectProblem(
       await postCommand(
@@ -944,6 +1208,7 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
     const advisoryGate = findByField(gateResults, 'severity', 'ADVISORY');
     expect(blockingGate).toMatchObject({ outcome: 'PASS', acknowledged: false });
     expect(advisoryGate).toMatchObject({ outcome: 'WARNING', acknowledged: false });
+    await expectDashboardState(offerId, 'AWAITING_APPROVAL', dashboardClients, dashboardStates);
 
     expect(await jsonResponse(await reviewer.get(gateAttemptPath), 200)).toEqual(gateAttempt);
     await expectProblem(
@@ -1013,6 +1278,79 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
       advisoryGate['id'],
     )['acknowledged']).toBe(true);
 
+    const rejection = await jsonResponse(
+      await postCommand(
+        approver,
+        `/api/v1/revisions/${candidateRevisionId}/approval-decisions`,
+        'api-approval-reject-for-dashboard-001',
+        {
+          outcome: 'REJECTED',
+          reason: 'Request one final revision before approval.',
+          gateEvaluationAttemptId: gateAttemptId,
+          expectedActiveRevisionId: candidateRevisionId,
+        },
+      ),
+      201,
+    );
+    expect(rejection).toMatchObject({ outcome: 'REJECTED', revisionId: candidateRevisionId });
+    await expectDashboardState(offerId, 'CHANGES_REQUESTED', dashboardClients, dashboardStates);
+
+    const recoveryAccepted = await jsonResponse(
+      await postCommand(
+        reviewer,
+        `/api/v1/offers/${offerId}/generation-attempts`,
+        'api-generation-recovery-001',
+        { mode: 'REPLAY', baseRevisionId: candidateRevisionId, feedbackIds: [] },
+      ),
+      202,
+    );
+    const recoveryGeneration = await pollStatus(
+      reviewer,
+      `/api/v1/generation-attempts/${String(recoveryAccepted['id'])}`,
+      'SUCCEEDED',
+    );
+    const priorCandidateRevisionId = candidateRevisionId;
+    const recoveryRevisionId = String(recoveryGeneration['resultingRevisionId']);
+    expectUuid(recoveryRevisionId);
+    await jsonResponse(
+      await postCommand(
+        reviewer,
+        `/api/v1/revisions/${recoveryRevisionId}/decisions`,
+        'api-revision-recovery-promote-001',
+        {
+          outcome: 'PROMOTED',
+          reason: 'The requested final revision is ready for governance.',
+          expectedActiveRevisionId: priorCandidateRevisionId,
+        },
+      ),
+      201,
+    );
+    candidateRevisionId = recoveryRevisionId;
+    await expectDashboardState(offerId, 'GATES_PENDING', dashboardClients, dashboardStates);
+
+    const recoveryGateAccepted = await jsonResponse(
+      await postCommand(
+        reviewer,
+        `/api/v1/revisions/${candidateRevisionId}/gate-evaluations`,
+        'api-gates-recovery-001',
+      ),
+      202,
+    );
+    gateAttemptId = String(recoveryGateAccepted['id']);
+    const recoveryGatePath = `/api/v1/gate-evaluation-attempts/${gateAttemptId}`;
+    const recoveryGate = await pollStatus(reviewer, recoveryGatePath, 'SUCCEEDED');
+    const recoveryAdvisory = findByField(records(recoveryGate['results']), 'severity', 'ADVISORY');
+    await expectDashboardState(offerId, 'AWAITING_APPROVAL', dashboardClients, dashboardStates);
+    await jsonResponse(
+      await postCommand(
+        approver,
+        `/api/v1/gate-results/${String(recoveryAdvisory['id'])}/acknowledgements`,
+        'api-gate-recovery-ack-001',
+        { reason: 'Reviewed the recovered revision against the same pinned source.' },
+      ),
+      201,
+    );
+
     const approval = await jsonResponse(
       await postCommand(
         approver,
@@ -1034,9 +1372,11 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
       gateEvaluationAttemptId: gateAttemptId,
       outcome: 'APPROVED',
     });
-    expect(await jsonArrayResponse(
+    const approvalHistory = await jsonArrayResponse(
       await approver.get(`/api/v1/revisions/${candidateRevisionId}/approval-decisions`),
-    )).toEqual([approval]);
+    );
+    expect(approvalHistory).toEqual([approval]);
+    await expectDashboardState(offerId, 'APPROVED', dashboardClients, dashboardStates);
 
     expect(await jsonArrayResponse(
       await approver.get(`/api/v1/revisions/${candidateRevisionId}/export-attempts`),
@@ -1061,6 +1401,7 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
       await approver.get(`/api/v1/revisions/${candidateRevisionId}/export-attempts`),
     )).toEqual([]);
 
+    await blockOperation(request, 'RENDER_DOCX');
     const acceptedExportResponse = await postCommand(
       approver,
       `/api/v1/revisions/${candidateRevisionId}/export-attempts`,
@@ -1080,6 +1421,9 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
 
     const exportPath = `/api/v1/export-attempts/${exportAttemptId}`;
     expect(acceptedExportResponse.headers()['location']).toBe(exportPath);
+    await pollStatus(approver, exportPath, 'RUNNING');
+    await expectDashboardState(offerId, 'EXPORTING', dashboardClients, dashboardStates);
+    await releaseOperation(request, 'RENDER_DOCX');
     const completedExport = await pollStatus(approver, exportPath, 'SUCCEEDED', 30_000);
     expect(completedExport).toMatchObject({
       id: exportAttemptId,
@@ -1121,6 +1465,8 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
 
     expect(await jsonResponse(await approver.get(`/api/v1/offers/${offerId}`), 200))
       .toMatchObject({ activeRevisionId: candidateRevisionId, state: 'COMPLETE' });
+    await expectDashboardState(offerId, 'COMPLETE', dashboardClients, dashboardStates);
+    expect([...dashboardStates].sort()).toEqual([...DASHBOARD_STATES].sort());
   });
 
   await test.step('trace and audit retain the complete chain and every correlated rejection', async () => {
@@ -1130,12 +1476,12 @@ test('all public operations preserve a correlated immutable offer lifecycle', as
       streamVersion: expect.objectContaining({ id: createdStreamVersionId, status: 'RETIRED' }),
     });
     expect(records(trace['sourceVersions'])).toHaveLength(3);
-    expect(records(trace['generationAttempts'])).toHaveLength(2);
-    expect(records(trace['revisions'])).toHaveLength(3);
+    expect(records(trace['generationAttempts'])).toHaveLength(3);
+    expect(records(trace['revisions'])).toHaveLength(4);
     expect(records(trace['feedback'])).toHaveLength(1);
-    expect(records(trace['revisionDecisions'])).toHaveLength(1);
-    expect(records(trace['gateEvaluations'])).toHaveLength(1);
-    expect(records(trace['approvalDecisions'])).toHaveLength(1);
+    expect(records(trace['revisionDecisions'])).toHaveLength(2);
+    expect(records(trace['gateEvaluations'])).toHaveLength(2);
+    expect(records(trace['approvalDecisions'])).toHaveLength(2);
     expect(records(trace['exportAttempts'])).toHaveLength(1);
     expect(findByField(records(trace['exportAttempts']), 'id', exportAttemptId)['status']).toBe('SUCCEEDED');
     await expectProblem(

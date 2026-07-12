@@ -17,27 +17,47 @@ public class WorkflowWorker {
 
     @Async
     public void processSource(UUID sourceId, byte[] bytes, String mediaType, Actor actor, UUID correlationId) {
-        workflow.markSourceProcessing(sourceId);
-        workflow.completeSourceProcessing(sourceId, bytes, mediaType, actor, correlationId);
+        if (workflow.markSourceProcessing(sourceId)) {
+            try {
+                workflow.completeSourceProcessing(sourceId, bytes, mediaType, actor, correlationId);
+            } catch (RuntimeException persistenceFailure) {
+                workflow.failSourceAfterPersistenceError(sourceId, actor, correlationId);
+            }
+        }
     }
 
     @Async
     public void generate(UUID attemptId, Actor actor, UUID correlationId, String previousState,
                          UUID requestedReplayPackage, List<UUID> feedbackIds) {
-        workflow.markGenerationRunning(attemptId);
-        workflow.completeGeneration(attemptId, actor, correlationId, previousState, requestedReplayPackage,
-            feedbackIds);
+        if (workflow.markGenerationRunning(attemptId)) {
+            try {
+                workflow.completeGeneration(attemptId, actor, correlationId, previousState, requestedReplayPackage,
+                    feedbackIds);
+            } catch (RuntimeException persistenceFailure) {
+                workflow.failGenerationAfterPersistenceError(attemptId, actor, correlationId, previousState);
+            }
+        }
     }
 
     @Async
     public void evaluateGates(UUID attemptId, Actor actor, UUID correlationId) {
-        workflow.markGateEvaluationRunning(attemptId);
-        workflow.completeGateEvaluation(attemptId, actor, correlationId);
+        if (workflow.markGateEvaluationRunning(attemptId)) {
+            try {
+                workflow.completeGateEvaluation(attemptId, actor, correlationId);
+            } catch (RuntimeException persistenceFailure) {
+                workflow.failGateAfterPersistenceError(attemptId, actor, correlationId);
+            }
+        }
     }
 
     @Async
     public void export(UUID attemptId, Actor actor, UUID correlationId) {
-        workflow.markExportRunning(attemptId);
-        workflow.completeExport(attemptId, actor, correlationId);
+        if (workflow.markExportRunning(attemptId)) {
+            try {
+                workflow.completeExport(attemptId, actor, correlationId);
+            } catch (RuntimeException persistenceFailure) {
+                workflow.failExportAfterPersistenceError(attemptId, actor, correlationId);
+            }
+        }
     }
 }

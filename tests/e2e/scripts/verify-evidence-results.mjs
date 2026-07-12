@@ -4,7 +4,10 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
-const feature = join(root, 'specs/003-offer-generation');
+const features = [
+  join(root, 'specs/003-offer-generation'),
+  join(root, 'specs/004-ai-stream-studio'),
+];
 const resultsPath = resolve(process.argv[2] ?? join(root, 'tests/e2e/test-results/results.json'));
 
 const read = (path) => readFileSync(path, 'utf8');
@@ -12,7 +15,10 @@ const unique = (values) => [...new Set(values)];
 const matches = (text, regex) => [...text.matchAll(regex)].map((match) => match[0]);
 
 const expected = unique(matches(
-  `${read(join(feature, 'requirements-traceability.md'))}\n${read(join(feature, 'test-matrix.md'))}`,
+  features.flatMap((feature) => [
+    read(join(feature, 'requirements-traceability.md')),
+    read(join(feature, 'test-matrix.md')),
+  ]).join('\n'),
   /PW-[A-Za-z0-9-]+/g,
 )).filter((id) => id !== 'PW-US' && !id.endsWith('-'));
 
@@ -31,11 +37,11 @@ function visitSuite(suite, parents = []) {
         ...(test.annotations ?? []),
         ...(terminal?.annotations ?? []),
       ];
-      const ids = annotations
+      const ids = unique(annotations
         .filter((annotation) => annotation.type === 'evidence')
         .flatMap((annotation) => String(annotation.description ?? '').split(','))
         .map((id) => id.trim())
-        .filter(Boolean);
+        .filter(Boolean));
       const owner = [...path, spec.title, test.projectName].filter(Boolean).join(' > ');
 
       if (ids.length === 0 && !spec.title.includes('coverage manifest')) {

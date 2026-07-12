@@ -1,120 +1,92 @@
 # CI/CD
 
-## Workflow Files
+## Pull Request Verification
 
-```
-.github/workflows/
-├── ci.yml          # Path-filtered multi-job CI pipeline (5 jobs)
-└── wiki-sync.yml   # Push docs/wiki/ → GitHub Wiki on main
-```
+`.github/workflows/ci.yml` runs on pushes and pull requests to `main`, `lane/**`, and `003/**`.
+Jobs are intentionally complete rather than path-filtered so a shared contract or runtime change
+cannot skip a consumer.
 
-## Dependabot
+| Job | Checks |
+| --- | --- |
+| `api-contract` | Canonical/owner OpenAPI validation and drift, generated TypeScript client, client build |
+| `backend` | Java 21, `./mvnw verify -B`, Spring runtime contract, and JaCoCo report |
+| `renderer` | Python 3.12, locked uv sync, Ruff lint/format, pytest, coverage gate |
+| `frontend` | Node 22, generated client, Angular lint and thresholded unit coverage, canonical build |
+| `runtime` | Core and full Docker Compose configuration |
+| `e2e` | PostgreSQL/pgvector and MinIO plus complete Playwright API/browser release suite |
+| `docs` | Reject empty Markdown files |
+| `verify` | Require every preceding job to report success |
 
-```
-.github/dependabot.yml
-```
+The E2E job installs Java, Node, Python/uv, and Chromium, starts stateful dependencies, then runs
+`npm run test:e2e`. Playwright starts Spring, FastAPI, and Angular with isolated configuration. Its
+static validator owns 321 evidence IDs before execution; its result validator confirms that every
+owner actually passed afterward.
 
-Weekly dependency updates for:
+## Coverage Terms
 
-| Ecosystem | Location | Labels |
-|-----------|----------|--------|
-| npm | `apps/frontend-vibe` | dependencies, frontend |
-| npm | `apps/frontend-crafted` | dependencies, frontend |
-| maven | `apps/api-spring` | dependencies, backend |
-| pip | `apps/docgen-fastapi` | dependencies, docgen |
-| github-actions | `/` | dependencies, ci |
+One hundred percent Playwright means 321/321 requirement, scenario, route-state, role, operation,
+and transition evidence IDs execute and pass. It does not mean JavaScript line coverage.
 
-## CI Pipeline
+Initial source-code regression floors are reported separately:
 
-**File:** `.github/workflows/ci.yml`
+| Component | Floor |
+| --- | --- |
+| Angular | 15% statements, 15% branches, 6% functions, 13% lines |
+| Spring | 80% lines, 60% branches |
+| Renderer | 90% lines, 80% branches |
 
-Triggered on push and pull request to `main` and `lane/*` branches. Path-filtered — only runs jobs for changed components.
+These floors may only ratchet upward. Angular, Spring JaCoCo, and renderer enforcement are configured
+and passed in the integrated release verification.
 
-### Path Filtering
-
-The `changes` job detects which components changed using `git diff --name-only` and sets boolean outputs per group:
-
-| Output | Trigger Paths |
-|--------|--------------|
-| `backend` | `apps/api-spring/**` |
-| `docgen` | `apps/docgen-fastapi/**` |
-| `frontend-vibe` | `apps/frontend-vibe/**`, `packages/theme-catppuccin/**` |
-| `frontend-crafted` | `apps/frontend-crafted/**` |
-| `compose` | `infra/**` |
-| `docs` | `docs/**`, `*.md` |
-
-Changes to `.github/workflows/*` or `.github/dependabot.yml` trigger all jobs.
-
-### Job Definitions
-
-| Job | Needs | Condition | Runner | Steps |
-|-----|-------|-----------|--------|-------|
-| `changes` | — | always | ubuntu-latest | `actions/checkout@v4`, git diff per group |
-| `backend` | changes | `backend==true` | ubuntu-latest | `setup-java` (Temurin 21, Maven cache), `./mvnw verify -B` |
-| `docgen` | changes | `docgen==true` | ubuntu-latest | `setup-python` (3.12, pip cache), `pip install -e ".[dev]"`, `ruff check`, `pytest` |
-| `frontend-vibe` | changes | `frontend-vibe==true` | ubuntu-latest | `setup-node` (22, npm cache), `npm ci`, `npm run build` |
-| `frontend-crafted` | changes | `frontend-crafted==true` | ubuntu-latest | `setup-node` (22, npm cache), `npm ci`, `npm run build` |
-| `compose` | changes | `compose==true` | ubuntu-latest | `docker compose config` (syntax validation) |
-| `docs` | changes | `docs==true` | ubuntu-latest | Check all markdown files exist and are non-empty |
-
-### Concurrency
-
-```yaml
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-```
-
-Cancels in-progress CI runs for the same branch when a new push arrives.
-
-### Current Status
-
-- All jobs pass on the default branch
-- Path filtering ensures unrelated changes don't trigger unnecessary builds
-- Works on both direct pushes and pull requests
-- Environment versions: Node 22, Java 21, Python 3.12
-
-## Wiki Sync
-
-**File:** `.github/workflows/wiki-sync.yml`
-
-Triggered on push to `main` when `docs/wiki/**`, `scripts/sync_wiki.py`, or the workflow itself changes. Also supports `workflow_dispatch`.
-
-The workflow:
-1. Checks out the repository
-2. Checks if GitHub Wiki is enabled (`has_wiki` property)
-3. Checks if the wiki Git repository is reachable
-4. If both pass, runs `scripts/sync_wiki.py` to push `docs/wiki/` content to the GitHub Wiki
-5. If either check fails, wiki pages remain repo-owned
-
-Manual sync:
-```bash
-python scripts/sync_wiki.py
-```
-
-## How to Add a New Job
-
-1. Add path detection in the `changes` job's case statement
-2. Add the job definition with `needs: changes` and `if: needs.changes.outputs.<name> == 'true'`
-3. Add the new output to the `changes` job's outputs block
-
-## How to Test CI Locally
+## Local Equivalent
 
 ```bash
-# Simulate the changes detection
-BASE=$(git merge-base HEAD main)
-git diff --name-only "$BASE" HEAD
-
-# Run specific checks
-cd apps/api-spring && ./mvnw verify -B
-cd apps/docgen-fastapi && pip install -e ".[dev]" && ruff check . && pytest
-cd apps/frontend-vibe && npm ci && npm run build
-docker compose -f infra/compose/docker-compose.yml config
+npm ci
+npm run verify
 ```
 
-## CD
+For direct system iteration:
 
-Not yet implemented. Planned after the local vertical slice is stable:
-- Container image build and push (Spring Boot + FastAPI)
-- OIDC-based cloud deployment
-- Environment promotion (dev → staging → production)
+```bash
+npm run infra:up
+npx playwright install chromium
+npm run test:e2e
+npm run infra:down
+```
+
+When the standard ports are occupied, set `E2E_API_PORT`, `E2E_RENDERER_PORT`, and
+`E2E_FRONTEND_PORT`. Existing processes are reused only when `E2E_REUSE_SERVERS=true` is explicit.
+
+## Contract Changes
+
+1. Edit the canonical YAML under `specs/003-offer-generation/contracts/`.
+2. Update its owner copy.
+3. Run `npm run api:generate` and review the generated TypeScript schema.
+4. Run owner-copy validation, `npm run api:check`, Spring runtime parity, renderer contract tests,
+   and affected Playwright evidence.
+
+Generated Spring interface/delegate code is not used. The running Springdoc operation set is the
+server parity boundary.
+
+## Dependency Updates
+
+Dependabot monitors:
+
+| Ecosystem | Location |
+| --- | --- |
+| npm | `/` root workspace |
+| Maven | `/apps/api-spring` |
+| pip | `/apps/docgen-fastapi` |
+| GitHub Actions | `/` |
+
+There is no crafted-frontend dependency job.
+
+## Delivery And Wiki Sync
+
+Application deployment is not automated. Add release jobs only after the target environment,
+registry, migration policy, and rollback procedure are approved; prefer GitHub OIDC over long-lived
+cloud credentials.
+
+`docs/wiki/**` is canonical wiki source. `.github/workflows/wiki-sync.yml` publishes it after a
+merge to `main` when the private repository wiki is enabled and reachable. Otherwise committed
+Markdown remains authoritative.

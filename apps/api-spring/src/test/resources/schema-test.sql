@@ -13,8 +13,42 @@ CREATE TABLE og_role_assignments (
 CREATE TABLE og_stream_versions (
   id UUID PRIMARY KEY, stream_key VARCHAR(100) NOT NULL, version_number INTEGER NOT NULL,
   predecessor_id UUID, status VARCHAR(20) NOT NULL, definition_hash CHAR(64),
+  draft_revision BIGINT DEFAULT 0 NOT NULL, copied_from_version_id UUID,
   payload VARCHAR(1000000) NOT NULL, created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
   UNIQUE(stream_key, version_number)
+);
+CREATE TABLE og_template_versions (
+  id UUID PRIMARY KEY, stream_version_id UUID NOT NULL, template_key VARCHAR(100) NOT NULL,
+  name VARCHAR(200) NOT NULL, purpose VARCHAR(20) NOT NULL, kind VARCHAR(10) NOT NULL,
+  status VARCHAR(30) NOT NULL CHECK (status IN ('READY', 'NEEDS_ATTENTION')),
+  object_key VARCHAR(700) NOT NULL, media_type VARCHAR(200) NOT NULL,
+  size_bytes BIGINT NOT NULL, sha256 CHAR(64) NOT NULL, analysis_hash CHAR(64) NOT NULL,
+  analyzer_version VARCHAR(100) NOT NULL, created_by UUID NOT NULL, payload VARCHAR(1000000) NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+CREATE TABLE og_stream_version_template_refs (
+  id UUID PRIMARY KEY, stream_version_id UUID NOT NULL, template_version_id UUID NOT NULL,
+  purpose VARCHAR(20) NOT NULL, payload VARCHAR(1000000) NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+  UNIQUE(stream_version_id, template_version_id)
+);
+CREATE TABLE og_stream_configuration_proposals (
+  id UUID PRIMARY KEY, stream_version_id UUID NOT NULL, base_draft_revision BIGINT NOT NULL,
+  mode VARCHAR(10) NOT NULL, status VARCHAR(30) NOT NULL, runtime_hash CHAR(64) NOT NULL,
+  input_hash CHAR(64) NOT NULL, output_hash CHAR(64), created_by UUID NOT NULL,
+  payload VARCHAR(1000000) NOT NULL, created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+CREATE TABLE og_stream_configuration_proposal_inputs (
+  id UUID PRIMARY KEY, proposal_id UUID NOT NULL, template_version_id UUID NOT NULL,
+  ordinal INTEGER NOT NULL, template_sha256 CHAR(64) NOT NULL, payload VARCHAR(1000000) NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+  UNIQUE(proposal_id, ordinal), UNIQUE(proposal_id, template_version_id)
+);
+CREATE TABLE og_stream_configuration_decisions (
+  id UUID PRIMARY KEY, proposal_id UUID UNIQUE NOT NULL, stream_version_id UUID NOT NULL,
+  outcome VARCHAR(20) NOT NULL, expected_draft_revision BIGINT NOT NULL, resulting_draft_revision BIGINT,
+  decided_by UUID NOT NULL, payload VARCHAR(1000000) NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 CREATE TABLE og_offers (
   id UUID PRIMARY KEY, stream_version_id UUID NOT NULL, state VARCHAR(40) NOT NULL, active_revision_id UUID,
@@ -25,12 +59,38 @@ CREATE TABLE og_source_versions (
   id UUID PRIMARY KEY, offer_id UUID NOT NULL, source_resource_id UUID NOT NULL, replaces_version_id UUID,
   version_number INTEGER NOT NULL, input_definition_key VARCHAR(100) NOT NULL, status VARCHAR(20) NOT NULL,
   object_key VARCHAR(700) NOT NULL, sha256 CHAR(64) NOT NULL, payload VARCHAR(1000000) NOT NULL,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+  UNIQUE(id, offer_id)
+);
+CREATE TABLE og_source_chunks (
+  id UUID PRIMARY KEY, offer_id UUID NOT NULL, source_version_id UUID NOT NULL, ordinal INTEGER NOT NULL,
+  chunk_hash CHAR(64) NOT NULL, embedding_model_key VARCHAR(200) NOT NULL,
+  embedding VARCHAR(1000000) NOT NULL, payload VARCHAR(1000000) NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+  UNIQUE(id, offer_id), UNIQUE(source_version_id, ordinal, embedding_model_key),
+  FOREIGN KEY(source_version_id, offer_id) REFERENCES og_source_versions(id, offer_id)
+);
+CREATE TABLE og_retrieval_snapshots (
+  id UUID PRIMARY KEY, offer_id UUID NOT NULL, generation_policy_version_id UUID NOT NULL,
+  query_hash CHAR(64) NOT NULL,
+  input_hash CHAR(64) NOT NULL, snapshot_hash CHAR(64) NOT NULL, embedding_model_key VARCHAR(200) NOT NULL,
+  payload VARCHAR(1000000) NOT NULL, created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+  UNIQUE(id, offer_id)
+);
+CREATE TABLE og_retrieval_snapshot_items (
+  id UUID PRIMARY KEY, retrieval_snapshot_id UUID NOT NULL, offer_id UUID NOT NULL, source_chunk_id UUID NOT NULL,
+  rank INTEGER NOT NULL, similarity DOUBLE PRECISION NOT NULL, payload VARCHAR(1000000) NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+  UNIQUE(retrieval_snapshot_id, rank), UNIQUE(retrieval_snapshot_id, source_chunk_id),
+  FOREIGN KEY(retrieval_snapshot_id, offer_id) REFERENCES og_retrieval_snapshots(id, offer_id),
+  FOREIGN KEY(source_chunk_id, offer_id) REFERENCES og_source_chunks(id, offer_id)
 );
 CREATE TABLE og_generation_attempts (
   id UUID PRIMARY KEY, offer_id UUID NOT NULL, base_revision_id UUID, mode VARCHAR(10) NOT NULL,
-  status VARCHAR(20) NOT NULL, resulting_revision_id UUID, payload VARCHAR(1000000) NOT NULL,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
+  status VARCHAR(20) NOT NULL, resulting_revision_id UUID, retrieval_snapshot_id UUID,
+  payload VARCHAR(1000000) NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+  FOREIGN KEY(retrieval_snapshot_id, offer_id) REFERENCES og_retrieval_snapshots(id, offer_id)
 );
 CREATE TABLE og_revisions (
   id UUID PRIMARY KEY, offer_id UUID NOT NULL, parent_revision_id UUID, generation_attempt_id UUID,

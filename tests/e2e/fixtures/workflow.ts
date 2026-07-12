@@ -28,6 +28,46 @@ export interface AttemptRecord {
   mode?: 'LIVE' | 'REPLAY';
   baseRevisionId?: string | null;
   generationPolicyVersionId?: string;
+  generationRuntime?: {
+    presetKey: string;
+    presetVersion?: number | null;
+    displayName?: string | null;
+    provider?: string | null;
+    model?: string | null;
+    parameters: Record<string, number>;
+    adapterVersion?: string | null;
+    configurationHash?: string | null;
+  };
+  retrievalSnapshotId?: string;
+  retrievalSnapshot?: {
+    id: string;
+    offerId: string;
+    generationPolicyVersionId: string;
+    queryHash: string;
+    inputHash: string;
+    snapshotHash: string;
+    embeddingModelKey: string;
+    sourceVersionIds: string[];
+    createdAt: string;
+    configuration: {
+      algorithmKey: string;
+      distanceMetric: string;
+      searchMode: 'EXACT_SOURCE_SCOPE';
+      maxResults: number;
+      embeddingModelKey: string;
+      embeddingDimensions: number;
+    };
+    items: Array<{
+      id: string;
+      sourceChunkId: string;
+      sourceVersionId: string;
+      sourceSha256: string;
+      rank: number;
+      similarity: number;
+      chunkHash: string;
+      text: string;
+    }>;
+  };
   promptVersionId?: string;
   skillVersionId?: string;
   replayPackageVersionId?: string | null;
@@ -38,6 +78,7 @@ export interface AttemptRecord {
   promptTokens?: number | null;
   completionTokens?: number | null;
   failureCode?: string | null;
+  failureMessage?: string | null;
   resultingRevisionId?: string | null;
   approvalDecisionId?: string;
   renderPayloadHash?: string;

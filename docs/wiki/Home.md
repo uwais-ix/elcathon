@@ -3,6 +3,11 @@
 Elcathon governs source-grounded offer preparation from ingestion through review, approval, and
 deterministic export.
 
+The web application includes a guided Stream Studio for typed DOCX/XLSX mappings, calculations,
+web views, safe AI configuration proposals, and profile-derived runtime presets. Offer dashboards
+project progress and the next legal action from the same traceable ledger used by focused workflow
+views and final exports.
+
 ## Quick Start
 
 ```bash
@@ -23,8 +28,9 @@ Angular -> Spring Boot -> PostgreSQL/pgvector
                        -> deterministic DOCX/XLSX renderer
 ```
 
-Spring owns authorization, revisions, approval, export orchestration, checksums, and stored
-artifacts. FastAPI receives a fully resolved payload and renders it without business decisions
+Spring owns authorization, pgvector retrieval snapshots, revisions, approval, export orchestration,
+checksums, and stored artifacts. Each generation attempt freezes the ranked source chunks used by
+its citations. FastAPI receives a fully resolved payload and renders it without business decisions
 or fallback output.
 
 ## Components

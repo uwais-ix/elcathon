@@ -34,13 +34,15 @@ class BackendContractIntegrationTest {
         "createOffer", "getOffer", "listSourceVersions", "uploadSourceVersion", "getSourceVersion",
         "downloadSourceVersion", "listGenerationAttempts", "createGenerationAttempt", "getGenerationAttempt",
         "listRevisions", "getRevision", "createManualRevision", "listFeedback", "createFeedback",
-        "getRevisionComparison", "decideRevision");
+        "getRevisionComparison", "decideRevision", "listAiRuntimeOptions", "duplicateStreamVersion",
+        "uploadStreamTemplate", "listStreamConfigurationProposals", "createStreamConfigurationProposal",
+        "decideStreamConfigurationProposal", "validateStreamVersionDraft", "getOfferDashboard");
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper objectMapper;
 
     @Test
-    void runtimeOpenApiContainsExactlyThe42PublicOperations() throws Exception {
+    void runtimeOpenApiContainsExactlyThe50PublicOperations() throws Exception {
         String json = mvc.perform(get("/v3/api-docs").header("X-Test-Actor", "admin.sam"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         JsonNode root = objectMapper.readTree(json);
@@ -51,7 +53,7 @@ class BackendContractIntegrationTest {
             }
         }));
         assertThat(actual).containsExactlyInAnyOrderElementsOf(OPERATIONS);
-        assertThat(actual).hasSize(42);
+        assertThat(actual).hasSize(50);
         List<String> paths = new ArrayList<>();
         root.path("paths").fieldNames().forEachRemaining(paths::add);
         assertThat(paths).allMatch(path -> path.startsWith("/api/v1/"));

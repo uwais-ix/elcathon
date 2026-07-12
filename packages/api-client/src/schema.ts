@@ -583,6 +583,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/ai-runtime-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAiRuntimeOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stream-versions/{sourceVersionId}/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sourceVersionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["duplicateStreamVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stream-versions/{streamVersionId}/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                streamVersionId: components["parameters"]["StreamVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["uploadStreamTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stream-versions/{streamVersionId}/validations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                streamVersionId: components["parameters"]["StreamVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["validateStreamVersionDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stream-versions/{streamVersionId}/configuration-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                streamVersionId: components["parameters"]["StreamVersionId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listStreamConfigurationProposals"];
+        put?: never;
+        post: operations["createStreamConfigurationProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stream-configuration-proposals/{proposalId}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decideStreamConfigurationProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offers/{offerId}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offerId: components["parameters"]["OfferId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getOfferDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -641,6 +765,285 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        CanonicalFieldDefinition: {
+            key: string;
+            label: string;
+            description?: string | null;
+            /** @enum {string} */
+            dataType: "TEXT" | "NUMBER" | "CURRENCY" | "PERCENT" | "DATE" | "BOOLEAN" | "LIST" | "TABLE";
+            required: boolean;
+            /** @enum {string} */
+            sourcePolicy: "SOURCE_REQUIRED" | "CALCULATED" | "OPTIONAL";
+        };
+        TemplateRegionLocator: {
+            paragraphIndex?: number;
+            tableIndex?: number;
+            rowIndex?: number;
+            columnIndex?: number;
+            headingLevel?: number;
+            sheetName?: string;
+            cellReference?: string;
+            placeholder?: string;
+        };
+        TemplateRegion: {
+            regionKey: string;
+            /** @enum {string} */
+            kind: "HEADING" | "PARAGRAPH" | "TABLE" | "TABLE_CELL" | "PLACEHOLDER" | "SHEET" | "CELL" | "NAMED_RANGE" | "FORMULA";
+            label: string;
+            /** @enum {string} */
+            dataType: "TEXT" | "NUMBER" | "CURRENCY" | "PERCENT" | "DATE" | "BOOLEAN" | "LIST" | "TABLE" | "UNKNOWN";
+            locator: components["schemas"]["TemplateRegionLocator"];
+            sample?: string | null;
+            formulaText?: string | null;
+        };
+        TemplateWarning: {
+            code: string;
+            message: string;
+            regionKey?: string | null;
+        };
+        TemplateVersion: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            streamVersionId: string;
+            templateKey: string;
+            name: string;
+            /** @enum {string} */
+            purpose: "INPUT" | "OUTPUT" | "REFERENCE";
+            fileName: string;
+            /** @enum {string} */
+            mediaType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            /** Format: int64 */
+            sizeBytes: number;
+            sha256: components["schemas"]["Sha256"];
+            analyzerVersion: string;
+            /** @enum {string} */
+            status: "READY" | "NEEDS_ATTENTION";
+            regions: components["schemas"]["TemplateRegion"][];
+            warnings: components["schemas"]["TemplateWarning"][];
+            failureCode?: string | null;
+            failureMessage?: string | null;
+            /** Format: uuid */
+            createdBy: string;
+            createdAt: components["schemas"]["Instant"];
+        };
+        UploadStreamTemplateRequest: {
+            templateKey: string;
+            name: string;
+            /** @enum {string} */
+            purpose: "INPUT" | "OUTPUT" | "REFERENCE";
+            /** Format: int64 */
+            expectedDraftRevision: number;
+            /**
+             * Format: binary
+             * @description DOCX or XLSX bytes; macro-enabled and external-link content is rejected.
+             */
+            file: string;
+        };
+        TemplateBinding: {
+            key: string;
+            /** Format: uuid */
+            templateVersionId: string;
+            regionKey: string;
+            canonicalFieldKey: string;
+            /** @enum {string} */
+            direction: "EXTRACTS_TO" | "BINDS_TO";
+        };
+        CalculationExpression: {
+            /** @enum {string} */
+            operator: "INPUT" | "CONSTANT" | "ADD" | "SUBTRACT" | "MULTIPLY" | "DIVIDE" | "SUM" | "PERCENT" | "ROUND" | "MIN" | "MAX" | "IF";
+            fieldKey?: string | null;
+            /** Format: double */
+            numberValue?: number | null;
+            textValue?: string | null;
+            booleanValue?: boolean | null;
+            operands: components["schemas"]["CalculationExpression"][];
+        };
+        CalculationDefinition: {
+            key: string;
+            name: string;
+            description?: string | null;
+            outputFieldKey: string;
+            expression: components["schemas"]["CalculationExpression"];
+            roundingScale?: number | null;
+            /** @enum {string} */
+            missingInputBehavior: "FAIL" | "ZERO" | "OMIT";
+        };
+        WebSectionDefinition: {
+            key: string;
+            title: string;
+            /** @enum {string} */
+            componentType: "RICH_TEXT" | "KEY_VALUE" | "METRIC" | "TABLE" | "PRICING_TABLE" | "TIMELINE" | "SOURCE_REFERENCE";
+            fieldKeys: string[];
+            displayOrder: number;
+        };
+        WebViewDefinition: {
+            key: string;
+            name: string;
+            sections: components["schemas"]["WebSectionDefinition"][];
+        };
+        AiRuntimeParameters: {
+            /** Format: double */
+            temperature?: number;
+            maxTokens?: number;
+            timeoutSeconds?: number;
+        };
+        AiRuntimeParameterDefinition: {
+            /** @enum {string} */
+            key: "temperature" | "maxTokens" | "timeoutSeconds";
+            displayName: string;
+            /** @enum {string} */
+            valueType: "NUMBER" | "INTEGER";
+            required: boolean;
+            /** Format: double */
+            defaultValue?: number | null;
+            /** Format: double */
+            minimum?: number | null;
+            /** Format: double */
+            maximum?: number | null;
+        };
+        AiRuntimeOption: {
+            presetKey: string;
+            presetVersion: number;
+            displayName: string;
+            provider: string;
+            model: string;
+            adapterVersion: string;
+            default: boolean;
+            available: boolean;
+            parameterDefinitions: components["schemas"]["AiRuntimeParameterDefinition"][];
+        };
+        GenerationRuntimeConfiguration: {
+            presetKey: string;
+            presetVersion?: number | null;
+            displayName?: string | null;
+            provider?: string | null;
+            model?: string | null;
+            parameters: components["schemas"]["AiRuntimeParameters"];
+            adapterVersion?: string | null;
+            configurationHash?: components["schemas"]["Sha256"] | null;
+        };
+        DuplicateStreamVersionRequest: {
+            streamKey: string;
+            name: string;
+            description?: string | null;
+        };
+        ValidateStreamVersionRequest: {
+            /** Format: int64 */
+            expectedDraftRevision: number;
+        };
+        /** @enum {string} */
+        StreamStudioStep: "overview" | "files" | "templates" | "calculations" | "checks" | "ai" | "review";
+        StreamVersionValidationIssue: {
+            field: string;
+            code: string;
+            message: string;
+        };
+        StreamVersionValidationGroup: {
+            step: components["schemas"]["StreamStudioStep"];
+            issues: components["schemas"]["StreamVersionValidationIssue"][];
+        };
+        StreamVersionValidationSnapshot: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            streamVersionId: string;
+            /** Format: int64 */
+            draftRevision: number;
+            valid: boolean;
+            configurationHash: components["schemas"]["Sha256"];
+            groups: components["schemas"]["StreamVersionValidationGroup"][];
+            /** Format: uuid */
+            validatedBy: string;
+            validatedAt: components["schemas"]["Instant"];
+        };
+        /** @enum {string} */
+        ConfigurationProposalGroupKey: "FILES" | "CONTENT" | "CALCULATIONS" | "LINKS" | "CHECKS" | "DELIVERABLES" | "RUNTIME";
+        ConfigurationProposalChange: {
+            id: string;
+            label: string;
+            description?: string | null;
+            /** @enum {string} */
+            operation: "ADD" | "UPDATE" | "REMOVE";
+            /** @enum {string} */
+            targetType: "INPUT" | "CANONICAL_FIELD" | "TEMPLATE" | "TEMPLATE_BINDING" | "CALCULATION" | "WEB_VIEW" | "GATE" | "DELIVERABLE" | "GENERATION_RUNTIME";
+            targetKey: string;
+            beforeSummary?: string | null;
+            afterSummary: string;
+        };
+        ConfigurationProposalGroup: {
+            key: components["schemas"]["ConfigurationProposalGroupKey"];
+            summary: string;
+            changes: components["schemas"]["ConfigurationProposalChange"][];
+        };
+        CreateStreamConfigurationProposalRequest: {
+            /** @enum {string} */
+            mode: "LIVE" | "REPLAY";
+            brief: string;
+            selectedTemplateVersionIds: string[];
+            /** Format: int64 */
+            expectedDraftRevision: number;
+            runtime: components["schemas"]["GenerationRuntimeConfiguration"];
+        };
+        StreamConfigurationProposal: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            streamVersionId: string;
+            /** Format: int64 */
+            baseDraftRevision: number;
+            /** @enum {string} */
+            mode: "LIVE" | "REPLAY";
+            /** @enum {string} */
+            status: "PENDING" | "RUNNING" | "READY_FOR_REVIEW" | "FAILED" | "STALE";
+            brief: string;
+            selectedTemplateVersionIds: string[];
+            runtime: components["schemas"]["GenerationRuntimeConfiguration"];
+            inputHash: components["schemas"]["Sha256"];
+            promptVersion?: string | null;
+            generatorVersion?: string | null;
+            groups: components["schemas"]["ConfigurationProposalGroup"][];
+            warnings: components["schemas"]["TemplateWarning"][];
+            outputHash?: components["schemas"]["Sha256"] | null;
+            /** Format: int64 */
+            promptTokens?: number | null;
+            /** Format: int64 */
+            completionTokens?: number | null;
+            failureCode?: string | null;
+            failureMessage?: string | null;
+            decision: components["schemas"]["StreamConfigurationDecision"] | null;
+            /** Format: uuid */
+            initiatedBy: string;
+            createdAt: components["schemas"]["Instant"];
+            completedAt?: components["schemas"]["Instant"] | null;
+        };
+        DecideStreamConfigurationProposalRequest: {
+            /** @enum {string} */
+            outcome: "APPLIED" | "DISMISSED";
+            selectedGroups: components["schemas"]["ConfigurationProposalGroupKey"][];
+            reason?: string | null;
+            /** Format: int64 */
+            expectedDraftRevision: number;
+        };
+        StreamConfigurationDecision: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            proposalId: string;
+            /** @enum {string} */
+            outcome: "APPLIED" | "DISMISSED";
+            selectedGroups: components["schemas"]["ConfigurationProposalGroupKey"][];
+            reason?: string | null;
+            /** Format: int64 */
+            baseDraftRevision: number;
+            beforeHash: components["schemas"]["Sha256"];
+            afterHash: components["schemas"]["Sha256"];
+            /** Format: int64 */
+            resultingDraftRevision: number;
+            /** Format: uuid */
+            decidedBy: string;
+            decidedAt: components["schemas"]["Instant"];
+        };
         StreamVersion: {
             /** Format: uuid */
             id: string;
@@ -660,6 +1063,17 @@ export interface components {
             inputs: components["schemas"]["InputDefinition"][];
             deliverables: components["schemas"]["DeliverableDefinition"][];
             gates: components["schemas"]["GateDefinition"][];
+            /** Format: int64 */
+            draftRevision?: number;
+            /** Format: uuid */
+            copiedFromVersionId?: string | null;
+            schemaVersion?: number;
+            canonicalFields?: components["schemas"]["CanonicalFieldDefinition"][];
+            templates?: components["schemas"]["TemplateVersion"][];
+            templateBindings?: components["schemas"]["TemplateBinding"][];
+            calculations?: components["schemas"]["CalculationDefinition"][];
+            webView?: components["schemas"]["WebViewDefinition"];
+            generationRuntime?: components["schemas"]["GenerationRuntimeConfiguration"];
             publishedAt?: components["schemas"]["Instant"] | null;
             retiredAt?: components["schemas"]["Instant"] | null;
         };
@@ -682,6 +1096,14 @@ export interface components {
             inputs: components["schemas"]["InputDefinition"][];
             deliverables: components["schemas"]["DeliverableDefinition"][];
             gates: components["schemas"]["GateDefinition"][];
+            /** Format: int64 */
+            expectedDraftRevision: number;
+            schemaVersion?: number;
+            canonicalFields?: components["schemas"]["CanonicalFieldDefinition"][];
+            templateBindings?: components["schemas"]["TemplateBinding"][];
+            calculations?: components["schemas"]["CalculationDefinition"][];
+            webView?: components["schemas"]["WebViewDefinition"];
+            generationRuntime?: components["schemas"]["GenerationRuntimeConfiguration"];
         };
         User: {
             /** Format: uuid */
@@ -737,6 +1159,90 @@ export interface components {
             createdAt: components["schemas"]["Instant"];
             /** Format: uuid */
             createdBy: string;
+        };
+        DashboardStage: {
+            /** @enum {string} */
+            key: "SOURCES" | "GENERATION" | "REVIEW" | "GATES" | "APPROVAL" | "EXPORT";
+            label: string;
+            /** @enum {string} */
+            status: "NOT_STARTED" | "IN_PROGRESS" | "BLOCKED" | "COMPLETE";
+        };
+        DashboardSourceSummary: {
+            required: number;
+            ready: number;
+            processing: number;
+            failed: number;
+        };
+        DashboardRevisionSummary: {
+            total: number;
+            candidates: number;
+            /** Format: uuid */
+            activeRevisionId?: string | null;
+            activeRevisionNumber?: number | null;
+            unsupportedCount?: number | null;
+        };
+        DashboardFeedbackSummary: {
+            total: number;
+            blocking: number;
+        };
+        DashboardGateSummary: {
+            /** Format: uuid */
+            latestAttemptId?: string | null;
+            blockingFailures: number;
+            advisoryWarnings: number;
+            eligibleForApproval: boolean;
+        };
+        DashboardApprovalSummary: {
+            /** @enum {string} */
+            status: "NOT_READY" | "PENDING" | "APPROVED" | "REJECTED";
+            /** Format: uuid */
+            decisionId?: string | null;
+            decidedAt?: components["schemas"]["Instant"] | null;
+        };
+        DashboardExportSummary: {
+            /** @enum {string} */
+            status: "NOT_READY" | "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED";
+            /** Format: uuid */
+            latestAttemptId?: string | null;
+            requiredAssets: number;
+            availableAssets: number;
+            failedAssets: number;
+        };
+        DashboardActivity: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "SOURCE" | "GENERATION" | "REVISION" | "FEEDBACK" | "GATE" | "APPROVAL" | "EXPORT" | "AUDIT";
+            label: string;
+            actorDisplayName?: string | null;
+            occurredAt: components["schemas"]["Instant"];
+        };
+        DashboardNextAction: {
+            /** @enum {string} */
+            key: "ADD_SOURCES" | "WAIT_FOR_SOURCES" | "GENERATE" | "REVIEW" | "RUN_GATES" | "ACKNOWLEDGE_WARNINGS" | "APPROVE" | "REVISE" | "EXPORT" | "VIEW_COMPLETE";
+            label: string;
+            href: string;
+            allowedRoles: components["schemas"]["Role"][];
+        };
+        DashboardView: {
+            /** @enum {string} */
+            key: "OVERVIEW" | "OFFER" | "SOURCES" | "REVIEW" | "CHECKS" | "EXPORTS" | "TRACE";
+            label: string;
+            href: string;
+            visible: boolean;
+        };
+        OfferDashboard: {
+            offer: components["schemas"]["Offer"];
+            progress: components["schemas"]["DashboardStage"][];
+            sources: components["schemas"]["DashboardSourceSummary"];
+            revisions: components["schemas"]["DashboardRevisionSummary"];
+            feedback: components["schemas"]["DashboardFeedbackSummary"];
+            gates: components["schemas"]["DashboardGateSummary"];
+            approval: components["schemas"]["DashboardApprovalSummary"];
+            exports: components["schemas"]["DashboardExportSummary"];
+            recentActivity: components["schemas"]["DashboardActivity"][];
+            nextAction?: components["schemas"]["DashboardNextAction"] | null;
+            views: components["schemas"]["DashboardView"][];
         };
         CreateOfferRequest: {
             /** Format: uuid */
@@ -794,6 +1300,14 @@ export interface components {
             status: components["schemas"]["OperationStatus"];
             /** Format: uuid */
             generationPolicyVersionId: string;
+            generationRuntime: components["schemas"]["GenerationRuntimeConfiguration"];
+            /**
+             * Format: uuid
+             * @description Absent only for legacy attempts persisted before retrieval snapshots were introduced.
+             */
+            retrievalSnapshotId?: string;
+            /** @description Absent only for legacy attempts; every new attempt pins this evidence before execution. */
+            retrievalSnapshot?: components["schemas"]["RetrievalSnapshot"];
             /** Format: uuid */
             promptVersionId?: string;
             /** Format: uuid */
@@ -816,6 +1330,54 @@ export interface components {
             initiatedBy: string;
             createdAt: components["schemas"]["Instant"];
             completedAt?: components["schemas"]["Instant"] | null;
+        };
+        RetrievalSnapshotItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            sourceChunkId: string;
+            /** Format: uuid */
+            sourceVersionId: string;
+            sourceSha256: components["schemas"]["Sha256"];
+            ordinal: number;
+            rank: number;
+            /** Format: double */
+            similarity: number;
+            /** @enum {string} */
+            selectionReason: "COSINE_SIMILARITY";
+            text: string;
+            excerpt: string;
+            locator: {
+                [key: string]: unknown;
+            };
+            chunkHash: components["schemas"]["Sha256"];
+        };
+        RetrievalSnapshot: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            offerId: string;
+            /** Format: uuid */
+            generationPolicyVersionId: string;
+            queryHash: components["schemas"]["Sha256"];
+            inputHash: components["schemas"]["Sha256"];
+            snapshotHash: components["schemas"]["Sha256"];
+            embeddingModelKey: string;
+            sourceVersionIds: string[];
+            configuration: components["schemas"]["RetrievalConfiguration"];
+            items: components["schemas"]["RetrievalSnapshotItem"][];
+            createdAt: components["schemas"]["Instant"];
+        };
+        RetrievalConfiguration: {
+            /** @enum {string} */
+            algorithmKey: "HASHED_TOKEN_COSINE_V1";
+            /** @enum {string} */
+            distanceMetric: "COSINE";
+            /** @enum {string} */
+            searchMode: "EXACT_SOURCE_SCOPE";
+            maxResults: number;
+            embeddingModelKey: string;
+            embeddingDimensions: number;
         };
         RevisionSummary: {
             /** Format: uuid */
@@ -868,6 +1430,10 @@ export interface components {
                 [key: string]: unknown;
             };
             contentUnits: components["schemas"]["ContentUnit"][];
+            changeReason?: string | null;
+            changedFieldKeys?: string[];
+            affectedSectionKeys?: string[];
+            removedCitationIds?: string[];
         };
         CreateManualRevisionRequest: {
             reason: string;
@@ -2289,6 +2855,236 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Validation"];
+        };
+    };
+    listAiRuntimeOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sanitized runtime presets, models, and bounded parameter metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRuntimeOption"][];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    duplicateStreamVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                sourceVersionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicateStreamVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Independent schema-two draft with immutable source-version lineage */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreamVersion"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Validation"];
+        };
+    };
+    uploadStreamTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                streamVersionId: components["parameters"]["StreamVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadStreamTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description Immutable analyzed DOCX or XLSX template version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateVersion"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Validation"];
+        };
+    };
+    validateStreamVersionDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                streamVersionId: components["parameters"]["StreamVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateStreamVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Immutable validation snapshot grouped by Stream Studio step */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreamVersionValidationSnapshot"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Validation"];
+        };
+    };
+    listStreamConfigurationProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                streamVersionId: components["parameters"]["StreamVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ordered immutable configuration proposals for the draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreamConfigurationProposal"][];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createStreamConfigurationProposal: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                streamVersionId: components["parameters"]["StreamVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStreamConfigurationProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Persisted explicit LIVE or REPLAY configuration attempt */
+            202: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreamConfigurationProposal"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Validation"];
+        };
+    };
+    decideStreamConfigurationProposal: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideStreamConfigurationProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Immutable selective apply or dismiss decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreamConfigurationDecision"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Validation"];
+        };
+    };
+    getOfferDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offerId: components["parameters"]["OfferId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Role-aware offer progress, summaries, views, and legal next action */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferDashboard"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

@@ -15,6 +15,7 @@
     "watch": "ng build --watch --configuration development",
     "pretest": "npm run client:build",
     "test": "ng test --watch=false",
+    "pretest:coverage": "npm run client:build",
     "test:coverage": "ng test --watch=false --coverage",
     "lint": "eslint src --max-warnings=0"
   },

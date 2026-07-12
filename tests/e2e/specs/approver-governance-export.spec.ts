@@ -87,7 +87,7 @@ test('Approver verifies governance and downloads one revision-consistent package
   await page.getByRole('button', { name: 'Approve revision' }).click();
   await expect(page.getByText('APPROVED', { exact: true }).first()).toBeVisible();
 
-  await page.getByRole('link', { name: 'Exports' }).click();
+  await page.getByRole('navigation', { name: 'Offer views' }).getByRole('link', { name: 'Exports' }).click();
   await expect(page.getByRole('heading', { name: 'Required package' })).toContainText(
     'Required package',
   );
@@ -183,7 +183,22 @@ test('Approver verifies governance and downloads one revision-consistent package
     }
   }
 
-  await page.getByRole('link', { name: 'Trace' }).click();
+  await page.goto(`/offers/${review.offer.id}/overview`);
+  const completionAction = page.getByRole('link', { name: 'Review completion trace' });
+  await expect(completionAction).toHaveAttribute('href', `/offers/${review.offer.id}/trace`);
+  const approverViews = page.locator('aside.next-views');
+  await expect(approverViews.getByRole('link', { name: 'Offer' })).toHaveCount(0);
+  await expect(approverViews.getByRole('link', { name: 'Review' }))
+    .toHaveAttribute('href', `/offers/${review.offer.id}/revisions/${promoted.candidate.id}`);
+  await expect(approverViews.getByRole('link', { name: 'Checks' }))
+    .toHaveAttribute('href', `/offers/${review.offer.id}/governance`);
+  await completionAction.click();
+  await expect(page.getByRole('heading', { name: 'Offer trace' })).toBeVisible();
+
+  await switchActor(actors.author);
+  await page.goto(`/offers/${review.offer.id}/workspace`);
+  await expect(page.getByRole('button', { name: 'Generate revision' })).toBeDisabled();
+  await page.getByRole('navigation', { name: 'Offer views' }).getByRole('link', { name: 'Trace' }).click();
   await expect(page.getByRole('heading', { name: 'Chronological lineage' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Integrity summary' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Current traceability manifest' })).toBeVisible();

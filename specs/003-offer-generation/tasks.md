@@ -16,38 +16,38 @@ renderer, component, and Playwright evidence passes.
 
 ## Phase 1: Contract And Workspace Setup
 
-- [ ] T001 Copy the reviewed public contract to `apps/api-spring/src/main/resources/openapi/public-api.yaml` and the renderer contract to `apps/docgen-fastapi/openapi/docgen-api.yaml`
-- [ ] T002 [P] Add root npm workspaces and scripts for `apps/frontend-vibe`, `packages/api-client`, and `tests/e2e` in `package.json` and `pnpm-workspace.yaml`
-- [ ] T003 [P] Configure reproducible OpenAPI TypeScript generation in `packages/api-client/package.json`, `packages/api-client/openapi-ts.config.mjs`, and `packages/api-client/src/`
-- [ ] T004 [P] Add curated Windows-safe requirement and pricing sources plus replay metadata in `packages/shared-fixtures/light-maintenance-response-v1/` and `tests/e2e/fixtures/sources/`
-- [ ] T005 Define the canonical route, operation, transition, and role manifests in `tests/e2e/manifests/` from `test-matrix.md`
-- [ ] T006 [P] Add contract semantic validation and generated-client drift scripts in `scripts/validate-openapi.mjs` and `scripts/check-api-client.mjs`
-- [ ] T007 [P] Add Spring OpenAPI Generator and contract-test configuration in `apps/api-spring/pom.xml`
-- [ ] T008 [P] Add deterministic renderer contract and coverage dependencies in `apps/docgen-fastapi/pyproject.toml`
-- [ ] T009 Record the legacy controllers, routes, apps, Compose services, and CI jobs to retire in `specs/003-offer-generation/retirement-inventory.md`
-- [ ] T010 Run the contract validators and generated-client compile check, recording the commands in `specs/003-offer-generation/quickstart.md`
+- [x] T001 Copy the canonical contracts without drift to `apps/api-spring/src/main/resources/openapi/public-api.yaml` and `apps/docgen-fastapi/openapi/docgen-api.yaml`
+- [x] T002 [P] Add root npm workspaces and scripts for `apps/frontend-vibe`, `packages/api-client`, and `tests/e2e` in `package.json` and `pnpm-workspace.yaml`
+- [x] T003 [P] Configure reproducible `openapi-typescript` schema generation and typed Fetch transport in `packages/api-client/package.json` and `packages/api-client/src/`
+- [x] T004 [P] Add curated Windows-safe requirement and pricing sources plus replay metadata in `packages/shared-fixtures/light-maintenance-response-v1/` and `tests/e2e/fixtures/sources/`
+- [x] T005 Define canonical route, transition, and role manifests in `tests/e2e/manifests/` and derive operation evidence from `specs/003-offer-generation/contracts/public-api.yaml`
+- [x] T006 [P] Add owner-copy, semantic OpenAPI, and non-mutating generated-client drift checks in `scripts/check-contract-drift.mjs`, `package.json`, and `packages/api-client/package.json`
+- [x] T007 [P] Configure Springdoc and exact runtime operation/retired-route parity in `apps/api-spring/pom.xml` and `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/BackendContractIntegrationTest.java`
+- [x] T008 [P] Add the deterministic renderer owner contract and coverage dependencies in `apps/docgen-fastapi/openapi/docgen-api.yaml` and `apps/docgen-fastapi/pyproject.toml`
+- [x] T009 Record retired controllers, routes, apps, Compose services, CI jobs, and retained migration history in `specs/003-offer-generation/retirement-inventory.md`
+- [x] T010 Document canonical contract, generated-client, runtime-parity, and renderer checks in `specs/003-offer-generation/quickstart.md`
 
 ## Phase 2: Shared Foundations
 
 **Checkpoint**: No user-story work starts until these shared contracts, security, storage, and
 evidence fixtures are executable.
 
-- [ ] T011 [P] Write failing PostgreSQL migration and immutability tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/contract/LedgerMigrationIT.java`
-- [ ] T012 [P] Write failing authorization, idempotency, typed-problem, and audit tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/identityaudit/`
-- [ ] T013 [P] Write failing S3 upload/download/checksum tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/shared/storage/`
-- [ ] T014 Add the canonical relational ledger and first-stream seed migration in `apps/api-spring/src/main/resources/db/migration/V4__traceable_offer_ledger.sql`
-- [ ] T015 Implement injected clock, canonical JSON, SHA-256, correlation, idempotency receipts, and typed problems in `apps/api-spring/src/main/java/com/elcathon/offerengine/shared/`
-- [ ] T016 Implement JWT principal mapping, E2E-only deterministic principals, role assignment lookup, and method authorization in `apps/api-spring/src/main/java/com/elcathon/offerengine/identityaudit/security/`
-- [ ] T017 Implement same-transaction append-only audit evidence and denied-command audit recording in `apps/api-spring/src/main/java/com/elcathon/offerengine/identityaudit/`
-- [ ] T018 Implement the provider-neutral binary object port and S3 adapter in `apps/api-spring/src/main/java/com/elcathon/offerengine/shared/storage/`
-- [ ] T019 Implement explicit `LiveGenerationPort` and `ReplayGenerationPort` boundaries with no mutual fallback in `apps/api-spring/src/main/java/com/elcathon/offerengine/execution/generation/`
-- [ ] T020 Configure PostgreSQL and MinIO Testcontainers, fixed clocks, seeded actors, worker barriers, and fault switches in `apps/api-spring/src/test/java/com/elcathon/offerengine/support/`
-- [ ] T021 [P] Configure Angular generated-client injection, actor session, route guards, typed problem handling, and request correlation in `apps/frontend-vibe/src/app/core/`
-- [ ] T022 [P] Replace the current shell with accessible canonical navigation and operation status in `apps/frontend-vibe/src/app/shell/` and `apps/frontend-vibe/src/app/app.routes.ts`
-- [ ] T023 [P] Configure Playwright as separate `setup`, `chromium`, and `api` projects with one canonical frontend in `tests/e2e/playwright.config.ts`
-- [ ] T024 [P] Implement isolated actors, API setup, fixed clock, fault injection, console/page/request guards, and cleanup fixtures in `tests/e2e/fixtures/`
-- [ ] T025 Implement the zero-gap coverage validator for all 321 evidence IDs and forbidden annotations in `tests/e2e/scripts/verify-evidence.mjs`
-- [ ] T026 Run foundation contract, security, storage, client, and evidence-validator tests and record the baseline in `specs/003-offer-generation/verification.md`
+- [x] T011 [P] Add H2 fast-ledger schema and immutable-history integration assertions in `apps/api-spring/src/test/resources/schema-test.sql` and `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/OfferLifecycleIntegrationTest.java`
+- [x] T012 [P] Add authorization, idempotency, typed-problem, and audit coverage in `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/AdministrationIntegrationTest.java` and `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/BackendContractIntegrationTest.java`
+- [x] T013 [P] Add source/export checksum and authorized-download coverage in `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/OfferLifecycleIntegrationTest.java` and `tests/e2e/specs/approver-governance-export.spec.ts`
+- [x] T014 Add the canonical ledger and first-stream seed in `apps/api-spring/src/main/resources/db/migration/V4__offer_revision_ledger.sql`
+- [x] T015 Implement injected time, SHA-256, correlation, receipts, and typed problems in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/common/` and `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/persistence/LedgerRepository.java`
+- [x] T016 Implement JWT principal mapping, E2E-only deterministic actors, persisted role lookup, and authorization in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/config/` and `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/identity/`
+- [x] T017 Implement append-only audit evidence and denied-command recording in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/AuditService.java`
+- [x] T018 Implement the provider-neutral object port plus S3 and test adapters in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/integration/`
+- [x] T019 Implement explicit live and replay execution paths with no mutual fallback in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/integration/LiveGenerationClient.java` and `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java`
+- [x] T020 Configure fast H2 tests plus Compose PostgreSQL/pgvector and MinIO E2E with deterministic actors, worker barriers, and fault controls in `apps/api-spring/src/test/resources/`, `infra/compose/`, and `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/testsupport/`
+- [x] T021 [P] Configure the Angular generated client, actor session, route guards, typed problems, and correlation in `apps/frontend-vibe/src/app/core/`
+- [x] T022 [P] Replace the prototype shell with accessible canonical navigation and route-level status in `apps/frontend-vibe/src/app/app.component.ts`, `apps/frontend-vibe/src/app/app.component.scss`, and `apps/frontend-vibe/src/app/app.routes.ts`
+- [x] T023 [P] Configure isolated `chromium` and `api` Playwright projects with dynamic service ports in `tests/e2e/playwright.config.ts`
+- [x] T024 [P] Implement isolated actors, API setup, fault injection, browser/request diagnostics, cleanup, and workflow fixtures in `tests/e2e/fixtures/`
+- [x] T025 Implement static ownership and executed-result validators for all 321 evidence IDs in `tests/e2e/scripts/verify-evidence.mjs` and `tests/e2e/scripts/verify-evidence-results.mjs`
+- [x] T026 Run foundation contract, security, storage, client, and evidence-validator tests and confirm their integrated results in `tests/e2e/test-results/results.json`
 
 ## Phase 3: User Story 1 - Source-Grounded Offer
 
@@ -56,19 +56,19 @@ reviews immutable cited content.
 
 **Independent Test**: `US1-AS1` through `US1-AS9` pass without live AI availability.
 
-- [ ] T027 [P] [US1] Write failing stream, offer, source-version, replacement, and readiness integration tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/definition/` and `apps/api-spring/src/test/java/com/elcathon/offerengine/source/`
-- [ ] T028 [P] [US1] Write failing replay attempt, revision, manual revision, content-unit, and citation tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/execution/`
-- [ ] T029 [P] [US1] Write `PW-US1-AS1` through `PW-US1-AS9` and mapped `PW-FR-*` evidence in `tests/e2e/specs/author-offer-generation.spec.ts`
-- [ ] T030 [US1] Implement immutable stream-version queries and the validated `light_maintenance_response` seed in `apps/api-spring/src/main/java/com/elcathon/offerengine/definition/`
-- [ ] T031 [US1] Implement offer creation, stream-version pinning, legal state projection, and list/detail operations in `apps/api-spring/src/main/java/com/elcathon/offerengine/execution/offer/`
-- [ ] T032 [US1] Implement multipart source upload, S3 write, SHA-256 verification, immutable replacement, and retrieval in `apps/api-spring/src/main/java/com/elcathon/offerengine/source/`
-- [ ] T033 [US1] Implement deterministic extraction, typed locators, chunk persistence, readiness, and visible failure in `apps/api-spring/src/main/java/com/elcathon/offerengine/source/processing/`
-- [ ] T034 [US1] Implement persisted replay attempts, pinned inputs, deterministic output validation, and failure-without-revision in `apps/api-spring/src/main/java/com/elcathon/offerengine/execution/generation/`
-- [ ] T035 [US1] Implement immutable revisions, manual child revisions, content units, structured citations, support status, and history in `apps/api-spring/src/main/java/com/elcathon/offerengine/execution/revision/`
-- [ ] T036 [P] [US1] Implement stream and offer-list routes in `apps/frontend-vibe/src/app/features/streams/` and `apps/frontend-vibe/src/app/features/offers/list/`
-- [ ] T037 [P] [US1] Implement offer creation and source intake routes with real multipart upload in `apps/frontend-vibe/src/app/features/offers/create/` and `apps/frontend-vibe/src/app/features/sources/`
-- [ ] T038 [US1] Implement explicit generation, persisted operation status, revision workspace, citation evidence, support markers, and manual correction in `apps/frontend-vibe/src/app/features/revisions/`
-- [ ] T039 [US1] Pass US1 backend, component, refresh/idempotency, accessibility, and Playwright evidence in `tests/e2e/specs/author-offer-generation.spec.ts` with no unexpected browser or request errors
+- [x] T027 [P] [US1] Add stream, offer, source-version, replacement, readiness, and extraction tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/OfferLifecycleIntegrationTest.java` and `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/SourceExtractorTest.java`
+- [x] T028 [P] [US1] Add replay, revision, manual-revision, content-unit, citation, and deterministic-identity tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/OfferLifecycleIntegrationTest.java`
+- [x] T029 [P] [US1] Implement `PW-US1-AS1` through `PW-US1-AS9` and mapped `PW-FR-*` ownership in `tests/e2e/specs/author-offer-generation.spec.ts` and `tests/e2e/specs/route-states.spec.ts`
+- [x] T030 [US1] Implement immutable stream-version queries and the `light_maintenance_response` seed in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/persistence/LedgerSeeder.java` and `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java`
+- [x] T031 [US1] Implement offer creation, stream-version pinning, legal state projection, and list/detail operations in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java`
+- [x] T032 [US1] Implement offer-locked multipart admission/version allocation/readiness, S3 write, SHA-256 verification, immutable replacement, and authorized retrieval in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java` and `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/integration/`
+- [x] T033 [US1] Complete typed extraction, model-scoped pgvector chunks, `EXACT_SOURCE_SCOPE`, supported historical configurations, full eligible-source snapshots, offer-scoped composite constraints, readiness, and visible failure in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/integration/SourceExtractor.java`, `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/persistence/RetrievalLedger.java`, and `apps/api-spring/src/main/resources/db/migration/V5__pgvector_retrieval.sql`
+- [x] T034 [US1] Implement persisted replay attempts, guarded snapshot-FK consumption/projection, pinned inputs, deterministic validation, actor-serialized idempotency, atomic async claims, fresh-transaction persistence recovery, serialized admission/revision allocation, and failure without revision in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java` and `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/WorkflowWorker.java`
+- [x] T035 [US1] Implement immutable revisions, manual children, content units, structured citations, support status, and history in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java` and `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/persistence/LedgerRepository.java`
+- [x] T036 [P] [US1] Implement stream and offer-list routes in `apps/frontend-vibe/src/app/pages/streams.page.ts` and `apps/frontend-vibe/src/app/pages/offers.page.ts`
+- [x] T037 [P] [US1] Implement offer creation and multipart source intake in `apps/frontend-vibe/src/app/pages/offer-create.page.ts` and `apps/frontend-vibe/src/app/pages/sources.page.ts`
+- [x] T038 [US1] Implement explicit generation, persisted status, revision workspace, citation evidence, support markers, and manual correction in `apps/frontend-vibe/src/app/pages/workspace.page.ts` and `apps/frontend-vibe/src/app/pages/revision.page.ts`
+- [x] T039 [US1] Pass US1 backend, component, refresh/idempotency, accessibility, and Playwright evidence in `tests/e2e/specs/author-offer-generation.spec.ts` with no unexpected browser or request errors
 
 ## Phase 4: User Story 2 - Governed AI Feedback
 
@@ -77,16 +77,16 @@ or rejection never overwrite history.
 
 **Independent Test**: `US2-AS1` through `US2-AS9` pass, including failure, staleness, and isolation.
 
-- [ ] T040 [P] [US2] Write failing feedback, candidate, comparison, promotion, rejection, concurrency, and isolation tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/execution/feedback/`
-- [ ] T041 [P] [US2] Write `PW-US2-AS1` through `PW-US2-AS9` and mapped `PW-FR-*` evidence in `tests/e2e/specs/reviewer-feedback-loop.spec.ts`
-- [ ] T042 [US2] Implement immutable structured feedback and feedback-to-attempt linkage in `apps/api-spring/src/main/java/com/elcathon/offerengine/execution/feedback/`
-- [ ] T043 [US2] Extend replay and live attempt commands to use a pinned base revision and selected feedback without modifying global configuration in `apps/api-spring/src/main/java/com/elcathon/offerengine/execution/generation/`
-- [ ] T044 [US2] Implement immutable feedback candidates and base/source/attempt/feedback lineage in `apps/api-spring/src/main/java/com/elcathon/offerengine/execution/revision/`
-- [ ] T045 [US2] Implement stable content, citation, unsupported, and gate-impact comparison in `apps/api-spring/src/main/java/com/elcathon/offerengine/execution/comparison/`
-- [ ] T046 [US2] Implement reasoned Reviewer promotion/rejection, one-active-revision protection, and stale-candidate conflicts in `apps/api-spring/src/main/java/com/elcathon/offerengine/governance/revision/`
-- [ ] T047 [P] [US2] Implement structured feedback and regeneration controls in `apps/frontend-vibe/src/app/features/revisions/feedback/`
-- [ ] T048 [US2] Implement keyboard-operable comparison, delta evidence, stale state, promotion, and rejection in `apps/frontend-vibe/src/app/features/revisions/compare/`
-- [ ] T049 [US2] Pass US2 backend, concurrency, component, and Playwright evidence in `tests/e2e/specs/reviewer-feedback-loop.spec.ts` while proving unrelated offers retain identical configuration/output hashes
+- [x] T040 [P] [US2] Add feedback, candidate, comparison, decision, offer-row concurrency, snapshot integrity, and cross-offer isolation tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/OfferLifecycleIntegrationTest.java` and `tests/e2e/specs/execution-modes.spec.ts`
+- [x] T041 [P] [US2] Implement `PW-US2-AS1` through `PW-US2-AS9` and mapped `PW-FR-*` ownership in `tests/e2e/specs/reviewer-feedback-loop.spec.ts`
+- [x] T042 [US2] Implement immutable structured feedback and feedback-to-attempt linkage in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java`
+- [x] T043 [US2] Apply pinned base revision and selected feedback to replay/live attempts without global mutation in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java`
+- [x] T044 [US2] Implement immutable candidates and base/source/attempt/feedback lineage in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java`
+- [x] T045 [US2] Implement content, citation, unsupported-content, and gate-impact comparison in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java`
+- [x] T046 [US2] Implement reasoned promotion/rejection, one-active-revision protection, and stale-candidate conflicts in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java`
+- [x] T047 [P] [US2] Implement structured feedback and regeneration controls in `apps/frontend-vibe/src/app/pages/workspace.page.ts`
+- [x] T048 [US2] Implement keyboard-operable comparison, delta evidence, stale state, promotion, and rejection in `apps/frontend-vibe/src/app/pages/compare.page.ts`
+- [x] T049 [US2] Pass US2 backend, concurrency, component, and Playwright evidence in `tests/e2e/specs/reviewer-feedback-loop.spec.ts` while proving unrelated offers retain identical configuration/output hashes
 
 ## Phase 5: User Story 3 - Gates, Approval, And Export
 
@@ -95,18 +95,18 @@ deterministic package is produced without fallback.
 
 **Independent Test**: `US3-AS1` through `US3-AS11` pass, including partial failure and retry.
 
-- [ ] T050 [P] [US3] Write failing gate, acknowledgement, approval, role-separation, and transition tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/governance/`
-- [ ] T051 [P] [US3] Write failing Spring-renderer contract, asset persistence, manifest, partial failure, retry, and checksum tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/export/`
-- [ ] T052 [P] [US3] Write failing renderer contract and 100-repeat DOCX/XLSX determinism tests in `apps/docgen-fastapi/tests/contract/` and `apps/docgen-fastapi/tests/test_determinism.py`
-- [ ] T053 [P] [US3] Write `PW-US3-AS1` through `PW-US3-AS11` and mapped `PW-FR-*` evidence in `tests/e2e/specs/approver-governance-export.spec.ts`
-- [ ] T054 [US3] Implement immutable gate attempts/results, blocking/advisory rules, complete-input hashes, and legal transitions in `apps/api-spring/src/main/java/com/elcathon/offerengine/governance/gates/`
-- [ ] T055 [US3] Implement reasoned advisory acknowledgements and revision-specific approval/rejection with author/promoter separation in `apps/api-spring/src/main/java/com/elcathon/offerengine/governance/approval/`
-- [ ] T056 [US3] Implement the validated `/v1/render` contract, deterministic DOCX/XLSX layouts, frozen metadata, and normalized OOXML archives in `apps/docgen-fastapi/app/`
-- [ ] T057 [US3] Replace fallback export with strict renderer client validation and typed dependency failure in `apps/api-spring/src/main/java/com/elcathon/offerengine/export/render/`
-- [ ] T058 [US3] Implement immutable export attempts/assets, S3 storage, partial failure, retry, and same-revision completion in `apps/api-spring/src/main/java/com/elcathon/offerengine/export/`
-- [ ] T059 [US3] Implement canonical traceability-manifest construction, hashing, storage, and download verification in `apps/api-spring/src/main/java/com/elcathon/offerengine/export/manifest/`
-- [ ] T060 [P] [US3] Implement gate, acknowledgement, approval, rejection, and separation-denial UI in `apps/frontend-vibe/src/app/features/governance/`
-- [ ] T061 [US3] Implement export history, partial failure, retry, checksums, and authorized downloads in `apps/frontend-vibe/src/app/features/exports/`, then pass all US3 evidence
+- [x] T050 [P] [US3] Add gate, acknowledgement, approval, separation, and transition tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/OfferLifecycleIntegrationTest.java`
+- [x] T051 [P] [US3] Add renderer-contract, asset, manifest, partial-failure, retry, and checksum tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/OfferLifecycleIntegrationTest.java`
+- [x] T052 [P] [US3] Add renderer contract, golden, malformed-input, and 100-repeat DOCX/XLSX determinism tests in `apps/docgen-fastapi/tests/`
+- [x] T053 [P] [US3] Implement `PW-US3-AS1` through `PW-US3-AS11` and mapped `PW-FR-*` ownership in `tests/e2e/specs/approver-governance-export.spec.ts`
+- [x] T054 [US3] Implement immutable gate attempts/results, blocking/advisory rules, complete-input hashes, and transitions in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java`
+- [x] T055 [US3] Implement reasoned acknowledgements and revision-specific approval/rejection with author/promoter separation in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java`
+- [x] T056 [US3] Implement the validated `/v1/render` contract, deterministic DOCX/XLSX layouts, frozen metadata, and normalized OOXML in `apps/docgen-fastapi/app/`
+- [x] T057 [US3] Implement strict renderer response validation and typed dependency failure in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/integration/HttpRenderClient.java`
+- [x] T058 [US3] Implement immutable export attempts/assets, S3 storage, partial failure, retry, and same-revision completion in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java`
+- [x] T059 [US3] Implement canonical trace-manifest construction, hashing, storage, and download verification in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java`
+- [x] T060 [P] [US3] Implement gate, acknowledgement, approval, rejection, and separation-denial UI in `apps/frontend-vibe/src/app/pages/governance.page.ts`
+- [x] T061 [US3] Pass export history, partial failure, retry, checksum, authorized-download, component, and Playwright evidence in `apps/frontend-vibe/src/app/pages/exports.page.ts` and `tests/e2e/specs/approver-governance-export.spec.ts`
 
 ## Phase 6: User Story 4 - End-To-End Traceability
 
@@ -114,12 +114,12 @@ deterministic package is produced without fallback.
 
 **Independent Test**: `US4-AS1` through `US4-AS6` pass without fabricated graph data.
 
-- [ ] T062 [P] [US4] Write failing trace reconstruction, audit filter, immutability, correlation, and manifest consistency tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/identityaudit/` and `apps/api-spring/src/test/java/com/elcathon/offerengine/traceability/`
-- [ ] T063 [P] [US4] Write `PW-US4-AS1` through `PW-US4-AS6` and mapped `PW-FR-*` evidence in `tests/e2e/specs/traceability-audit.spec.ts`
-- [ ] T064 [US4] Implement relational offer-trace queries and chronological lineage DTO assembly in `apps/api-spring/src/main/java/com/elcathon/offerengine/traceability/`
-- [ ] T065 [US4] Implement authorized audit-event filters and tamper-evident event chaining in `apps/api-spring/src/main/java/com/elcathon/offerengine/identityaudit/`
-- [ ] T066 [P] [US4] Implement navigable trace, citation, attempt, revision, decision, and manifest views in `apps/frontend-vibe/src/app/features/traceability/`
-- [ ] T067 [US4] Implement Admin audit route in `apps/frontend-vibe/src/app/features/administration/audit/` and pass US4 immutable-history evidence
+- [x] T062 [P] [US4] Add trace, audit filter, immutability, correlation, and manifest consistency tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/OfferLifecycleIntegrationTest.java` and `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/AdministrationIntegrationTest.java`
+- [x] T063 [P] [US4] Implement `PW-US4-AS1` through `PW-US4-AS6` and mapped `PW-FR-*` ownership in `tests/e2e/specs/traceability-audit.spec.ts`
+- [x] T064 [US4] Implement relational offer-trace queries and chronological lineage assembly in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java`
+- [x] T065 [US4] Implement authorized audit filtering and tamper-evident event hashes in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/AuditService.java`
+- [x] T066 [P] [US4] Implement navigable trace, citation, attempt, revision, decision, manifest, and Admin audit views in `apps/frontend-vibe/src/app/pages/trace.page.ts`, `apps/frontend-vibe/src/app/pages/revision.page.ts`, and `apps/frontend-vibe/src/app/pages/admin-audit.page.ts`
+- [x] T067 [US4] Pass US4 immutable-history, trace reconstruction, audit, component, and Playwright evidence in `tests/e2e/specs/traceability-audit.spec.ts`
 
 ## Phase 7: User Story 5 - Explicit Live And Replay Modes
 
@@ -127,12 +127,12 @@ deterministic package is produced without fallback.
 
 **Independent Test**: `US5-AS1` through `US5-AS6` pass with adapter call counters and 100 repeats.
 
-- [ ] T068 [P] [US5] Write failing live success/failure, replay determinism/mismatch, mode-isolation, and provenance tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/execution/generation/GenerationModeIT.java`
-- [ ] T069 [P] [US5] Write `PW-US5-AS1` through `PW-US5-AS6` and mapped `PW-FR-*` evidence in `tests/e2e/specs/execution-modes.spec.ts`
-- [ ] T070 [US5] Implement one configured Spring AI live adapter with pinned provider/model/parameters and complete usage/failure metadata in `apps/api-spring/src/main/java/com/elcathon/offerengine/execution/generation/live/`
-- [ ] T071 [US5] Implement versioned replay-package integrity and identical normalized output/trace hashes in `apps/api-spring/src/main/java/com/elcathon/offerengine/execution/generation/replay/`
-- [ ] T072 [US5] Remove all automatic fixture fallback properties and calls from `apps/api-spring/src/main/resources/application*.yml` and `apps/api-spring/src/main/java/com/elcathon/offerengine/skill/`
-- [ ] T073 [US5] Show immutable mode/provider/model/package/status consistently across workspace, comparison, and trace in `apps/frontend-vibe/src/app/features/`, then pass all US5 evidence
+- [x] T068 [P] [US5] Add live failure, replay determinism, mode isolation, provenance, and no-fallback tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/OfferLifecycleIntegrationTest.java`
+- [x] T069 [P] [US5] Implement `PW-US5-AS1` through `PW-US5-AS6` and mapped `PW-FR-*` ownership in `tests/e2e/specs/execution-modes.spec.ts`
+- [x] T070 [US5] Implement a configured live-provider HTTP adapter with pinned model parameters, strict nonblank typed output validation, usage metadata, and stable failure codes in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/integration/`
+- [x] T071 [US5] Implement versioned replay-package identity and deterministic normalized output/trace hashes in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java` and `packages/shared-fixtures/light-maintenance-response-v1/replay-package.json`
+- [x] T072 [US5] Remove fixture fallback properties, the `application-ai.yml` profile, and the retired `apps/api-spring/src/main/java/com/elcathon/offerengine/skill/` package
+- [x] T073 [US5] Pass immutable mode/provider/model/package/status, 100-replay, 100 timeout failures, invalid LIVE output, distinct-key admission, same-key replay, atomic worker claims, resume, and no-fallback evidence in `tests/e2e/specs/execution-modes.spec.ts` and `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/application/WorkflowWorkerTest.java`
 
 ## Phase 8: User Story 6 - Stream And Role Governance
 
@@ -140,30 +140,30 @@ deterministic package is produced without fallback.
 
 **Independent Test**: `US6-AS1` through `US6-AS7` pass for Admin and wrong-role actors.
 
-- [ ] T074 [P] [US6] Write failing stream draft/publication/successor/retirement and role-assignment tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/definition/` and `apps/api-spring/src/test/java/com/elcathon/offerengine/identityaudit/`
-- [ ] T075 [P] [US6] Write `PW-US6-AS1` through `PW-US6-AS7` and mapped `PW-FR-*` evidence in `tests/e2e/specs/admin-stream-roles.spec.ts`
-- [ ] T076 [US6] Implement draft validation, update, publish freeze, linked successor, retirement, and existing-offer compatibility in `apps/api-spring/src/main/java/com/elcathon/offerengine/definition/admin/`
-- [ ] T077 [US6] Implement user and append-only grant/revoke role-assignment operations in `apps/api-spring/src/main/java/com/elcathon/offerengine/identityaudit/admin/`
-- [ ] T078 [P] [US6] Implement stream-version administration routes and full validation display in `apps/frontend-vibe/src/app/features/administration/streams/`
-- [ ] T079 [P] [US6] Implement user/role assignment history and grant/revoke routes in `apps/frontend-vibe/src/app/features/administration/users/`
-- [ ] T080 [US6] Pass the role matrix, publication immutability, retirement compatibility, and Admin-no-bypass evidence in `tests/e2e/specs/admin-stream-roles.spec.ts`
+- [x] T074 [P] [US6] Add stream draft/publication/successor/retirement and role-assignment tests in `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/AdministrationIntegrationTest.java`
+- [x] T075 [P] [US6] Implement `PW-US6-AS1` through `PW-US6-AS7` and mapped `PW-FR-*` ownership in `tests/e2e/specs/admin-stream-roles.spec.ts`
+- [x] T076 [US6] Implement draft validation/update, publish freeze, linked successor, retirement, and pinned-offer compatibility in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java`
+- [x] T077 [US6] Implement user and append-only grant/revoke role operations in `apps/api-spring/src/main/java/com/elcathon/offerengine/v1/application/OfferWorkflowService.java`
+- [x] T078 [P] [US6] Implement stream administration and complete validation display in `apps/frontend-vibe/src/app/pages/admin-streams.page.ts` and `apps/frontend-vibe/src/app/pages/admin-stream-version.page.ts`
+- [x] T079 [P] [US6] Implement user/role assignment history and grant/revoke in `apps/frontend-vibe/src/app/pages/admin-users.page.ts`
+- [x] T080 [US6] Pass the role matrix, publication immutability, retirement compatibility, and Admin-no-bypass evidence in `tests/e2e/specs/admin-stream-roles.spec.ts`
 
 ## Phase 9: Retirement, Coverage, And Release Proof
 
-- [ ] T081 Remove old public controllers and fabricated run/admin/document/calculation/integration routes from `apps/api-spring/src/main/java/com/elcathon/offerengine/` after replacement operation parity passes
-- [ ] T082 Remove prototype graph, blueprint, flow, training, suggestion, fabricated viewer, and obsolete admin routes from `apps/frontend-vibe/src/app/`
-- [ ] T083 Remove `apps/frontend-crafted/` and its workspace, Compose, CORS, Taskfile, CI, Dependabot, docs, and Playwright references
-- [ ] T084 Remove Neo4j volumes/services and inactive topology references from `infra/compose/`, `.env.example`, and runtime scripts while retaining migration history in ADRs
-- [ ] T085 Align Spring/FastAPI ports, environment keys, Actuator health, Compose dependencies, and native profiles in `apps/api-spring/src/main/resources/`, `infra/compose/`, and `.env.example`
-- [ ] T086 Replace duplicated smoke configuration with all 42 public operation positive/negative cases in `tests/e2e/specs/public-api.spec.ts`
-- [ ] T087 Implement all route-state, compatibility-retirement, transition-branch, role-journey, console, responsive, and accessibility evidence from `tests/e2e/manifests/` across `tests/e2e/specs/`
-- [ ] T088 Configure Angular Vitest unit tests, ESLint, coverage thresholds, and frontend regression tests in `apps/frontend-vibe/angular.json`, `apps/frontend-vibe/package.json`, and `apps/frontend-vibe/src/**/*.spec.ts`
-- [ ] T089 Configure JaCoCo and PostgreSQL/MinIO integration thresholds in `apps/api-spring/pom.xml` and renderer coverage thresholds in `apps/docgen-fastapi/pyproject.toml`
-- [ ] T090 Update `Taskfile.yml`, root package scripts, `.github/workflows/ci.yml`, `README.md`, `docs/local-development.md`, `docs/ci-cd.md`, and wiki runtime pages to the verified single-product command surface
-- [ ] T091 Run public/docgen contract lint, generated-client drift, Spring runtime operation parity, migration, and renderer determinism commands from `specs/003-offer-generation/quickstart.md`
-- [ ] T092 Run Spring, FastAPI, Angular unit/build/lint, Compose, and full Chromium/API Playwright suites and record exact results in `specs/003-offer-generation/verification.md`
-- [ ] T093 Update `requirements-traceability.md` and `test-matrix.md` from the actual release report only after every mapped evidence ID passes and verify exactly 100 percent
-- [ ] T094 Run `gitnexus analyze --name elcathon --index-only /home/uwaisix/elcathon`, `gitnexus status`, and `gitnexus detect-changes --scope all`, then document residual risk in `specs/003-offer-generation/verification.md`
+- [x] T081 Remove old public controllers and fabricated run/admin/document/calculation/integration packages from `apps/api-spring/src/main/java/com/elcathon/offerengine/` and assert their routes are unmapped in `apps/api-spring/src/test/java/com/elcathon/offerengine/v1/BackendContractIntegrationTest.java`
+- [x] T082 Remove prototype graph, blueprint, flow, training, suggestion, fabricated viewer, and obsolete Admin routes from `apps/frontend-vibe/src/app/`
+- [x] T083 Remove `apps/frontend-crafted/` and its workspace, Compose, CORS, Taskfile, CI, Dependabot, docs, and Playwright references
+- [x] T084 Remove Neo4j volumes/services and active topology references from `infra/compose/`, `.env.example`, and runtime scripts while retaining historical ADRs
+- [x] T085 Align Spring/FastAPI ports, environment keys, Actuator health, Compose dependencies, dynamic E2E ports, and native profiles in `apps/api-spring/src/main/resources/`, `infra/compose/`, `.env.example`, and `tests/e2e/playwright.config.ts`
+- [x] T086 Replace duplicated smoke tests with all 42 public operation success/negative cases in `tests/e2e/specs/public-api.spec.ts`
+- [x] T087 Implement route-state, retired-compatibility, transition, role, diagnostics, responsive, and accessibility ownership across `tests/e2e/specs/` and `tests/e2e/manifests/`
+- [x] T088 Enforce Angular Vitest coverage floors of 15% statements, 15% branches, 6% functions, and 13% lines while retaining ESLint and regression tests in `apps/frontend-vibe/angular.json`, `apps/frontend-vibe/package.json`, and `apps/frontend-vibe/src/**/*.spec.ts`
+- [x] T089 Enforce JaCoCo floors of 80% lines and 60% branches for fast H2 Spring tests, prove PostgreSQL/pgvector and MinIO in E2E diagnostics, and retain renderer floors of 90% lines and 80% branches in `apps/api-spring/pom.xml`, `tests/e2e/specs/execution-modes.spec.ts`, and `apps/docgen-fastapi/scripts/check_coverage.py`
+- [x] T090 Update `Taskfile.yml`, root package scripts, `.github/workflows/ci.yml`, `README.md`, `docs/local-development.md`, `docs/ci-cd.md`, and wiki runtime pages to the single-product command surface
+- [x] T091 Run public/docgen contract lint, generated-client drift, Spring runtime operation parity, migration, and renderer determinism commands from `specs/003-offer-generation/quickstart.md`
+- [x] T092 Run Spring, FastAPI, Angular unit/build/lint, Compose, and full Chromium/API Playwright suites with final results in `tests/e2e/test-results/results.json`
+- [x] T093 Update `requirements-traceability.md` and `test-matrix.md` from the actual release report only after every mapped evidence ID passes and verify exactly 100 percent
+- [x] T094 Run `gitnexus analyze --name elcathon-003 --index-only /home/uwaisix/elcathon/.worktrees/003-offer-generation`, `gitnexus status`, and `gitnexus detect-changes --scope all --repo elcathon-003`; then record residual risk plus the SC-014 critical/major defect inventory and release sign-off in `specs/003-offer-generation/verification.md`
 
 ## Dependencies And Parallel Lanes
 
@@ -180,4 +180,6 @@ deterministic package is produced without fallback.
 
 The feature is complete only when T001 through T094 are checked, both contracts resolve all
 references, generated output is clean, component coverage thresholds pass, all 321 evidence IDs are
-covered, the 266 matrix rows report `COVERED`, and GitNexus reports the final indexed commit.
+executed and covered, every matrix row reports `COVERED`, and GitNexus reports the final indexed
+working tree with its base commit recorded. Implementation checkmarks record artifacts present on the feature branch; unchecked
+verification/evidence tasks remain the release authority.

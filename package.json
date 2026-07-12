@@ -9,13 +9,15 @@
   "scripts": {
     "api:generate": "npm --prefix packages/api-client run generate",
     "api:check": "npm --prefix packages/api-client run check",
-    "build": "npm run api:check && npm run build:api && npm run build:frontend",
+    "contracts:check": "node scripts/check-contract-drift.mjs && uv run --project apps/docgen-fastapi openapi-spec-validator --validation-errors all specs/003-offer-generation/contracts/public-api.yaml apps/api-spring/src/main/resources/openapi/public-api.yaml specs/003-offer-generation/contracts/docgen-api.yaml apps/docgen-fastapi/openapi/docgen-api.yaml && npm run api:check",
+    "build": "npm run contracts:check && npm run build:api && npm run build:frontend",
     "build:api": "npm run build --workspace=@elcathon/api-client",
     "build:frontend": "npm run build --workspace=@elcathon/frontend-vibe",
     "test": "npm run test:backend && npm run test:renderer && npm run test:frontend",
     "test:backend": "cd apps/api-spring && ./mvnw verify -B",
     "test:renderer": "cd apps/docgen-fastapi && uv run pytest && uv run python scripts/check_coverage.py",
-    "test:frontend": "npm run test --workspace=@elcathon/frontend-vibe -- --watch=false",
+    "test:frontend": "npm run test:coverage --workspace=@elcathon/frontend-vibe",
+    "lint:frontend": "npm run lint --workspace=@elcathon/frontend-vibe",
     "test:e2e": "npm run build:api && npm run test --workspace=elcathon-e2e",
     "test:e2e:browser": "npm run build:api && npm run test --workspace=elcathon-e2e -- --project=chromium",
     "infra:up": "docker compose -f infra/compose/docker-compose.yml -p elcathon up -d --wait postgres minio && docker compose -f infra/compose/docker-compose.yml -p elcathon run --rm --no-deps minio-init",
@@ -24,6 +26,6 @@
     "infra:check": "docker compose -f infra/compose/docker-compose.yml config --quiet && docker compose -f infra/compose/docker-compose.full.yml config --quiet",
     "infra:full": "docker compose -f infra/compose/docker-compose.full.yml up -d --build --wait",
     "infra:full:down": "docker compose -f infra/compose/docker-compose.full.yml down",
-    "verify": "npm test && npm run build && npm run infra:check && npm run infra:up && npm run test:e2e"
+    "verify": "npm run lint:frontend && npm test && npm run build && npm run infra:check && npm run infra:up && npm run test:e2e"
   }
 }

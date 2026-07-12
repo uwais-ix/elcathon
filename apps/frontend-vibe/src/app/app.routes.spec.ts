@@ -1,13 +1,14 @@
 import { routes } from './app.routes';
 
 describe('release route manifest', () => {
-  it('contains exactly the fifteen approved page routes', () => {
+  it('contains exactly the sixteen approved page routes', () => {
     const pageRoutes = routes.filter((route) => route.loadComponent).map((route) => `/${route.path}`);
 
     expect(pageRoutes).toEqual([
       '/streams',
       '/offers',
       '/offers/new',
+      '/offers/:offerId/overview',
       '/offers/:offerId/sources',
       '/offers/:offerId/workspace',
       '/offers/:offerId/revisions/:revisionId',

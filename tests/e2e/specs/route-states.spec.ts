@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import type { Locator, Page } from '@playwright/test';
 
@@ -17,7 +18,7 @@ import {
 } from '../fixtures/route-state';
 import { expect, test } from '../fixtures/test';
 
-const root = resolve(process.cwd());
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 type RouteCase = {
   evidence: string;
@@ -85,8 +86,8 @@ const loadingCases: LoadingCase[] = [
     view: 'empty', loaded: (page) => page.getByRole('heading', { name: 'No stream definitions' }),
   },
   {
-    evidence: 'PW-RT-11-L', actor: 'admin.sam', path: `/admin/streams/light_maintenance_response/versions/${STREAM_VERSION_ID}`, heading: 'Stream version',
-    loadingLabel: 'Loading stream version', delayPath: /\/api\/v1\/admin\/streams$/,
+    evidence: 'PW-RT-11-L', actor: 'admin.sam', path: `/admin/streams/light_maintenance_response/versions/${STREAM_VERSION_ID}`, heading: 'Stream Studio',
+    loadingLabel: 'Loading guided stream configuration', delayPath: /\/api\/v1\/admin\/streams$/,
     view: 'blank-stream-version', loaded: (page) => page.getByRole('button', { name: 'Save draft' }),
   },
   {
@@ -104,6 +105,11 @@ const loadingCases: LoadingCase[] = [
     loadingLabel: 'Loading audit events', delayPath: /\/api\/v1\/audit-events$/,
     view: 'empty', loaded: (page) => page.getByRole('heading', { name: 'No audit events match' }),
   },
+  {
+    evidence: 'PW-RT-16-L', actor: 'author.alex', path: `/offers/${OFFER_ID}/overview`, heading: 'Offer overview',
+    loadingLabel: 'Loading offer overview', delayPath: /\/api\/v1\/offers\/[^/]+\/dashboard$/,
+    view: 'empty', loaded: (page) => page.getByRole('heading', { name: 'Start with source files' }),
+  },
 ];
 
 for (const routeCase of loadingCases) {
@@ -118,11 +124,12 @@ for (const routeCase of loadingCases) {
 
     await page.goto(routeCase.path);
     await expect(page.getByRole('heading', { name: routeCase.heading, exact: true })).toBeVisible();
-    await expect(page.getByRole('status')).toContainText(routeCase.loadingLabel);
+    const loadingStatus = page.getByRole('status').filter({ hasText: routeCase.loadingLabel });
+    await expect(loadingStatus).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
 
     api.releaseDelay();
-    await expect(page.getByRole('status')).toHaveCount(0);
+    await expect(loadingStatus).toHaveCount(0);
     await expect(routeCase.loaded(page)).toBeVisible();
     api.assertNoUnhandled();
   });
@@ -146,7 +153,7 @@ const emptyCases: EmptyCase[] = [
     evidence: 'PW-RT-02-E', actor: 'author.alex', path: '/offers/new', heading: 'Create offer', view: 'empty',
     check: async (page) => {
       await expect(page.getByRole('heading', { name: 'No selectable stream versions' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Create offer' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Create offer', exact: true })).toHaveCount(0);
     },
   },
   {
@@ -208,43 +215,33 @@ const emptyCases: EmptyCase[] = [
     check: async (page) => {
       await expect(page.getByRole('heading', { name: 'Offer created' })).toBeVisible();
       await expect(page.getByText('No later source, generation, or decision evidence exists yet.')).toBeVisible();
-      await expect(page.getByText('No complete export package is recorded.')).toBeVisible();
+      await expect(page.getByText(
+        'No successful export package matches the active revision. Historical packages remain in the lineage.',
+      )).toBeVisible();
     },
   },
   {
     evidence: 'PW-RT-10-E', actor: 'admin.sam', path: '/admin/streams', heading: 'Manage streams', view: 'empty',
     check: async (page) => {
       await expect(page.getByRole('heading', { name: 'No stream definitions' })).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Create stream draft' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Create draft' })).toBeDisabled();
+      await expect(page.getByText('Start blank or duplicate a published stream when one becomes available.')).toBeVisible();
+      await page.getByRole('button', { name: 'Start blank' }).first().click();
+      await expect(page.getByRole('heading', { name: 'Start a blank stream' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Open guided studio' })).toBeEnabled();
     },
   },
   {
-    evidence: 'PW-RT-11-E', actor: 'admin.sam', path: `/admin/streams/light_maintenance_response/versions/${STREAM_VERSION_ID}`, heading: 'Stream version', view: 'blank-stream-version',
-    failure: {
-      path: /\/api\/v1\/admin\/stream-versions\/[^/]+\/publish$/,
-      method: 'POST',
-      status: 422,
-      code: 'STREAM_VERSION_INVALID',
-      detail: 'The blank draft cannot be published.',
-      violations: [
-        { field: 'name', message: 'Name is required.' },
-        { field: 'generationPolicyVersionId', message: 'Generation policy is required.' },
-        { field: 'inputs', message: 'At least one input definition is required.' },
-        { field: 'deliverables', message: 'All required deliverables must be defined.' },
-        { field: 'gates', message: 'At least one gate definition is required.' },
-      ],
-    },
+    evidence: 'PW-RT-11-E', actor: 'admin.sam', path: `/admin/streams/light_maintenance_response/versions/${STREAM_VERSION_ID}`, heading: 'Stream Studio', view: 'blank-stream-version',
     check: async (page) => {
-      await expect(page.getByLabel('Input definitions (JSON)')).toHaveValue('[]');
-      await expect(page.getByLabel('Deliverable definitions (JSON)')).toHaveValue('[]');
-      await expect(page.getByLabel('Gate definitions (JSON)')).toHaveValue('[]');
+      await expect(page.getByLabel('Stream name')).toHaveValue('');
       await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
-      await expect(page.getByRole('button', { name: 'Publish version' })).toBeEnabled();
-      await page.getByRole('button', { name: 'Publish version' }).click();
-      await expect(page.getByRole('alert')).toContainText('The blank draft cannot be published.');
-      await expect(page.getByRole('alert')).toContainText('Name is required.');
-      await expect(page.getByRole('alert')).toContainText('All required deliverables must be defined.');
+      await page.getByRole('button', { name: 'Files Needed' }).click();
+      await expect(page).toHaveURL(/\?step=files$/);
+      await expect(page.getByRole('heading', { name: 'No files required yet' })).toBeVisible();
+      await page.getByRole('button', { name: 'Review' }).click();
+      await expect(page).toHaveURL(/\?step=review$/);
+      await expect(page.getByRole('heading', { name: /issues need attention/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Publish stream' })).toBeDisabled();
       await expect(page.getByText('DRAFT', { exact: true })).toBeVisible();
       await expect(page.getByText('PUBLISHED', { exact: true })).toHaveCount(0);
     },
@@ -271,6 +268,14 @@ const emptyCases: EmptyCase[] = [
       await expect(page.getByRole('heading', { name: 'No audit events match' })).toBeVisible();
       await expect(page.getByLabel('Offer ID')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Apply filters' })).toBeEnabled();
+    },
+  },
+  {
+    evidence: 'PW-RT-16-E', actor: 'author.alex', path: `/offers/${OFFER_ID}/overview`, heading: 'Offer overview', view: 'empty',
+    check: async (page) => {
+      await expect(page.getByRole('heading', { name: 'Start with source files' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Add source files' })).toBeVisible();
+      await expect(page.getByText('0 of 2 ready')).toBeVisible();
     },
   },
 ];
@@ -356,6 +361,11 @@ const denialCases: DenialCase[] = [
     evidence: 'PW-RT-14-D', actor: 'author.alex', path: '/admin/audit', heading: 'Audit evidence',
     protectedContent: (page) => page.getByRole('heading', { name: 'Audit evidence' }),
   },
+  {
+    evidence: 'PW-RT-16-D', actor: 'author.alex', path: `/offers/${OFFER_ID}/overview`, heading: 'Offer overview',
+    denyPath: /\/api\/v1\/offers\/[^/]+\/dashboard$/,
+    protectedContent: (page) => page.getByRole('heading', { name: 'Progress' }),
+  },
 ];
 
 for (const routeCase of denialCases) {
@@ -424,6 +434,11 @@ const genericFailureCases: GenericFailureCase[] = [
     evidence: 'PW-RT-14-F', actor: 'admin.sam', path: '/admin/audit', heading: 'Audit evidence',
     failurePath: /\/api\/v1\/audit-events$/, recovered: (page) => page.getByRole('heading', { name: 'No audit events match' }),
   },
+  {
+    evidence: 'PW-RT-16-F', actor: 'author.alex', path: `/offers/${OFFER_ID}/overview`, heading: 'Offer overview',
+    failurePath: /\/api\/v1\/offers\/[^/]+\/dashboard$/,
+    recovered: (page) => page.getByRole('heading', { name: 'Start with source files' }),
+  },
 ];
 
 for (const routeCase of genericFailureCases) {
@@ -461,7 +476,7 @@ test('offer creation failure preserves inputs and retries the same command', asy
   await page.goto('/offers/new');
   await page.getByLabel('Offer title').fill('Retained maintenance offer');
   await page.getByLabel('Published stream version').selectOption(STREAM_VERSION_ID);
-  await page.getByRole('button', { name: 'Create offer' }).click();
+  await page.getByRole('button', { name: 'Create offer', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Offer creation is temporarily unavailable.');
   await expect(page.getByLabel('Offer title')).toHaveValue('Retained maintenance offer');
   await expect(page.getByLabel('Published stream version')).toHaveValue(STREAM_VERSION_ID);
@@ -544,12 +559,12 @@ test('stream draft validation failure retains edits and permits a corrected retr
   });
 
   await page.goto(`/admin/streams/light_maintenance_response/versions/${STREAM_VERSION_ID}`);
-  await page.getByLabel('Name').fill('Retained draft edit');
+  await page.getByLabel('Stream name').fill('Retained draft edit');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByRole('alert')).toContainText('The stream version contains invalid definitions.');
   await expect(page.getByRole('alert')).toContainText('At least one media type is required.');
   await expect(page.getByRole('alert')).toContainText('DOCX and XLSX are required.');
-  await expect(page.getByLabel('Name')).toHaveValue('Retained draft edit');
+  await expect(page.getByLabel('Stream name')).toHaveValue('Retained draft edit');
   await expect(page.getByRole('button', { name: 'Save draft' })).toBeEnabled();
 
   await page.getByRole('button', { name: 'Save draft' }).click();
@@ -591,7 +606,7 @@ test('direct error route remains neutral without fabricated context', async ({ p
   await page.goto('/error');
   await expect(page.getByRole('heading', { name: 'No active error' })).toBeVisible();
   await expect(page.getByText('There is no retained navigation or bootstrap failure to display.')).toBeVisible();
-  await expect(page.getByText(/Correlation/)).toHaveCount(0);
+  await expect(page.locator('main').getByText(/Correlation/)).toHaveCount(0);
   api.assertNoUnhandled();
 });
 
@@ -603,7 +618,7 @@ test('authentication denial error reveals no protected prior-route evidence', as
   await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible();
   await expect(page.getByText(OFFER_ID)).toHaveCount(0);
   await expect(page.getByText(REVISION_ID)).toHaveCount(0);
-  await expect(page.getByText(/Correlation/)).toHaveCount(0);
+  await expect(page.locator('main').getByText(/Correlation/)).toHaveCount(0);
   api.assertNoUnhandled();
 });
 

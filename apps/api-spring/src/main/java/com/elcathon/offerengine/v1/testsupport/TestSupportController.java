@@ -1,11 +1,14 @@
 package com.elcathon.offerengine.v1.testsupport;
 
+import com.elcathon.offerengine.v1.application.AiRuntimeCatalog;
 import com.elcathon.offerengine.v1.application.OfferWorkflowService;
 import com.elcathon.offerengine.v1.common.TimeSource;
+import com.elcathon.offerengine.v1.integration.TestLiveGenerationClient;
 import io.swagger.v3.oas.annotations.Hidden;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,18 +31,44 @@ public final class TestSupportController {
     private final OfferWorkflowService workflow;
     private final ExecutionControl controls;
     private final TimeSource time;
+    private final RetrievalInvariantProbe retrievalInvariants;
+    private final TestLiveGenerationClient liveClient;
+    private final AiRuntimeCatalog runtimes;
 
-    public TestSupportController(OfferWorkflowService workflow, ExecutionControl controls, TimeSource time) {
+    public TestSupportController(OfferWorkflowService workflow, ExecutionControl controls, TimeSource time,
+                                 RetrievalInvariantProbe retrievalInvariants, TestLiveGenerationClient liveClient,
+                                 AiRuntimeCatalog runtimes) {
         this.workflow = workflow;
         this.controls = controls;
         this.time = time;
+        this.retrievalInvariants = retrievalInvariants;
+        this.liveClient = liveClient;
+        this.runtimes = runtimes;
     }
 
     @PostMapping("/reset")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void reset(@RequestBody(required = false) Map<String, Object> request) {
         Object value = request == null ? null : request.get("fixedInstant");
+        liveClient.reset();
+        runtimes.resetTestOverride();
         workflow.resetForE2e(value == null ? null : Instant.parse(String.valueOf(value)));
+    }
+
+    @PostMapping("/live-output-faults")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void invalidLiveOutput(@RequestBody Map<String, Object> request) {
+        Object value = request.get("times");
+        if (!(value instanceof Number number)) {
+            throw new IllegalArgumentException("times must be numeric");
+        }
+        liveClient.invalidNext(number.intValue());
+    }
+
+    @PutMapping("/runtime-default")
+    public Map<String, Object> overrideRuntimeDefault(@RequestBody Map<String, Object> request) {
+        runtimes.overrideForTest(String.valueOf(request.get("provider")), String.valueOf(request.get("model")));
+        return runtimes.options().getFirst();
     }
 
     @PutMapping("/clock")
@@ -77,7 +106,12 @@ public final class TestSupportController {
 
     @GetMapping("/state")
     public Map<String, Object> state() {
-        return controls.state();
+        return Map.of("execution", controls.state(), "persistence", workflow.persistenceDiagnostics());
+    }
+
+    @PostMapping("/retrieval-invariants/{attemptId}")
+    public Map<String, Boolean> retrievalInvariants(@PathVariable UUID attemptId) {
+        return retrievalInvariants.verify(attemptId);
     }
 
     private String operation(Object value) {
