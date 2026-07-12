@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +38,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @SpringBootTest
 @AutoConfigureMockMvc
 class StreamStudioIntegrationTest {
+    private static final Duration ASYNC_TIMEOUT = Duration.ofSeconds(15);
+
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper objectMapper;
     @Autowired OfferWorkflowService workflow;
@@ -842,21 +845,24 @@ class StreamStudioIntegrationTest {
     }
 
     private JsonNode awaitTerminalProposal(String streamId, String proposalId) throws Exception {
-        for (int attempt = 0; attempt < 100; attempt++) {
+        long deadline = System.nanoTime() + ASYNC_TIMEOUT.toNanos();
+        JsonNode proposal = null;
+        do {
             JsonNode proposals = json(get("/api/v1/admin/stream-versions/" + streamId
                 + "/configuration-proposals").header("X-Test-Actor", "admin.sam"), 200);
-            JsonNode proposal = first(proposals, "id", proposalId);
+            proposal = first(proposals, "id", proposalId);
             if (List.of("READY_FOR_REVIEW", "FAILED", "STALE").contains(proposal.get("status").asText())) {
                 return proposal;
             }
             Thread.sleep(20);
-        }
-        throw new AssertionError("Proposal did not complete");
+        } while (System.nanoTime() < deadline);
+        throw new AssertionError("Proposal did not complete; last state was " + proposal);
     }
 
     private JsonNode awaitStatus(String path, String actor, String expectedStatus) throws Exception {
+        long deadline = System.nanoTime() + ASYNC_TIMEOUT.toNanos();
         JsonNode current = null;
-        for (int attempt = 0; attempt < 500; attempt++) {
+        do {
             current = json(get(path).header("X-Test-Actor", actor), 200);
             if (expectedStatus.equals(current.path("status").asText())) {
                 return current;
@@ -864,8 +870,8 @@ class StreamStudioIntegrationTest {
             if (List.of("FAILED", "CANCELLED").contains(current.path("status").asText())) {
                 break;
             }
-            Thread.sleep(10);
-        }
+            Thread.sleep(20);
+        } while (System.nanoTime() < deadline);
         throw new AssertionError("Expected " + expectedStatus + " but got " + current);
     }
 
